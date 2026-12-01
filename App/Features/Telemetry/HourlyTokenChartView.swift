@@ -1,12 +1,13 @@
 import AntigravityCore
 import SwiftUI
 
-/// Interactive 24h Apple Screen Time style bar chart with macOS 26 Liquid Glass Inspector Callout.
+/// Interactive 24h Apple Screen Time style bar chart with iOS 26 Liquid Glass Inspector Callout & staggered grow-in.
 struct HourlyTokenChartView: View {
     let buckets: [HourlyTelemetryBucket]
 
     @State private var focusedHour: Int?
-    private let maxBarHeight: CGFloat = 138
+    @State private var hasAppeared = false
+    private let maxBarHeight: CGFloat = 142
 
     private var maxTokens: UInt64 {
         max(1, buckets.map(\.totalTokens).max() ?? 1)
@@ -18,11 +19,12 @@ struct HourlyTokenChartView: View {
                 Text(calloutSummary)
                     .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 6.5)
                     .glassEffect(.regular, in: .capsule)
-                    .animation(.spring(duration: 0.24, bounce: 0.12), value: focusedHour)
+                    .animation(.spring(duration: 0.28, bounce: 0.14), value: focusedHour)
 
                 Spacer()
 
@@ -40,27 +42,35 @@ struct HourlyTokenChartView: View {
                     let isDimmed = focusedHour != nil && !isSelected
                     let totalRatio = Double(bucket.totalTokens) / Double(maxTokens)
                     let cacheRatio = Double(bucket.cacheTokens) / Double(maxTokens)
-                    let totalHeight: CGFloat = bucket.totalTokens > 0 ? max(6, maxBarHeight * totalRatio) : 4
-                    let cacheHeight: CGFloat = bucket.cacheTokens > 0 ? min(totalHeight, max(4, maxBarHeight * cacheRatio)) : 0
+                    let totalHeight: CGFloat = hasAppeared
+                        ? (bucket.totalTokens > 0 ? max(6, maxBarHeight * totalRatio) : 4)
+                        : 4
+                    let cacheHeight: CGFloat = hasAppeared
+                        ? (bucket.cacheTokens > 0 ? min(totalHeight, max(4, maxBarHeight * cacheRatio)) : 0)
+                        : 0
 
                     VStack(spacing: 6) {
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            Capsule()
                                 .fill(Color.primary.opacity(0.06))
                                 .frame(height: maxBarHeight)
 
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            Capsule()
                                 .fill(Color.blue.gradient)
                                 .frame(height: totalHeight)
+                                .shadow(color: isSelected ? .blue.opacity(0.35) : .clear, radius: 6, y: 1)
 
                             if cacheHeight > 0 {
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                Capsule()
                                     .fill(Color.green.gradient)
                                     .frame(height: cacheHeight)
                             }
                         }
-                        .frame(maxWidth: 24)
-                        .animation(.spring(duration: 0.50, bounce: 0.14), value: totalHeight)
+                        .frame(maxWidth: 22)
+                        .animation(
+                            .spring(duration: 0.56, bounce: 0.18).delay(Double(bucket.hour) * 0.012),
+                            value: totalHeight
+                        )
 
                         Text(bucket.hour % 6 == 0 ? String(format: "%02d", bucket.hour) : " ")
                             .font(.system(size: 10, weight: .medium))
@@ -68,9 +78,9 @@ struct HourlyTokenChartView: View {
                             .foregroundStyle(.tertiary)
                     }
                     .frame(maxWidth: .infinity)
-                    .opacity(isDimmed ? 0.38 : 1.0)
-                    .scaleEffect(isSelected ? CGSize(width: 1.08, height: 1.03) : CGSize(width: 1, height: 1), anchor: .bottom)
-                    .animation(.spring(duration: 0.24, bounce: 0.20), value: focusedHour)
+                    .opacity(isDimmed ? 0.36 : 1.0)
+                    .scaleEffect(isSelected ? CGSize(width: 1.10, height: 1.04) : CGSize(width: 1, height: 1), anchor: .bottom)
+                    .animation(.spring(duration: 0.24, bounce: 0.22), value: focusedHour)
                     .contentShape(Rectangle())
                     .onHover { hovering in
                         if hovering {
@@ -84,6 +94,9 @@ struct HourlyTokenChartView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            hasAppeared = true
         }
     }
 

@@ -1,7 +1,7 @@
 import AntigravityCore
 import SwiftUI
 
-/// macOS 26 Control Center Liquid Glass 菜单栏控制中心，与主窗口共享 `AppStore` 及核心组件。
+/// iOS 26 / macOS 26 Control Center Liquid Glass 菜单栏控制中心，与主窗口共享 `AppStore`、真实图标与核心组件。
 struct MenuBarPopoverView: View {
     private enum Mode: String, CaseIterable, Identifiable {
         case quickSwitch = "一键切号"
@@ -23,22 +23,26 @@ struct MenuBarPopoverView: View {
             VStack(alignment: .leading, spacing: 11) {
                 headerRow
 
-                Picker("模式", selection: $mode) {
-                    ForEach(Mode.allCases) { m in
-                        Text(m.rawValue).tag(m)
+                LiquidGlassSegmentedControl(
+                    options: Mode.allCases,
+                    selection: $mode,
+                    title: \.rawValue,
+                    compact: true
+                )
+
+                Group {
+                    if mode == .quickSwitch {
+                        quickSwitchContent
+                    } else {
+                        telemetryContent
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                if mode == .quickSwitch {
-                    quickSwitchContent
-                } else {
-                    telemetryContent
-                }
+                .id(mode)
+                .transition(.blurReplace)
+                .animation(.spring(duration: 0.30, bounce: 0.14), value: mode)
 
                 Divider()
-                    .opacity(0.6)
+                    .opacity(0.55)
 
                 footerRow
             }
@@ -46,7 +50,7 @@ struct MenuBarPopoverView: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
         }
-        .frame(width: 392)
+        .frame(width: 400)
         .preferredColorScheme(store.preferredColorScheme)
     }
 
@@ -54,11 +58,11 @@ struct MenuBarPopoverView: View {
 
     private var headerRow: some View {
         HStack(spacing: 10) {
-            BrandMarkIcon(size: 26)
+            BrandMarkIcon(size: 28)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Antigravity")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14, weight: .bold))
                 Text(headerSubtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
@@ -72,7 +76,7 @@ struct MenuBarPopoverView: View {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 12, weight: .semibold))
                     .symbolEffect(.rotate, isActive: store.isRefreshingAll)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
             }
             .buttonStyle(.glass)
             .clipShape(Circle())
@@ -82,7 +86,7 @@ struct MenuBarPopoverView: View {
             Button(action: onOpenMain) {
                 Image(systemName: "macwindow")
                     .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
             }
             .buttonStyle(.glass)
             .clipShape(Circle())
@@ -101,73 +105,90 @@ struct MenuBarPopoverView: View {
     private var quickSwitchContent: some View {
         let active = store.primaryActiveAccount
         let empty = DualPoolWindowSnapshot()
+        let gSnap = active?.quota?.dualPoolSnapshot(for: .gemini) ?? empty
+        let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? empty
 
         return VStack(alignment: .leading, spacing: 10) {
-            // Active Hero Liquid Glass Card
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(active?.email ?? "尚未绑定账号")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 4)
-                    SemanticCapsuleBadge(
-                        text: active?.tier.rawValue ?? "FREE",
-                        color: AppleTokens.tierColor(for: active?.tier ?? .free)
+            // Active Hero Liquid Glass Card with Dual-Ring Gauge
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 10) {
+                    DualRingQuotaGauge(
+                        geminiPercent: gSnap.effectivePercent,
+                        claudePercent: cSnap.effectivePercent,
+                        size: 46
                     )
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(active?.email ?? "尚未绑定账号")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 4)
+                            SemanticCapsuleBadge(
+                                text: active?.tier.rawValue ?? "FREE",
+                                color: AppleTokens.tierColor(for: active?.tier ?? .free)
+                            )
+                        }
+                        Text("实时双池配额与重置倒计时")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 DualWindowQuotaView(
+                    pool: .gemini,
                     poolName: "Gemini",
-                    symbol: "sparkles",
                     tint: AppleTokens.geminiTint,
-                    snapshot: active?.quota?.dualPoolSnapshot(for: .gemini) ?? empty,
+                    snapshot: gSnap,
                     compact: true
                 )
 
                 DualWindowQuotaView(
+                    pool: .claude,
                     poolName: "Claude",
-                    symbol: "brain.head.profile",
                     tint: AppleTokens.claudeTint,
-                    snapshot: active?.quota?.dualPoolSnapshot(for: .claude) ?? empty,
+                    snapshot: cSnap,
                     compact: true
                 )
             }
-            .padding(11)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .containerShape(.rect(cornerRadius: 15, style: .continuous))
+            .padding(12)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .containerShape(.rect(cornerRadius: 18, style: .continuous))
 
-            // Host Selector Chips
-            HStack(spacing: 6) {
+            // Real App-Icon Target Host Chips
+            HStack(spacing: 5) {
                 ForEach([TargetHost.all, .app, .ide, .plugin, .agy]) { host in
                     let isSelected = selectedTargetHost == host
                     let status = store.hostStatuses.first(where: { $0.host == host })
-                    let dotColor: Color = host == .all
-                        ? (store.hostStatuses.contains(where: \.running) ? .green : .secondary)
-                        : AppleTokens.hostTint(running: status?.running == true, installed: status?.installed == true)
+                    let running = status?.running == true
 
                     Button {
-                        withAnimation(.spring(duration: 0.24, bounce: 0.16)) {
+                        withAnimation(.spring(duration: 0.28, bounce: 0.20)) {
                             selectedTargetHost = host
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Circle()
-                                .fill(isSelected ? Color.white : dotColor)
-                                .frame(width: 5.5, height: 5.5)
+                            HostAppIconView(host: host, size: 15, showShadow: false)
                             Text(host.displayName)
                                 .font(.system(size: 11, weight: .semibold))
+                            if running && !isSelected {
+                                Circle()
+                                    .fill(Color.green)
+                                    .frame(width: 4.5, height: 4.5)
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                         .foregroundStyle(isSelected ? Color.white : Color.primary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileCardButtonStyle())
                     .glassEffect(
                         isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
                         in: .capsule
                     )
                     .glassEffectID(host.rawValue, in: hostChipNS)
+                    .glassEffectTransition(.matchedGeometry)
                 }
             }
 
@@ -196,7 +217,7 @@ struct MenuBarPopoverView: View {
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 24)
+                            .padding(.vertical, 22)
                     } else {
                         ForEach(healthy) { acc in
                             MenuBarAccountRow(
@@ -210,7 +231,7 @@ struct MenuBarPopoverView: View {
                     }
                 }
             }
-            .frame(height: 164)
+            .frame(height: 152)
             .scrollEdgeEffectStyle(.soft, for: .vertical)
         }
     }
@@ -235,7 +256,7 @@ struct MenuBarPopoverView: View {
                 Mini24hSparkbarView(buckets: t.hourlyBuckets, barHeight: 68)
             }
             .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("今日主力模型")
@@ -267,7 +288,7 @@ struct MenuBarPopoverView: View {
                 }
             }
             .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
@@ -284,11 +305,12 @@ struct MenuBarPopoverView: View {
             Text(value)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .lineLimit(1)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     // MARK: - Footer
@@ -297,7 +319,7 @@ struct MenuBarPopoverView: View {
         HStack {
             Button("打开主窗口", action: onOpenMain)
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.primary)
 
             Spacer()
@@ -345,7 +367,7 @@ private struct MenuBarAccountRow: View {
                         Text("G \(fmt(gs.fiveHourPercent))/\(fmt(gs.weeklyPercent))")
                             .foregroundStyle(.blue)
                         Text("C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppleTokens.claudeTint)
                     }
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 }
@@ -357,17 +379,17 @@ private struct MenuBarAccountRow: View {
                     .foregroundStyle(isActive ? Color.green : Color.secondary)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.vertical, 7.5)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isHovered ? Color.primary.opacity(0.08) : (isActive ? Color.green.opacity(0.10) : Color.primary.opacity(0.035)))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.09) : (isActive ? Color.green.opacity(0.11) : Color.primary.opacity(0.04)))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isActive ? Color.green.opacity(0.32) : Color.clear, lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isActive ? Color.green.opacity(0.36) : Color.clear, lineWidth: 0.75)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileCardButtonStyle())
         .onHover { isHovered = $0 }
     }
 

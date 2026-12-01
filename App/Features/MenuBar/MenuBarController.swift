@@ -81,7 +81,7 @@ final class MenuBarController: NSObject {
         hostingController.sizingOptions = .preferredContentSize
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 392, height: 548)
+        pop.contentSize = NSSize(width: 400, height: 576)
         pop.behavior = .transient
         pop.animates = true
         pop.contentViewController = hostingController

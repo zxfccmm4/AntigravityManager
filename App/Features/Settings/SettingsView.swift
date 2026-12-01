@@ -8,18 +8,25 @@ struct SettingsView: View {
     let isStandaloneWindow: Bool
 
     var body: some View {
-        Form {
-            appearanceAndDaemonSection
-            hostPathsSection
-            storageAndBackupSection
-            doctorSection
-        }
-        .formStyle(.grouped)
-        .scrollEdgeEffectStyle(.soft, for: .vertical)
-        .navigationTitle("设置与诊断")
-        .task {
-            if store.diagnostics.isEmpty {
-                await store.runDiagnostics()
+        ZStack {
+            if isStandaloneWindow {
+                AmbientLiquidBackdrop()
+            }
+
+            Form {
+                appearanceAndDaemonSection
+                hostPathsSection
+                storageAndBackupSection
+                doctorSection
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .scrollEdgeEffectStyle(.soft, for: .vertical)
+            .navigationTitle("设置与诊断")
+            .task {
+                if store.diagnostics.isEmpty {
+                    await store.runDiagnostics()
+                }
             }
         }
     }
@@ -81,14 +88,13 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Section 2: Host Paths
+    // MARK: - Section 2: Host Paths (Real App Icons)
 
     private var hostPathsSection: some View {
         Section("四宿主路径覆盖") {
             hostPathRow(
+                host: .app,
                 title: "Antigravity App globalStorage",
-                symbol: "macwindow",
-                tint: .blue,
                 currentPath: store.config.customPaths.appStorageDir
             ) { picked in
                 store.updateConfig { $0.customPaths.appStorageDir = picked }
@@ -96,9 +102,8 @@ struct SettingsView: View {
             }
 
             hostPathRow(
+                host: .ide,
                 title: "Antigravity IDE globalStorage",
-                symbol: "chevron.left.forwardslash.chevron.right",
-                tint: .indigo,
                 currentPath: store.config.customPaths.ideStorageDir
             ) { picked in
                 store.updateConfig { $0.customPaths.ideStorageDir = picked }
@@ -106,9 +111,8 @@ struct SettingsView: View {
             }
 
             hostPathRow(
-                title: "ACP Plugin 目录",
-                symbol: "puzzlepiece.extension",
-                tint: .teal,
+                host: .plugin,
+                title: "VS Code / Cursor ACP 目录",
                 currentPath: store.config.customPaths.acpDir
             ) { picked in
                 store.updateConfig { $0.customPaths.acpDir = picked }
@@ -132,19 +136,21 @@ struct SettingsView: View {
     }
 
     private func hostPathRow(
+        host: TargetHost,
         title: String,
-        symbol: String,
-        tint: Color,
         currentPath: String?,
         onUpdate: @escaping (String?) -> Void
     ) -> some View {
-        HStack(spacing: 10) {
-            settingsRowLabel(
-                symbol: symbol,
-                tint: tint,
-                title: title,
-                subtitle: (currentPath?.isEmpty == false) ? currentPath! : "自动探测"
-            )
+        HStack(spacing: 12) {
+            HostAppIconView(host: host, size: 30, showShadow: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body)
+                Text((currentPath?.isEmpty == false) ? currentPath! : "自动探测")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
             Spacer()
             Button("选择目录…") {
                 if let selected = chooseDirectoryPanel(title: title, initialPath: currentPath) {
@@ -156,17 +162,20 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Section 3: Storage & Backup
+    // MARK: - Section 3: Storage & Backup (Real Finder Icon)
 
     private var storageAndBackupSection: some View {
         Section("独立数据与备份") {
-            HStack {
-                settingsRowLabel(
-                    symbol: "folder.fill",
-                    tint: .blue,
-                    title: "独立数据目录",
-                    subtitle: "\(store.services.store.baseURL.path) · \(AppFormatters.formatBytes(store.storageFootprintBytes))"
-                )
+            HStack(spacing: 12) {
+                UtilityAppIconView(kind: .finder, size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("独立数据目录")
+                        .font(.body)
+                    Text("\(store.services.store.baseURL.path) · \(AppFormatters.formatBytes(store.storageFootprintBytes))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 Spacer()
                 Button("在访达中显示") {
                     store.revealDataDirectoryInFinder()
@@ -206,11 +215,11 @@ struct SettingsView: View {
             }
 
             HStack(spacing: 12) {
-                BrandMarkIcon(size: 30)
+                BrandMarkIcon(size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Antigravity Manager (Native macOS SwiftUI)")
                         .font(.subheadline.weight(.semibold))
-                    Text("v2.0.0 · macOS 26 Liquid Glass · Swift 6 Strict Concurrency · 独立存储目录")
+                    Text("v2.0.0 · iOS 26 / macOS 26 Liquid Glass · Swift 6 Strict Concurrency")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

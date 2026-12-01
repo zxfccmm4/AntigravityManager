@@ -19,7 +19,7 @@ struct TelemetryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 22) {
                 headerControls
                 kpiGrid
 
@@ -28,31 +28,38 @@ struct TelemetryView: View {
                         title: "24 小时用量分布",
                         subtitle: "悬停或点击任意时段柱条可检视详细消耗与缓存命中率"
                     )
-                    AppleSurfaceCard {
+                    AppleSurfaceCard(cornerRadius: 22) {
                         HourlyTokenChartView(buckets: snapshot.hourlyBuckets)
                     }
+                    .staggeredEntrance(index: 4)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
                     AppleSectionHeader(title: "多维明细分析")
-                    AppleSurfaceCard(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Picker("分析维度", selection: $perspective) {
-                                ForEach(Perspective.allCases) { p in
-                                    Text(p.rawValue).tag(p)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
+                    AppleSurfaceCard(
+                        cornerRadius: 22,
+                        padding: EdgeInsets(top: 15, leading: 17, bottom: 15, trailing: 17)
+                    ) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            LiquidGlassSegmentedControl(
+                                options: Perspective.allCases,
+                                selection: $perspective,
+                                title: \.rawValue,
+                                compact: true
+                            )
 
                             breakdownContent
+                                .id(perspective)
+                                .transition(.blurReplace)
                         }
+                        .animation(.spring(duration: 0.30, bounce: 0.14), value: perspective)
                     }
+                    .staggeredEntrance(index: 5)
                 }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 24)
             .padding(.top, 16)
-            .padding(.bottom, 86)
+            .padding(.bottom, 92)
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("遥测")
@@ -63,14 +70,12 @@ struct TelemetryView: View {
 
     private var headerControls: some View {
         HStack(spacing: 12) {
-            Picker("时间范围", selection: $selectedRange) {
-                ForEach(TelemetryRange.allCases) { r in
-                    Text(r.displayName).tag(r)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 280)
+            LiquidGlassSegmentedControl(
+                options: TelemetryRange.allCases,
+                selection: $selectedRange,
+                title: \.displayName,
+                compact: false
+            )
 
             Spacer()
 
@@ -102,8 +107,8 @@ struct TelemetryView: View {
 
     private var kpiGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 185, maximum: 320), spacing: 12)],
-            spacing: 12
+            columns: [GridItem(.adaptive(minimum: 190, maximum: 320), spacing: 14)],
+            spacing: 14
         ) {
             TelemetryKPICard(
                 title: "总 Token",
@@ -112,6 +117,8 @@ struct TelemetryView: View {
                 value: AppFormatters.compactCount(snapshot.totalTokens),
                 footnote: "输入 \(AppFormatters.compactCount(snapshot.totalInputTokens)) · 输出 \(AppFormatters.compactCount(snapshot.totalOutputTokens))"
             )
+            .staggeredEntrance(index: 0)
+
             TelemetryKPICard(
                 title: "缓存命中率",
                 symbol: "bolt.shield.fill",
@@ -119,6 +126,8 @@ struct TelemetryView: View {
                 value: String(format: "%.1f%%", snapshot.cacheHitRate),
                 footnote: "缓存复用 \(AppFormatters.compactCount(snapshot.totalCacheTokens))"
             )
+            .staggeredEntrance(index: 1)
+
             TelemetryKPICard(
                 title: "生成速率",
                 symbol: "speedometer",
@@ -126,6 +135,8 @@ struct TelemetryView: View {
                 value: String(format: "%.1f tok/s", snapshot.avgTps),
                 footnote: "平均 TTFT \(snapshot.avgTtftMs) ms"
             )
+            .staggeredEntrance(index: 2)
+
             TelemetryKPICard(
                 title: "会话轮次",
                 symbol: "bubble.left.and.text.bubble.right.fill",
@@ -133,6 +144,7 @@ struct TelemetryView: View {
                 value: "\(snapshot.totalTurns)",
                 footnote: "扫描 \(snapshot.scannedFiles) 个本地日志"
             )
+            .staggeredEntrance(index: 3)
         }
     }
 
@@ -144,14 +156,14 @@ struct TelemetryView: View {
                 emptyPlaceholder("当前时间范围暂无模型用量记录")
             } else {
                 let maxT = max(1, snapshot.models.first?.totalTokens ?? 1)
-                VStack(spacing: 12) {
+                VStack(spacing: 13) {
                     ForEach(snapshot.models.prefix(20)) { m in
                         TelemetryProgressRow(
                             title: m.model,
                             subtitle: String(format: "缓存 %.1f%% · 均值 %.1f tok/s (峰值 %.1f) · %llu 轮", m.cacheHitRate, m.avgTps, m.peakTps, m.turns),
                             trailing: AppFormatters.compactCount(m.totalTokens),
                             ratio: Double(m.totalTokens) / Double(maxT),
-                            tint: .blue
+                            tint: m.model.lowercased().contains("claude") ? AppleTokens.claudeTint : .blue
                         )
                     }
                 }
@@ -162,7 +174,7 @@ struct TelemetryView: View {
                 emptyPlaceholder("当前时间范围暂无 Agent 工具调用记录")
             } else {
                 let maxC = max(1, snapshot.tools.first?.calls ?? 1)
-                VStack(spacing: 12) {
+                VStack(spacing: 13) {
                     ForEach(snapshot.tools.prefix(20)) { t in
                         TelemetryProgressRow(
                             title: t.name,
@@ -180,7 +192,7 @@ struct TelemetryView: View {
                 emptyPlaceholder("当前时间范围暂无工作区会话记录")
             } else {
                 let maxW = max(1, snapshot.workspaces.first?.totalTokens ?? 1)
-                VStack(spacing: 12) {
+                VStack(spacing: 13) {
                     ForEach(snapshot.workspaces.prefix(20)) { w in
                         TelemetryProgressRow(
                             title: "会话组 \(w.workspace)",
@@ -197,7 +209,7 @@ struct TelemetryView: View {
             if snapshot.recentTurns.isEmpty {
                 emptyPlaceholder("当前时间范围暂无实时流水记录")
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: 13) {
                     ForEach(snapshot.recentTurns.prefix(50)) { turn in
                         TelemetryProgressRow(
                             title: turn.model,
@@ -235,17 +247,22 @@ private struct TelemetryKPICard: View {
     let footnote: String
 
     var body: some View {
-        AppleSurfaceCard(interactive: true, padding: EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)) {
-            VStack(alignment: .leading, spacing: 6) {
+        AppleSurfaceCard(
+            accentGlow: tint,
+            interactive: true,
+            cornerRadius: 22,
+            padding: EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15)
+        ) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
-                    IconSquircleTile(symbol: symbol, tint: tint, size: 22)
+                    IconSquircleTile(symbol: symbol, tint: tint, size: 24)
                     Text(title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
 
                 Text(value)
-                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
@@ -280,7 +297,7 @@ private struct TelemetryProgressRow: View {
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }
-            CapsuleProgressBar(progress: ratio, tint: tint, height: 5)
+            CapsuleProgressBar(progress: ratio, tint: tint, height: 5.5)
             Text(subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)

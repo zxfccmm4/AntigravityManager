@@ -10,11 +10,17 @@ struct MainWindowView: View {
 
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 216, ideal: 236, max: 268)
+                .navigationSplitViewColumnWidth(min: 222, ideal: 244, max: 276)
         } detail: {
-            detailContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(AppleTokens.windowCanvas)
+            ZStack {
+                AmbientLiquidBackdrop()
+
+                detailContent
+                    .id(store.selectedSection)
+                    .transition(.blurReplace)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .animation(.spring(duration: 0.36, bounce: 0.12), value: store.selectedSection)
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
@@ -58,13 +64,14 @@ struct MainWindowView: View {
                 )
                 .padding(.trailing, 20)
                 .padding(.bottom, 18)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .overlay(alignment: .bottom) {
             if let toast = store.currentToast {
                 LiquidGlassToastHUD(toast: toast)
                     .padding(.bottom, 22)
-                    .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.94)))
+                    .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.92)))
             }
         }
         .sheet(isPresented: $bindableStore.isAddAccountSheetPresented) {

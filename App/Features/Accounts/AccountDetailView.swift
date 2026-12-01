@@ -23,56 +23,61 @@ struct AccountDetailView: View {
     }
 
     var body: some View {
-        Group {
-            if let acc = account {
-                Form {
-                    overviewSection(acc)
-                    hostSwitchSection(acc)
-                    metadataSection(acc)
-                    fingerprintSection(acc)
-                    modelsSection(acc)
-                    maintenanceSection(acc)
-                }
-                .formStyle(.grouped)
-                .scrollEdgeEffectStyle(.soft, for: .vertical)
-                .navigationTitle(acc.displayTitle)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            Task { await store.refreshQuota(accountId: acc.id) }
-                        } label: {
-                            Label("刷新配额", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, isActive: isRefreshing)
-                        }
-                        .disabled(isRefreshing)
+        ZStack {
+            AmbientLiquidBackdrop()
+
+            Group {
+                if let acc = account {
+                    Form {
+                        overviewSection(acc)
+                        hostSwitchSection(acc)
+                        metadataSection(acc)
+                        fingerprintSection(acc)
+                        modelsSection(acc)
+                        maintenanceSection(acc)
                     }
-                }
-                .alert("确认删除账号？", isPresented: $isDeleteAlertPresented) {
-                    Button("取消", role: .cancel) {}
-                    Button("删除", role: .destructive) {
-                        Task {
-                            await store.deleteAccounts(ids: [acc.id])
-                            dismiss()
+                    .formStyle(.grouped)
+                    .scrollContentBackground(.hidden)
+                    .scrollEdgeEffectStyle(.soft, for: .vertical)
+                    .navigationTitle(acc.displayTitle)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                Task { await store.refreshQuota(accountId: acc.id) }
+                            } label: {
+                                Label("刷新配额", systemImage: "arrow.clockwise")
+                                    .symbolEffect(.rotate, isActive: isRefreshing)
+                            }
+                            .disabled(isRefreshing)
                         }
                     }
-                } message: {
-                    Text("仅从本应用独立目录移除此账号记录，不影响远程 Google 账号。")
-                }
-                .task(id: acc.id) {
-                    if !hasLoadedEditor {
-                        hasLoadedEditor = true
-                        tagsText = acc.tags.joined(separator: ", ")
-                        priorityValue = Double(acc.priority)
-                        forceRestartOnSwitch = store.config.forceRestartOnSwitch
+                    .alert("确认删除账号？", isPresented: $isDeleteAlertPresented) {
+                        Button("取消", role: .cancel) {}
+                        Button("删除", role: .destructive) {
+                            Task {
+                                await store.deleteAccounts(ids: [acc.id])
+                                dismiss()
+                            }
+                        }
+                    } message: {
+                        Text("仅从本应用独立目录移除此账号记录，不影响远程 Google 账号。")
                     }
-                    deviceHistory = await store.loadDeviceHistory(accountId: acc.id)
+                    .task(id: acc.id) {
+                        if !hasLoadedEditor {
+                            hasLoadedEditor = true
+                            tagsText = acc.tags.joined(separator: ", ")
+                            priorityValue = Double(acc.priority)
+                            forceRestartOnSwitch = store.config.forceRestartOnSwitch
+                        }
+                        deviceHistory = await store.loadDeviceHistory(accountId: acc.id)
+                    }
+                } else {
+                    ContentUnavailableView(
+                        "未找到账号",
+                        systemImage: "person.slash",
+                        description: Text("该账号可能已被移除。")
+                    )
                 }
-            } else {
-                ContentUnavailableView(
-                    "未找到账号",
-                    systemImage: "person.slash",
-                    description: Text("该账号可能已被移除。")
-                )
             }
         }
     }
@@ -81,9 +86,17 @@ struct AccountDetailView: View {
 
     private func overviewSection(_ acc: Account) -> some View {
         let empty = DualPoolWindowSnapshot()
+        let gSnap = acc.quota?.dualPoolSnapshot(for: .gemini) ?? empty
+        let cSnap = acc.quota?.dualPoolSnapshot(for: .claude) ?? empty
+
         return Section("账号与 5h / 7d 双池配额") {
-            HStack(spacing: 12) {
-                AccountMonogramView(email: acc.email, tier: acc.tier, restricted: acc.isRestricted, size: 42)
+            HStack(spacing: 14) {
+                DualRingQuotaGauge(
+                    geminiPercent: gSnap.effectivePercent,
+                    claudePercent: cSnap.effectivePercent,
+                    size: 58
+                )
+
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         Text(acc.email)
@@ -102,19 +115,19 @@ struct AccountDetailView: View {
             .padding(.vertical, 4)
 
             DualWindowQuotaView(
+                pool: .gemini,
                 poolName: "Gemini 配额池",
-                symbol: "sparkles",
                 tint: AppleTokens.geminiTint,
-                snapshot: acc.quota?.dualPoolSnapshot(for: .gemini) ?? empty,
+                snapshot: gSnap,
                 compact: false
             )
             .listRowInsets(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14))
 
             DualWindowQuotaView(
+                pool: .claude,
                 poolName: "Claude 配额池",
-                symbol: "brain.head.profile",
                 tint: AppleTokens.claudeTint,
-                snapshot: acc.quota?.dualPoolSnapshot(for: .claude) ?? empty,
+                snapshot: cSnap,
                 compact: false
             )
             .listRowInsets(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14))
@@ -130,14 +143,16 @@ struct AccountDetailView: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        IconSquircleTile(symbol: host.symbolName, tint: host == .all ? .blue : .indigo, size: 26)
+                        HostAppIconView(host: host, size: 28, showShadow: true)
                         Text("切换至 \(host.fullTitle)")
+                            .font(.body.weight(host == .all ? .semibold : .regular))
                             .foregroundStyle(host == .all ? Color.accentColor : Color.primary)
                         Spacer()
                         Image(systemName: "bolt.fill")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(store.switchingHost != nil)

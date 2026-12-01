@@ -25,7 +25,6 @@ struct AccountsView: View {
     @State private var sortOrder: AccountSortOrder = .quotaDesc
     @State private var displayMode: DisplayMode = .grid
     @State private var navigationPath: [String] = []
-    @Namespace private var scopeNS
 
     private var filteredAccounts: [Account] {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -49,41 +48,51 @@ struct AccountsView: View {
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            Group {
+            ZStack {
+                AmbientLiquidBackdrop()
+
                 if filteredAccounts.isEmpty {
                     emptyStateView
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 16) {
                             filterAndControlsBar
-                            if displayMode == .grid {
-                                LazyVGrid(
-                                    columns: [GridItem(.adaptive(minimum: 310, maximum: 460), spacing: 14)],
-                                    spacing: 14
-                                ) {
-                                    ForEach(filteredAccounts) { acc in
-                                        AccountGridCardView(
-                                            account: acc,
-                                            activeHosts: store.activeHosts(for: acc),
-                                            onOpenDetail: { navigationPath.append(acc.id) }
-                                        )
+
+                            Group {
+                                if displayMode == .grid {
+                                    LazyVGrid(
+                                        columns: [GridItem(.adaptive(minimum: 315, maximum: 460), spacing: 14)],
+                                        spacing: 14
+                                    ) {
+                                        ForEach(Array(filteredAccounts.enumerated()), id: \.element.id) { idx, acc in
+                                            AccountGridCardView(
+                                                account: acc,
+                                                activeHosts: store.activeHosts(for: acc),
+                                                onOpenDetail: { navigationPath.append(acc.id) }
+                                            )
+                                            .staggeredEntrance(index: min(idx, 8))
+                                        }
                                     }
-                                }
-                            } else {
-                                LazyVStack(spacing: 10) {
-                                    ForEach(filteredAccounts) { acc in
-                                        AccountListRowView(
-                                            account: acc,
-                                            activeHosts: store.activeHosts(for: acc),
-                                            onOpenDetail: { navigationPath.append(acc.id) }
-                                        )
+                                } else {
+                                    LazyVStack(spacing: 11) {
+                                        ForEach(Array(filteredAccounts.enumerated()), id: \.element.id) { idx, acc in
+                                            AccountListRowView(
+                                                account: acc,
+                                                activeHosts: store.activeHosts(for: acc),
+                                                onOpenDetail: { navigationPath.append(acc.id) }
+                                            )
+                                            .staggeredEntrance(index: min(idx, 8))
+                                        }
                                     }
                                 }
                             }
+                            .id(displayMode)
+                            .transition(.blurReplace)
+                            .animation(.spring(duration: 0.34, bounce: 0.14), value: displayMode)
                         }
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 24)
                         .padding(.top, 14)
-                        .padding(.bottom, 86)
+                        .padding(.bottom, 92)
                     }
                     .scrollEdgeEffectStyle(.soft, for: .vertical)
                 }
@@ -111,34 +120,16 @@ struct AccountsView: View {
         }
     }
 
-    // MARK: - macOS 26 Liquid Glass Scope Pills & Controls
+    // MARK: - iOS 26 Morphing Liquid Glass Filter Pills & Controls
 
     private var filterAndControlsBar: some View {
         HStack(spacing: 10) {
-            GlassEffectContainer(spacing: 6) {
-                HStack(spacing: 4) {
-                    ForEach(FilterScope.allCases) { scope in
-                        let selected = filterScope == scope
-                        Button {
-                            withAnimation(.spring(duration: 0.24, bounce: 0.16)) {
-                                filterScope = scope
-                            }
-                        } label: {
-                            Text(scope.rawValue)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(selected ? Color.white : Color.primary)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 5)
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(
-                            selected ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                            in: .capsule
-                        )
-                        .glassEffectID(scope.rawValue, in: scopeNS)
-                    }
-                }
-            }
+            LiquidGlassSegmentedControl(
+                options: FilterScope.allCases,
+                selection: $filterScope,
+                title: \.rawValue,
+                compact: false
+            )
 
             Spacer(minLength: 8)
 
@@ -161,11 +152,12 @@ struct AccountsView: View {
             .controlSize(.small)
 
             Button {
-                withAnimation(.spring(duration: 0.26, bounce: 0.12)) {
+                withAnimation(.spring(duration: 0.32, bounce: 0.16)) {
                     displayMode = displayMode == .grid ? .list : .grid
                 }
             } label: {
                 Image(systemName: displayMode == .grid ? "list.bullet" : "square.grid.2x2")
+                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.glass)
             .controlSize(.small)
@@ -212,7 +204,7 @@ struct AccountsView: View {
         VStack(spacing: 0) {
             if !store.accounts.isEmpty {
                 filterAndControlsBar
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 24)
                     .padding(.top, 14)
             }
 
@@ -226,14 +218,14 @@ struct AccountsView: View {
                 )
             } else {
                 ContentUnavailableView {
-                    VStack(spacing: 12) {
-                        BrandMarkIcon(size: 56)
+                    VStack(spacing: 14) {
+                        BrandMarkIcon(size: 64)
                         Text("尚未添加账号")
-                            .font(.title2.weight(.semibold))
+                            .font(.title2.weight(.bold))
                     }
                 } description: {
                     Text("通过 Google OAuth 授权或粘贴 Refresh Token 添加账号，即可开启 5h/7d 双池配额监控与四宿主热切。")
-                        .frame(maxWidth: 400)
+                        .frame(maxWidth: 420)
                 } actions: {
                     HStack(spacing: 10) {
                         Button {

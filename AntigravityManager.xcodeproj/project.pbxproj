@@ -27,6 +27,8 @@
 		CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9D51DEA14AC155E6F8CC1C /* MainWindowView.swift */; };
 		D4EFF6B86E0EF4B6928F712A /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */; };
 		E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB163C9AE07DB3380793208 /* NavigationTypes.swift */; };
+		E11911392BA8F27B9307DA09 /* AppIconCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF04F82BE4DDA7895F2C9F9 /* AppIconCatalog.swift */; };
+		EFE279F6AB654199BC121087 /* MotionComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFA71EC2BBEDD98FC5760211 /* MotionComponents.swift */; };
 		F08E1C572BEFC2CCC678E9C3 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E77333B8A85AAA75077159 /* AccountsView.swift */; };
 		FEE511D9418D9BDA282C2390 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E1995F16EF1EA9FE44567E /* DashboardView.swift */; };
 /* End PBXBuildFile section */
@@ -49,6 +51,8 @@
 		841096C14463754DB1344059 /* ThemeTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTokens.swift; sourceTree = "<group>"; };
 		8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
 		A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityManagerApp.swift; sourceTree = "<group>"; };
+		ABF04F82BE4DDA7895F2C9F9 /* AppIconCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCatalog.swift; sourceTree = "<group>"; };
+		AFA71EC2BBEDD98FC5760211 /* MotionComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionComponents.swift; sourceTree = "<group>"; };
 		B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassComponents.swift; sourceTree = "<group>"; };
 		C448DE579CDD78BB3166E3BA /* TelemetryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryView.swift; sourceTree = "<group>"; };
 		D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HourlyTokenChartView.swift; sourceTree = "<group>"; };
@@ -72,7 +76,9 @@
 		30B86298179CB6F2E7AC481A /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
+				ABF04F82BE4DDA7895F2C9F9 /* AppIconCatalog.swift */,
 				B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */,
+				AFA71EC2BBEDD98FC5760211 /* MotionComponents.swift */,
 				206CA73072428B1E64AB1494 /* QuotaComponents.swift */,
 				841096C14463754DB1344059 /* ThemeTokens.swift */,
 			);
@@ -271,6 +277,7 @@
 				F08E1C572BEFC2CCC678E9C3 /* AccountsView.swift in Sources */,
 				8CCF782C8976B9E51C32613E /* AddAccountSheet.swift in Sources */,
 				B3BE56ED73B46993B01455FB /* AntigravityManagerApp.swift in Sources */,
+				E11911392BA8F27B9307DA09 /* AppIconCatalog.swift in Sources */,
 				2EACBB319F51C0BB0D7AEE5A /* AppStore.swift in Sources */,
 				FEE511D9418D9BDA282C2390 /* DashboardView.swift in Sources */,
 				A8B00FDE68C6BB1D34C1EC1E /* GlassComponents.swift in Sources */,
@@ -279,6 +286,7 @@
 				CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */,
 				26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */,
 				D4EFF6B86E0EF4B6928F712A /* MenuBarPopoverView.swift in Sources */,
+				EFE279F6AB654199BC121087 /* MotionComponents.swift in Sources */,
 				E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */,
 				593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */,
 				0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */,

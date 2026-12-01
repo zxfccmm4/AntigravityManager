@@ -3,7 +3,7 @@ import SwiftUI
 
 enum AppleTokens {
     static let geminiTint: Color = .blue
-    static let claudeTint: Color = .orange
+    static let claudeTint: Color = Color(red: 0.85, green: 0.47, blue: 0.34)
     static let healthy: Color = .green
     static let warning: Color = .orange
     static let critical: Color = .red
@@ -12,8 +12,8 @@ enum AppleTokens {
 
     static var windowCanvas: Color { Color(nsColor: .windowBackgroundColor) }
     static var cardSurface: Color { Color(nsColor: .controlBackgroundColor) }
-    static var nestedSurface: Color { Color.primary.opacity(0.04) }
-    static var hairline: Color { Color.primary.opacity(0.08) }
+    static var nestedSurface: Color { Color.primary.opacity(0.045) }
+    static var hairline: Color { Color.primary.opacity(0.09) }
 
     static func quotaColor(for percent: Double) -> Color {
         if percent >= 50 { return .green }

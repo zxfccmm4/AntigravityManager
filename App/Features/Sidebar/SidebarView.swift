@@ -25,19 +25,19 @@ struct SidebarView: View {
                     .badge(badgeText(for: section))
                 }
             } header: {
-                HStack(spacing: 8) {
-                    BrandMarkIcon(size: 20)
-                    VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    BrandMarkIcon(size: 26)
+                    VStack(alignment: .leading, spacing: 1) {
                         Text("Antigravity")
-                            .font(.headline.weight(.semibold))
+                            .font(.headline.weight(.bold))
                             .foregroundStyle(.primary)
-                        Text("macOS 26 Native")
-                            .font(.caption2)
+                        Text("Liquid Glass · 26")
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
                 }
                 .textCase(nil)
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
             }
 
             Section("本地宿主") {
@@ -98,19 +98,19 @@ private struct SidebarHostRow: View {
                 }
             }
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: host.symbolName)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 20)
+            HStack(spacing: 10) {
+                ZStack(alignment: .bottomTrailing) {
+                    HostAppIconView(host: host, size: 24, showShadow: false)
+                        .opacity(installed ? 1.0 : 0.48)
+                    LivePulseDot(color: tint, pulsing: running, size: 5.5)
+                        .offset(x: 3, y: 3)
+                }
+                .frame(width: 26, height: 26)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 5) {
-                        Text(host.displayName)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                        LivePulseDot(color: tint, pulsing: running, size: 6)
-                    }
+                    Text(host.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
                     Text(status?.activeEmail ?? (installed ? "未绑定账号" : "未检测到"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -120,7 +120,7 @@ private struct SidebarHostRow: View {
 
                 Spacer(minLength: 4)
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)

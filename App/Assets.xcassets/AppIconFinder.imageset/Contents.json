@@ -1,0 +1,7 @@
+{
+  "images" : [
+    { "filename" : "AppIconFinder.png", "idiom" : "mac", "scale" : "1x" },
+    { "filename" : "AppIconFinder@2x.png", "idiom" : "mac", "scale" : "2x" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

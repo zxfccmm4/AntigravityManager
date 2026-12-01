@@ -26,141 +26,157 @@ struct AddAccountSheet: View {
     @State private var errorAlertMessage: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Sheet Header
-            HStack {
-                BrandMarkIcon(size: 24)
-                Text("添加 Google 账号")
-                    .font(.title3.weight(.semibold))
-                Spacer()
-                Button("取消") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 12)
+        ZStack {
+            AmbientLiquidBackdrop()
 
-            Form {
-                Section("授权模式与客户端") {
-                    Picker("授权模式", selection: $mode) {
-                        ForEach(Mode.allCases) { m in
-                            Text(m.rawValue).tag(m)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-
-                    Picker("OAuth 客户端", selection: $selectedProfile) {
-                        ForEach(OAuthClientProfile.allCases) { profile in
-                            Text(profile.displayName).tag(profile)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-
-                if mode == .autoOAuth {
-                    Section {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("回调监听状态")
-                                    .font(.subheadline.weight(.medium))
-                                Text(statusText)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if isListening {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                        }
-
-                        Button {
-                            if let url = generatedAuthURL {
-                                store.openURLInBrowser(url)
-                            }
-                        } label: {
-                            Label("在默认浏览器中打开授权", systemImage: "safari")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(generatedAuthURL == nil)
-
-                        Button {
-                            if let text = generatedAuthURL?.absoluteString {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(text, forType: .string)
-                                store.showToast("已复制 OAuth 授权链接", symbol: "doc.on.doc.fill", tone: .info)
-                            }
-                        } label: {
-                            HStack {
-                                Label("复制授权链接", systemImage: "doc.on.doc")
-                                Spacer()
-                                Text(generatedAuthURL?.absoluteString ?? "正在生成...")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .frame(maxWidth: 240, alignment: .trailing)
-                            }
-                        }
-                        .buttonStyle(.glass)
-                        .disabled(generatedAuthURL == nil)
-                    } header: {
-                        Text("浏览器 OAuth 授权")
-                    } footer: {
-                        Text("支持在任意浏览器打开授权链接；如果浏览器未自动跳转，可切换至「手动授权码」粘贴回调地址。")
-                    }
-                } else {
-                    Section {
-                        TextEditor(text: $rawInput)
-                            .font(.system(size: 12, design: .monospaced))
-                            .frame(minHeight: 96)
-                    } header: {
-                        Text(mode == .manualCode ? "粘贴回调 URL 或授权码" : "粘贴 Google OAuth Refresh Token")
-                    } footer: {
-                        Text(
-                            mode == .manualCode
-                                ? "请先在「自动授权」打开或复制最新链接完成登录，再将浏览器地址栏完整 URL 粘贴到上方输入框。"
-                                : "Refresh Token 通常以 1// 开头，验证通过后将自动获取邮箱、订阅等级与 5h/7d 配额。"
-                        )
-                    }
-                }
-
-                Section("标签（可选）") {
-                    TextField("逗号分隔，例如 vip, work", text: $tagsInput)
-                }
-            }
-            .formStyle(.grouped)
-
-            if mode != .autoOAuth {
-                Divider()
-                HStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    BrandMarkIcon(size: 28)
+                    Text("添加 Google 账号")
+                        .font(.title3.weight(.bold))
                     Spacer()
-                    Button {
-                        submitManualOrToken()
-                    } label: {
-                        if isSubmitting {
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.small)
-                                Text("验证中…")
-                            }
-                        } else {
-                            Text("验证并添加账号")
-                        }
+                    Button("取消") {
+                        dismiss()
                     }
-                    .buttonStyle(.glassProminent)
-                    .disabled(isSubmitting || rawInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.glass)
+                    .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 12)
+                .padding(.top, 18)
+                .padding(.bottom, 10)
+
+                Form {
+                    Section("授权模式与客户端") {
+                        LiquidGlassSegmentedControl(
+                            options: Mode.allCases,
+                            selection: $mode,
+                            title: \.rawValue,
+                            compact: true
+                        )
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 4, trailing: 6))
+
+                        LiquidGlassSegmentedControl(
+                            options: OAuthClientProfile.allCases,
+                            selection: $selectedProfile,
+                            title: \.displayName,
+                            compact: true
+                        )
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 6, trailing: 6))
+                    }
+
+                    if mode == .autoOAuth {
+                        Section {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("回调监听状态")
+                                        .font(.subheadline.weight(.medium))
+                                    Text(statusText)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if isListening {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                }
+                            }
+
+                            Button {
+                                if let url = generatedAuthURL {
+                                    store.openURLInBrowser(url)
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    UtilityAppIconView(kind: .safari, size: 22)
+                                    Text("在默认浏览器中打开授权")
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Image(systemName: "arrow.up.right")
+                                        .font(.caption.weight(.bold))
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .disabled(generatedAuthURL == nil)
+
+                            Button {
+                                if let text = generatedAuthURL?.absoluteString {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(text, forType: .string)
+                                    store.showToast("已复制 OAuth 授权链接", symbol: "doc.on.doc.fill", tone: .info)
+                                }
+                            } label: {
+                                HStack {
+                                    Label("复制授权链接", systemImage: "doc.on.doc")
+                                    Spacer()
+                                    Text(generatedAuthURL?.absoluteString ?? "正在生成...")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .frame(maxWidth: 240, alignment: .trailing)
+                                }
+                            }
+                            .buttonStyle(.glass)
+                            .disabled(generatedAuthURL == nil)
+                        } header: {
+                            Text("浏览器 OAuth 授权")
+                        } footer: {
+                            Text("支持在任意浏览器打开授权链接；如果浏览器未自动跳转，可切换至「手动授权码」粘贴回调地址。")
+                        }
+                    } else {
+                        Section {
+                            TextEditor(text: $rawInput)
+                                .font(.system(size: 12, design: .monospaced))
+                                .frame(minHeight: 96)
+                        } header: {
+                            Text(mode == .manualCode ? "粘贴回调 URL 或授权码" : "粘贴 Google OAuth Refresh Token")
+                        } footer: {
+                            Text(
+                                mode == .manualCode
+                                    ? "请先在「自动授权」打开或复制最新链接完成登录，再将浏览器地址栏完整 URL 粘贴到上方输入框。"
+                                    : "Refresh Token 通常以 1// 开头，验证通过后将自动获取邮箱、订阅等级与 5h/7d 配额。"
+                            )
+                        }
+                    }
+
+                    Section("标签（可选）") {
+                        TextField("逗号分隔，例如 vip, work", text: $tagsInput)
+                    }
+                }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .animation(.spring(duration: 0.30, bounce: 0.14), value: mode)
+
+                if mode != .autoOAuth {
+                    Divider()
+                    HStack {
+                        Spacer()
+                        Button {
+                            submitManualOrToken()
+                        } label: {
+                            if isSubmitting {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("验证中…")
+                                }
+                            } else {
+                                Text("验证并添加账号")
+                            }
+                        }
+                        .buttonStyle(.glassProminent)
+                        .disabled(isSubmitting || rawInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .keyboardShortcut(.defaultAction)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                }
             }
         }
-        .frame(width: 540, height: 540)
+        .frame(width: 560, height: 560)
         .alert("添加账号失败", isPresented: Binding(
             get: { errorAlertMessage != nil },
             set: { if !$0 { errorAlertMessage = nil } }

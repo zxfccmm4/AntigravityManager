@@ -7,26 +7,28 @@ struct DashboardView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 22) {
                 kpiGrid
 
                 VStack(alignment: .leading, spacing: 12) {
                     AppleSectionHeader(title: "活跃账号与智能调度")
                     activeAccountCard
+                        .staggeredEntrance(index: 4)
                     smartPickCard
+                        .staggeredEntrance(index: 5)
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
                     AppleSectionHeader(
                         title: "本地四宿主",
-                        subtitle: "实时检测运行状态，支持单宿主独立无感热切"
+                        subtitle: "实时检测运行状态，点击切号即可对单宿主无感热切"
                     )
                     hostGrid
                 }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 24)
             .padding(.top, 16)
-            .padding(.bottom, 86)
+            .padding(.bottom, 92)
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("概览")
@@ -43,53 +45,63 @@ struct DashboardView: View {
         let telemetry = store.todayTelemetry
 
         return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 185, maximum: 320), spacing: 12)],
-            spacing: 12
+            columns: [GridItem(.adaptive(minimum: 190, maximum: 320), spacing: 14)],
+            spacing: 14
         ) {
             DashboardKPICard(
                 title: "可用账号",
-                symbol: "person.2.fill",
                 tint: .blue,
                 valueText: "\(healthy)/\(total)",
                 subtitle: total == 0 ? "尚未添加账号" : "健康 \(healthy) · 受限 \(total - healthy)",
                 progress: healthyRatio
-            )
+            ) {
+                IconSquircleTile(symbol: "person.2.fill", tint: .blue, size: 26)
+            }
+            .staggeredEntrance(index: 0)
 
             DashboardKPICard(
                 title: "Gemini 均值",
-                symbol: "sparkles",
                 tint: AppleTokens.geminiTint,
                 valueText: "\(Int(geminiPct.rounded()))%",
                 subtitle: "健康账号有效池余量",
                 progress: geminiPct / 100.0
-            )
+            ) {
+                ModelPoolIconView(pool: .gemini, size: 26)
+            }
+            .staggeredEntrance(index: 1)
 
             DashboardKPICard(
                 title: "Claude 均值",
-                symbol: "brain.head.profile",
                 tint: AppleTokens.claudeTint,
                 valueText: "\(Int(claudePct.rounded()))%",
                 subtitle: "健康账号有效池余量",
                 progress: claudePct / 100.0
-            )
+            ) {
+                ModelPoolIconView(pool: .claude, size: 26)
+            }
+            .staggeredEntrance(index: 2)
 
             DashboardKPICard(
                 title: "今日 Token",
-                symbol: "waveform.path.ecg",
                 tint: .green,
                 valueText: AppFormatters.compactCount(telemetry.totalTokens),
                 subtitle: String(format: "缓存 %.1f%% · %.0f tok/s", telemetry.cacheHitRate, telemetry.avgTps),
                 progress: telemetry.cacheHitRate / 100.0
-            )
+            ) {
+                IconSquircleTile(symbol: "waveform.path.ecg", tint: .green, size: 26)
+            }
+            .staggeredEntrance(index: 3)
         }
     }
 
-    // MARK: - Active Account Spotlight
+    // MARK: - Active Account Spotlight (Apple Health Dual-Ring + Dual-Window Panels)
 
     private var activeAccountCard: some View {
         let active = store.primaryActiveAccount
         let activeHosts = active.map { store.activeHosts(for: $0) } ?? []
         let empty = DualPoolWindowSnapshot()
+        let gSnap = active?.quota?.dualPoolSnapshot(for: .gemini) ?? empty
+        let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? empty
 
         return Button {
             if let acc = active {
@@ -100,78 +112,96 @@ struct DashboardView: View {
         } label: {
             AppleSurfaceCard(
                 accentBorder: activeHosts.isEmpty ? nil : .green,
-                interactive: true
+                accentGlow: activeHosts.isEmpty ? .blue : .green,
+                interactive: true,
+                cornerRadius: 24,
+                padding: EdgeInsets(top: 16, leading: 18, bottom: 16, trailing: 18)
             ) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        AccountMonogramView(
-                            email: active?.email ?? "A",
-                            tier: active?.tier ?? .free,
-                            restricted: active?.isRestricted ?? false,
-                            size: 40
-                        )
+                HStack(spacing: 18) {
+                    DualRingQuotaGauge(
+                        geminiPercent: gSnap.effectivePercent,
+                        claudePercent: cSnap.effectivePercent,
+                        size: 86
+                    )
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(active?.email ?? "尚未绑定活跃账号")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            AccountMonogramView(
+                                email: active?.email ?? "A",
+                                tier: active?.tier ?? .free,
+                                restricted: active?.isRestricted ?? false,
+                                size: 36
+                            )
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Text(active?.email ?? "尚未绑定活跃账号")
+                                        .font(.headline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+
+                                    if let acc = active {
+                                        SemanticCapsuleBadge(
+                                            text: acc.tier.rawValue,
+                                            color: AppleTokens.tierColor(for: acc.tier)
+                                        )
+                                    }
+                                    if !activeHosts.isEmpty {
+                                        HStack(spacing: 3) {
+                                            ForEach(activeHosts) { h in
+                                                HostAppIconView(host: h, size: 15, showShadow: false)
+                                            }
+                                            Text(activeHosts.map(\.displayName).joined(separator: "·"))
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                                .foregroundStyle(.green)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.green.opacity(0.14), in: Capsule())
+                                    }
+                                }
 
                                 if let acc = active {
-                                    SemanticCapsuleBadge(
-                                        text: acc.tier.rawValue,
-                                        color: AppleTokens.tierColor(for: acc.tier)
-                                    )
-                                }
-                                if !activeHosts.isEmpty {
-                                    SemanticCapsuleBadge(
-                                        text: "● " + activeHosts.map(\.displayName).joined(separator: "·"),
-                                        color: .green
-                                    )
+                                    Text("当前活跃账号 · 优先级 P\(acc.priority) · 上次同步 \(AppFormatters.relativeDate(timestamp: acc.quota?.lastUpdated ?? 0))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("点击此处或工具栏「+」，通过 Google OAuth 或 Refresh Token 添加首个账号")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
 
-                            if let acc = active {
-                                Text("当前活跃账号 · 优先级 P\(acc.priority) · 上次同步 \(AppFormatters.relativeDate(timestamp: acc.quota?.lastUpdated ?? 0))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text("点击此处或工具栏「+」，通过 Google OAuth 或 Refresh Token 添加首个账号")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            Spacer(minLength: 6)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.tertiary)
                         }
 
-                        Spacer(minLength: 8)
+                        HStack(spacing: 12) {
+                            DualWindowQuotaView(
+                                pool: .gemini,
+                                poolName: "Gemini",
+                                tint: AppleTokens.geminiTint,
+                                snapshot: gSnap,
+                                compact: false
+                            )
 
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-
-                    HStack(spacing: 12) {
-                        DualWindowQuotaView(
-                            poolName: "Gemini",
-                            symbol: "sparkles",
-                            tint: AppleTokens.geminiTint,
-                            snapshot: active?.quota?.dualPoolSnapshot(for: .gemini) ?? empty,
-                            compact: false
-                        )
-
-                        DualWindowQuotaView(
-                            poolName: "Claude",
-                            symbol: "brain.head.profile",
-                            tint: AppleTokens.claudeTint,
-                            snapshot: active?.quota?.dualPoolSnapshot(for: .claude) ?? empty,
-                            compact: false
-                        )
+                            DualWindowQuotaView(
+                                pool: .claude,
+                                poolName: "Claude",
+                                tint: AppleTokens.claudeTint,
+                                snapshot: cSnap,
+                                compact: false
+                            )
+                        }
                     }
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileCardButtonStyle())
     }
 
     // MARK: - Smart Pick Card
@@ -179,15 +209,15 @@ struct DashboardView: View {
     private var smartPickCard: some View {
         let rec = store.recommendation
 
-        return AppleSurfaceCard {
-            VStack(alignment: .leading, spacing: 12) {
+        return AppleSurfaceCard(accentGlow: .indigo, cornerRadius: 22) {
+            VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 12) {
-                    IconSquircleTile(symbol: "bolt.fill", tint: .indigo, size: 36)
+                    IconSquircleTile(symbol: "bolt.fill", tint: .indigo, size: 38)
                         .symbolEffect(.bounce, value: smartSwitchBounceTrigger)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(rec.map { "推荐切换：\($0.account.email)" } ?? "Smart Pick 智能推荐")
-                            .font(.headline)
+                            .font(.headline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -257,36 +287,42 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - 4-Host Live Status Matrix
+    // MARK: - 4-Host Live Status Matrix (Real macOS App Icons)
 
     private var hostGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 200, maximum: 320), spacing: 12)],
-            spacing: 12
+            columns: [GridItem(.adaptive(minimum: 208, maximum: 330), spacing: 14)],
+            spacing: 14
         ) {
-            ForEach(TargetHost.individualHosts) { host in
+            ForEach(Array(TargetHost.individualHosts.enumerated()), id: \.element.id) { idx, host in
                 HostStatusCard(
                     host: host,
                     status: store.hostStatuses.first(where: { $0.host == host })
                 )
+                .staggeredEntrance(index: 6 + idx)
             }
         }
     }
 }
 
-private struct DashboardKPICard: View {
+private struct DashboardKPICard<Icon: View>: View {
     let title: String
-    let symbol: String
     let tint: Color
     let valueText: String
     let subtitle: String
     let progress: Double
+    @ViewBuilder let icon: () -> Icon
 
     var body: some View {
-        AppleSurfaceCard(interactive: true, padding: EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 7) {
-                    IconSquircleTile(symbol: symbol, tint: tint, size: 24)
+        AppleSurfaceCard(
+            accentGlow: tint,
+            interactive: true,
+            cornerRadius: 22,
+            padding: EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15)
+        ) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
+                    icon()
                     Text(title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -294,14 +330,14 @@ private struct DashboardKPICard: View {
                 }
 
                 Text(valueText)
-                    .font(.system(size: 27, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                CapsuleProgressBar(progress: progress, tint: tint, height: 5)
+                CapsuleProgressBar(progress: progress, tint: tint, height: 5.5)
 
                 Text(subtitle)
                     .font(.caption)
@@ -324,16 +360,19 @@ private struct HostStatusCard: View {
 
         AppleSurfaceCard(
             accentBorder: running ? .green : nil,
+            accentGlow: running ? .green : nil,
             interactive: true,
-            padding: EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)
+            cornerRadius: 20,
+            padding: EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15)
         ) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 9) {
-                    IconSquircleTile(symbol: host.symbolName, tint: tint, size: 30)
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 10) {
+                    HostAppIconView(host: host, size: 38, showShadow: true)
+                        .opacity(installed ? 1.0 : 0.50)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(host.displayName)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.primary)
                         HStack(spacing: 4) {
                             LivePulseDot(color: tint, pulsing: running, size: 6)

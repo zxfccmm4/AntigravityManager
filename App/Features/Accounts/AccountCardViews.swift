@@ -17,8 +17,10 @@ struct AccountGridCardView: View {
 
         AppleSurfaceCard(
             accentBorder: border,
+            accentGlow: border,
             interactive: true,
-            padding: EdgeInsets(top: 13, leading: 14, bottom: 12, trailing: 14)
+            cornerRadius: 22,
+            padding: EdgeInsets(top: 14, leading: 15, bottom: 13, trailing: 15)
         ) {
             VStack(alignment: .leading, spacing: 9) {
                 // Header
@@ -27,10 +29,10 @@ struct AccountGridCardView: View {
                         email: account.email,
                         tier: account.tier,
                         restricted: account.isRestricted,
-                        size: 34
+                        size: 36
                     )
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         HStack(spacing: 6) {
                             Text(account.email)
                                 .font(.subheadline.weight(.semibold))
@@ -63,10 +65,10 @@ struct AccountGridCardView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onOpenDetail)
 
-                // Dual 5h / 7d Panels
+                // Dual 5h / 7d Panels with Real Model Icons
                 DualWindowQuotaView(
+                    pool: .gemini,
                     poolName: "Gemini",
-                    symbol: "sparkles",
                     tint: AppleTokens.geminiTint,
                     snapshot: account.quota?.dualPoolSnapshot(for: .gemini) ?? empty,
                     compact: true
@@ -74,8 +76,8 @@ struct AccountGridCardView: View {
                 .onTapGesture(perform: onOpenDetail)
 
                 DualWindowQuotaView(
+                    pool: .claude,
                     poolName: "Claude",
-                    symbol: "brain.head.profile",
                     tint: AppleTokens.claudeTint,
                     snapshot: account.quota?.dualPoolSnapshot(for: .claude) ?? empty,
                     compact: true
@@ -87,10 +89,17 @@ struct AccountGridCardView: View {
                     if account.isRestricted {
                         SemanticCapsuleBadge(text: account.banned ? "封禁" : "受限", color: .red)
                     } else if !activeHosts.isEmpty {
-                        SemanticCapsuleBadge(
-                            text: "● " + activeHosts.map(\.displayName).joined(separator: "·"),
-                            color: .green
-                        )
+                        HStack(spacing: 4) {
+                            ForEach(activeHosts) { h in
+                                HostAppIconView(host: h, size: 15, showShadow: false)
+                            }
+                            Text(activeHosts.map(\.displayName).joined(separator: "·"))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.green)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.green.opacity(0.14), in: Capsule())
                     } else {
                         Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))")
                             .font(.caption2)
@@ -136,10 +145,12 @@ struct AccountListRowView: View {
 
         AppleSurfaceCard(
             accentBorder: border,
+            accentGlow: border,
             interactive: true,
-            padding: EdgeInsets(top: 12, leading: 15, bottom: 12, trailing: 14)
+            cornerRadius: 20,
+            padding: EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 15)
         ) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 8) {
                     AccountMonogramView(
                         email: account.email,
@@ -161,10 +172,17 @@ struct AccountListRowView: View {
                     if account.isRestricted {
                         SemanticCapsuleBadge(text: account.banned ? "封禁" : "受限", color: .red)
                     } else if !activeHosts.isEmpty {
-                        SemanticCapsuleBadge(
-                            text: "● " + activeHosts.map(\.displayName).joined(separator: "·"),
-                            color: .green
-                        )
+                        HStack(spacing: 4) {
+                            ForEach(activeHosts) { h in
+                                HostAppIconView(host: h, size: 15, showShadow: false)
+                            }
+                            Text(activeHosts.map(\.displayName).joined(separator: "·"))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.green)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.green.opacity(0.14), in: Capsule())
                     }
 
                     Spacer(minLength: 6)
@@ -202,15 +220,15 @@ struct AccountListRowView: View {
 
                 HStack(spacing: 12) {
                     DualWindowQuotaView(
+                        pool: .gemini,
                         poolName: "Gemini",
-                        symbol: "sparkles",
                         tint: AppleTokens.geminiTint,
                         snapshot: account.quota?.dualPoolSnapshot(for: .gemini) ?? empty,
                         compact: true
                     )
                     DualWindowQuotaView(
+                        pool: .claude,
                         poolName: "Claude",
-                        symbol: "brain.head.profile",
                         tint: AppleTokens.claudeTint,
                         snapshot: account.quota?.dualPoolSnapshot(for: .claude) ?? empty,
                         compact: true
