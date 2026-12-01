@@ -1,7 +1,8 @@
 import AntigravityCore
 import SwiftUI
 
-/// iOS 26 / macOS 26 Control Center Liquid Glass 菜单栏控制中心，与主窗口共享 `AppStore`、真实图标与核心组件。
+/// Precision macOS 26 Menu Bar Popover:
+/// The host NSPopover provides authentic Liquid Glass chrome; interior sections use crisp 1px hairlines with ZERO nested glass blur.
 struct MenuBarPopoverView: View {
     private enum Mode: String, CaseIterable, Identifiable {
         case quickSwitch = "一键切号"
@@ -11,58 +12,55 @@ struct MenuBarPopoverView: View {
     }
 
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     let onOpenMain: () -> Void
     let onQuit: () -> Void
 
     @State private var mode: Mode = .quickSwitch
     @State private var selectedTargetHost: TargetHost = .all
-    @Namespace private var hostChipNS
 
     var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            VStack(alignment: .leading, spacing: 11) {
-                headerRow
+        VStack(alignment: .leading, spacing: 12) {
+            headerRow
 
-                LiquidGlassSegmentedControl(
-                    options: Mode.allCases,
-                    selection: $mode,
-                    title: \.rawValue,
-                    compact: true
-                )
+            PrecisionSegmentedControl(
+                options: Mode.allCases,
+                selection: $mode,
+                title: \.rawValue,
+                compact: true
+            )
 
-                Group {
-                    if mode == .quickSwitch {
-                        quickSwitchContent
-                    } else {
-                        telemetryContent
-                    }
+            Group {
+                if mode == .quickSwitch {
+                    quickSwitchContent
+                } else {
+                    telemetryContent
                 }
-                .id(mode)
-                .transition(.opacity)
-                .animation(.easeOut(duration: 0.16), value: mode)
-
-                Divider()
-                    .opacity(0.55)
-
-                footerRow
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
+            .id(mode)
+            .transition(.opacity)
+            .animation(.easeOut(duration: 0.14), value: mode)
+
+            HairlineDivider()
+
+            footerRow
         }
-        .frame(width: 400)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .frame(width: 380)
         .preferredColorScheme(store.preferredColorScheme)
     }
 
     // MARK: - Header
 
     private var headerRow: some View {
-        HStack(spacing: 10) {
-            BrandMarkIcon(size: 28)
+        HStack(spacing: 9) {
+            BrandMarkIcon(size: 24)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Antigravity")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13.5, weight: .semibold))
                 Text(headerSubtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
@@ -74,22 +72,28 @@ struct MenuBarPopoverView: View {
                 Task { await store.refreshAllQuotas() }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .medium))
                     .symbolEffect(.rotate, isActive: store.isRefreshingAll)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        AppleTokens.elevatedSurface(colorScheme).opacity(0.8),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
             }
-            .buttonStyle(.glass)
-            .clipShape(Circle())
+            .buttonStyle(.plain)
             .disabled(store.isRefreshingAll)
             .help("刷新配额与今日遥测")
 
             Button(action: onOpenMain) {
                 Image(systemName: "macwindow")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 28, height: 28)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .frame(width: 26, height: 26)
+                    .background(
+                        AppleTokens.elevatedSurface(colorScheme).opacity(0.8),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
             }
-            .buttonStyle(.glass)
-            .clipShape(Circle())
+            .buttonStyle(.plain)
             .help("打开主窗口")
         }
     }
@@ -100,7 +104,7 @@ struct MenuBarPopoverView: View {
         return "账号池 \(store.healthyAccountCount)/\(store.accounts.count) 可用"
     }
 
-    // MARK: - Quick Switch Page
+    // MARK: - Quick Switch Content
 
     private var quickSwitchContent: some View {
         let active = store.primaryActiveAccount
@@ -109,35 +113,24 @@ struct MenuBarPopoverView: View {
         let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? empty
 
         return VStack(alignment: .leading, spacing: 10) {
-            // Active Hero Liquid Glass Card with Dual-Ring Gauge
+            // Active Account Summary (Zero nested glass)
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 10) {
-                    DualRingQuotaGauge(
-                        geminiPercent: gSnap.effectivePercent,
-                        claudePercent: cSnap.effectivePercent,
-                        size: 46,
-                        showSubtitle: false
+                HStack(spacing: 8) {
+                    StatusDot(
+                        color: active != nil ? AppleTokens.healthy : Color.secondary.opacity(0.35),
+                        size: 6.5
                     )
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text(active?.email ?? "尚未绑定账号")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            Spacer(minLength: 4)
-                            SemanticCapsuleBadge(
-                                text: active?.tier.rawValue ?? "FREE",
-                                color: AppleTokens.tierColor(for: active?.tier ?? .free)
-                            )
-                        }
-                        Text("实时双池配额与重置倒计时")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
+                    Text(active?.email ?? "尚未绑定账号")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    if let active {
+                        TierPillBadge(tier: active.tier)
                     }
                 }
 
-                DualWindowQuotaView(
+                DualTrackPoolView(
                     pool: .gemini,
                     poolName: "Gemini",
                     tint: AppleTokens.geminiTint,
@@ -145,7 +138,7 @@ struct MenuBarPopoverView: View {
                     compact: true
                 )
 
-                DualWindowQuotaView(
+                DualTrackPoolView(
                     pool: .claude,
                     poolName: "Claude",
                     tint: AppleTokens.claudeTint,
@@ -153,75 +146,77 @@ struct MenuBarPopoverView: View {
                     compact: true
                 )
             }
-            .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .containerShape(.rect(cornerRadius: 18, style: .continuous))
+            .padding(11)
+            .background(
+                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
+            )
 
-            // Real App-Icon Target Host Chips
-            HStack(spacing: 5) {
+            // Target Host Chips
+            HStack(spacing: 4) {
                 ForEach([TargetHost.all, .app, .ide, .plugin, .agy]) { host in
                     let isSelected = selectedTargetHost == host
-                    let status = store.hostStatuses.first(where: { $0.host == host })
-                    let running = status?.running == true
+                    let running = store.hostStatus(for: host)?.running == true
 
                     Button {
-                        withAnimation(.spring(duration: 0.28, bounce: 0.20)) {
+                        withAnimation(.easeOut(duration: 0.14)) {
                             selectedTargetHost = host
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            HostAppIconView(host: host, size: 15, showShadow: false)
+                            HostAppIconView(host: host, size: 14, showShadow: false)
                             Text(host.displayName)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                             if running && !isSelected {
-                                Circle()
-                                    .fill(Color.green)
-                                    .frame(width: 4.5, height: 4.5)
+                                StatusDot(color: AppleTokens.healthy, size: 4.5)
                             }
                         }
+                        .foregroundStyle(isSelected ? AppleTokens.primaryActionText(colorScheme) : Color.primary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(isSelected ? AppleTokens.primaryActionFill(colorScheme) : AppleTokens.elevatedSurface(colorScheme).opacity(0.75))
+                        )
                     }
-                    .buttonStyle(TactileCardButtonStyle())
-                    .glassEffect(
-                        isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                        in: .capsule
-                    )
-                    .glassEffectID(host.rawValue, in: hostChipNS)
-                    .glassEffectTransition(.matchedGeometry)
+                    .buttonStyle(.plain)
                 }
             }
 
-            // Prominent Smart Switch Action
+            // Primary Matte Smart Switch CTA
             Button {
                 Task { await store.smartSwitch(target: selectedTargetHost) }
             } label: {
-                Label("一键智能热切 · \(selectedTargetHost.fullTitle)", systemImage: "bolt.fill")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 3)
+                HStack(spacing: 6) {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 11))
+                    Text("一键智能热切 · \(selectedTargetHost.fullTitle)")
+                }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
-            .tint(.blue)
-            .controlSize(.large)
+            .buttonStyle(MattePrimaryButtonStyle())
             .disabled(store.recommendation == nil || store.switchingHost != nil)
 
-            Text("点击任意账号一键热切（含 5h / 7d 余量）")
-                .font(.system(size: 11, weight: .semibold))
+            Text("点击账号即可热切（5h / 7d）")
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
 
             ScrollView {
-                LazyVStack(spacing: 5) {
+                LazyVStack(spacing: 0) {
                     let healthy = store.healthyAccountsSorted
                     if healthy.isEmpty {
                         Text("暂无可用账号，请在主窗口点击「+」添加")
-                            .font(.caption)
+                            .font(.system(size: 11.5))
                             .foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 22)
+                            .padding(.vertical, 20)
                     } else {
-                        ForEach(healthy) { acc in
+                        ForEach(Array(healthy.enumerated()), id: \.element.id) { idx, acc in
+                            if idx > 0 { HairlineDivider().padding(.leading, 24) }
                             MenuBarAccountRow(
                                 account: acc,
                                 isActive: acc.id == active?.id,
@@ -232,51 +227,75 @@ struct MenuBarPopoverView: View {
                         }
                     }
                 }
+                .background(
+                    AppleTokens.surfaceBackground(colorScheme).opacity(0.72),
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
+                )
             }
             .frame(height: 152)
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
         }
     }
 
-    // MARK: - Telemetry Page
+    // MARK: - Telemetry Content
 
     private var telemetryContent: some View {
         let t = store.todayTelemetry
 
         return VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                miniKPITile(title: "今日总 Token", symbol: "sum", tint: .blue, value: AppFormatters.compactCount(t.totalTokens))
-                miniKPITile(title: "缓存命中率", symbol: "bolt.shield.fill", tint: .green, value: String(format: "%.1f%%", t.cacheHitRate))
-                miniKPITile(title: "平均速率", symbol: "speedometer", tint: .orange, value: String(format: "%.1f tok/s", t.avgTps))
-                miniKPITile(title: "会话轮次", symbol: "bubble.left.fill", tint: .purple, value: "\(t.totalTurns) 轮")
+            HStack(spacing: 0) {
+                miniStat(label: "今日 Token", value: AppFormatters.compactCount(t.totalTokens))
+                HairlineDivider(vertical: true).frame(height: 30)
+                miniStat(label: "缓存命中", value: String(format: "%.1f%%", t.cacheHitRate))
+                HairlineDivider(vertical: true).frame(height: 30)
+                miniStat(label: "平均速率", value: String(format: "%.0f tok/s", t.avgTps))
             }
+            .padding(.vertical, 10)
+            .background(
+                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
+            )
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("今日 24 小时 Token 节奏")
+                Text("今日 24 小时用量")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Mini24hSparkbarView(buckets: t.hourlyBuckets, barHeight: 68)
+                Mini24hSparkbarView(buckets: t.hourlyBuckets, barHeight: 62)
             }
-            .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(11)
+            .background(
+                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
+            )
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("今日主力模型")
+                Text("主力模型")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
 
                 if t.models.isEmpty {
                     Text("今日暂无模型调用记录")
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.tertiary)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 6)
                 } else {
                     let maxM = max(1, t.models.first?.totalTokens ?? 1)
                     ForEach(t.models.prefix(3)) { m in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(m.model)
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer()
@@ -284,35 +303,38 @@ struct MenuBarPopoverView: View {
                                     .font(.system(size: 11, weight: .semibold))
                                     .monospacedDigit()
                             }
-                            CapsuleProgressBar(progress: Double(m.totalTokens) / Double(maxM), tint: .blue, height: 4.5)
+                            PrecisionProgressBar(
+                                progress: Double(m.totalTokens) / Double(maxM),
+                                tint: m.model.lowercased().contains("claude") ? AppleTokens.claudeTint : AppleTokens.geminiTint,
+                                height: 3.5
+                            )
                         }
                     }
                 }
             }
-            .padding(12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(11)
+            .background(
+                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
+            )
         }
     }
 
-    private func miniKPITile(title: String, symbol: String, tint: Color, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
+    private func miniStat(label: String, value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(label)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(.system(size: 14, weight: .semibold))
                 .monospacedDigit()
-                .contentTransition(.numericText())
                 .lineLimit(1)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Footer
@@ -321,7 +343,7 @@ struct MenuBarPopoverView: View {
         HStack {
             Button("打开主窗口", action: onOpenMain)
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.primary)
 
             Spacer()
@@ -334,13 +356,14 @@ struct MenuBarPopoverView: View {
 
             Button("退出", action: onQuit)
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
     }
 }
 
 private struct MenuBarAccountRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     let account: Account
     let isActive: Bool
     let onSelect: () -> Void
@@ -353,45 +376,41 @@ private struct MenuBarAccountRow: View {
 
         Button(action: onSelect) {
             HStack(spacing: 8) {
-                Circle()
-                    .fill(isActive ? Color.green : Color.secondary.opacity(0.35))
-                    .frame(width: 6.5, height: 6.5)
+                StatusDot(
+                    color: isActive ? AppleTokens.healthy : Color.secondary.opacity(0.25),
+                    size: 6
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(account.email)
-                            .font(.system(size: 11.5, weight: isActive ? .semibold : .medium))
+                            .font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        SemanticCapsuleBadge(text: account.tier.rawValue, color: AppleTokens.tierColor(for: account.tier))
+                        TierPillBadge(tier: account.tier)
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: 9) {
                         Text("G \(fmt(gs.fiveHourPercent))/\(fmt(gs.weeklyPercent))")
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(AppleTokens.geminiTint)
                         Text("C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
                             .foregroundStyle(AppleTokens.claudeTint)
                     }
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                 }
 
                 Spacer(minLength: 4)
 
-                Image(systemName: isActive ? "checkmark.circle.fill" : "bolt.fill")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(isActive ? Color.green : Color.secondary)
+                Image(systemName: isActive ? "checkmark" : "bolt.fill")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(isActive ? AppleTokens.healthy : Color.secondary.opacity(0.6))
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7.5)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isHovered ? Color.primary.opacity(0.09) : (isActive ? Color.green.opacity(0.11) : Color.primary.opacity(0.04)))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isActive ? Color.green.opacity(0.36) : Color.clear, lineWidth: 0.75)
-            )
+            .padding(.vertical, 7)
+            .background(isHovered ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(TactileCardButtonStyle())
+        .buttonStyle(.plain)
         .onHover { isHovered = $0 }
     }
 

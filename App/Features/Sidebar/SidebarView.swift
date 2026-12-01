@@ -15,35 +15,38 @@ struct SidebarView: View {
                 ForEach(NavigationSection.allCases, id: \.self) { section in
                     Label {
                         Text(section.title)
-                            .font(.body.weight(.medium))
+                            .font(.system(size: 13, weight: .medium))
                     } icon: {
                         Image(systemName: section.symbolName)
-                            .symbolRenderingMode(.hierarchical)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.secondary)
                     }
                     .badge(badgeText(for: section))
                     .tag(section)
                 }
             } header: {
-                HStack(spacing: 10) {
-                    BrandMarkIcon(size: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Antigravity")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(.primary)
-                        Text("Liquid Glass · 26")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 8) {
+                    BrandMarkIcon(size: 20)
+                    Text("Antigravity")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
                 }
                 .textCase(nil)
+                .padding(.top, 2)
                 .padding(.bottom, 8)
             }
 
-            Section("本地宿主") {
+            Section {
                 ForEach(TargetHost.individualHosts) { host in
                     SidebarHostRow(host: host)
                         .selectionDisabled(true)
                 }
+            } header: {
+                Text("本地宿主")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.tertiary)
+                    .textCase(nil)
             }
         }
         .listStyle(.sidebar)
@@ -64,72 +67,60 @@ struct SidebarView: View {
 
 private struct SidebarHostRow: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     let host: TargetHost
 
     @State private var isPopoverPresented = false
     @State private var isHovered = false
 
     private var status: HostActiveStatus? {
-        store.hostStatuses.first(where: { $0.host == host })
+        store.hostStatus(for: host)
     }
 
     var body: some View {
         let running = status?.running == true
         let installed = status?.installed == true
-        let tint = AppleTokens.hostTint(running: running, installed: installed)
+        let dotColor = AppleTokens.hostTint(running: running, installed: installed)
+        let canSwitch = installed && !store.accounts.isEmpty
 
         Button {
-            guard !store.accounts.isEmpty else { return }
+            guard canSwitch else { return }
             isPopoverPresented.toggle()
         } label: {
-            HStack(spacing: 10) {
-                ZStack(alignment: .bottomTrailing) {
-                    HostAppIconView(host: host, size: 24, showShadow: false)
-                        .frame(width: 24, height: 24)
-                        .opacity(installed ? 1.0 : 0.50)
-                    LivePulseDot(color: tint, pulsing: running, size: 5.5)
-                        .offset(x: 3, y: 3)
-                }
-                .frame(width: 26, height: 26)
+            HStack(spacing: 8) {
+                HostAppIconView(host: host, size: 18, showShadow: false)
+                    .frame(width: 18, height: 18)
+                    .opacity(installed ? 1.0 : 0.38)
 
-                VStack(alignment: .leading, spacing: 1.5) {
+                VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         Text(host.displayName)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        if running {
-                            Text("运行中")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(.green)
-                        }
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(installed ? .primary : .secondary)
+                        Spacer(minLength: 4)
+                        StatusDot(color: dotColor, size: 6)
                     }
-                    Text(status?.activeEmail ?? (installed ? "未绑定账号" : "未检测到"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+
+                    Text(status?.activeEmail ?? (installed ? "未绑定" : "未安装"))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                }
-
-                Spacer(minLength: 4)
-
-                if !store.accounts.isEmpty {
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(isHovered ? .primary : .tertiary)
                 }
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isHovered ? Color.primary.opacity(0.06) : Color.clear)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered && canSwitch ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .help(installed ? "点击快速切换 \(host.fullTitle) 绑定账号" : "未检测到 \(host.fullTitle)，可在「设置」指定路径")
         .popover(isPresented: $isPopoverPresented, arrowEdge: .trailing) {
-            SidebarHostQuickSwitchPopover(host: host) {
+            HostQuickSwitchPopover(host: host) {
                 isPopoverPresented = false
             }
             .environment(store)
@@ -137,69 +128,83 @@ private struct SidebarHostRow: View {
     }
 }
 
-private struct SidebarHostQuickSwitchPopover: View {
+struct HostQuickSwitchPopover: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     let host: TargetHost
     let onDismiss: () -> Void
 
     var body: some View {
+        let currentEmail = store.hostStatus(for: host)?.activeEmail?.lowercased()
+
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 9) {
-                HostAppIconView(host: host, size: 26, showShadow: false)
+            HStack(spacing: 8) {
+                HostAppIconView(host: host, size: 22, showShadow: false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(host.fullTitle)
-                        .font(.subheadline.weight(.bold))
+                        .font(.system(size: 13, weight: .semibold))
                     Text("选择要无感热切的账号")
-                        .font(.caption2)
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
 
-            if store.recommendation != nil {
+            if let rec = store.recommendation {
                 Button {
                     onDismiss()
                     Task { await store.smartSwitch(target: host) }
                 } label: {
-                    Label("一键智能推荐热切", systemImage: "bolt.fill")
-                        .font(.caption.weight(.semibold))
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 6) {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 11))
+                        Text("智能推荐：\(rec.account.displayTitle)")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(.blue)
-                .controlSize(.small)
+                .buttonStyle(MattePrimaryButtonStyle(compact: true))
             }
 
-            Divider()
+            HairlineDivider()
 
             ScrollView {
-                VStack(spacing: 4) {
-                    ForEach(store.healthyAccountsSorted.prefix(10)) { acc in
+                VStack(spacing: 2) {
+                    ForEach(store.healthyAccountsSorted.prefix(12)) { acc in
+                        let isBound = currentEmail == acc.email.lowercased()
                         let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
                         let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
+
                         Button {
                             onDismiss()
                             Task { await store.switchAccount(id: acc.id, target: host) }
                         } label: {
                             HStack(spacing: 8) {
+                                StatusDot(color: isBound ? AppleTokens.healthy : Color.clear, size: 6)
                                 VStack(alignment: .leading, spacing: 1.5) {
                                     Text(acc.email)
-                                        .font(.caption.weight(.medium))
+                                        .font(.system(size: 12, weight: isBound ? .semibold : .regular))
+                                        .foregroundStyle(.primary)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
-                                    Text("G \(fmt(gs.fiveHourPercent))/\(fmt(gs.weeklyPercent)) · C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
-                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(.secondary)
+                                    HStack(spacing: 8) {
+                                        Text("G \(fmt(gs.fiveHourPercent))/\(fmt(gs.weeklyPercent))")
+                                            .foregroundStyle(AppleTokens.geminiTint)
+                                        Text("C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
+                                            .foregroundStyle(AppleTokens.claudeTint)
+                                    }
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 }
-                                Spacer()
-                                SemanticCapsuleBadge(
-                                    text: acc.tier.rawValue,
-                                    color: AppleTokens.tierColor(for: acc.tier)
-                                )
+                                Spacer(minLength: 4)
+                                TierPillBadge(tier: acc.tier)
                             }
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 5.5)
-                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(isBound ? AppleTokens.selectedSurface(colorScheme) : Color.clear)
+                            )
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -209,7 +214,7 @@ private struct SidebarHostQuickSwitchPopover: View {
             .frame(maxHeight: 240)
         }
         .padding(14)
-        .frame(width: 280)
+        .frame(width: 288)
     }
 
     private func fmt(_ val: Double?) -> String {

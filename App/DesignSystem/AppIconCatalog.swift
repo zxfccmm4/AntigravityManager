@@ -80,7 +80,10 @@ struct HostAppIconView: View {
                     .frame(width: size, height: size)
                     .shadow(color: showShadow ? .black.opacity(0.12) : .clear, radius: showShadow ? 3 : 0, y: showShadow ? 1.5 : 0)
             } else {
-                IconSquircleTile(symbol: host.symbolName, tint: .blue, size: size)
+                Image(systemName: host.symbolName)
+                    .font(.system(size: size * 0.56, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: size, height: size)
             }
         }
     }
@@ -154,7 +157,10 @@ struct UtilityAppIconView: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
         } else {
-            IconSquircleTile(symbol: kind == .safari ? "safari" : "folder.fill", tint: .blue, size: size)
+            Image(systemName: kind == .safari ? "safari" : "folder")
+                .font(.system(size: size * 0.58, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: size, height: size)
         }
     }
 }

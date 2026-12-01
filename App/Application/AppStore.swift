@@ -65,15 +65,51 @@ final class AppStore {
     }
 
     var primaryActiveAccount: Account? {
-        if let appId = hostStatuses.first(where: { $0.host == .app })?.matchedAccountId,
-           let acc = accounts.first(where: { $0.id == appId }) {
-            return acc
-        }
-        if let anyId = hostStatuses.compactMap(\.matchedAccountId).first,
-           let acc = accounts.first(where: { $0.id == anyId }) {
-            return acc
+        for host in TargetHost.individualHosts {
+            if let acc = account(forHost: host) {
+                return acc
+            }
         }
         return accounts.first
+    }
+
+    var runningHostsCount: Int {
+        hostStatuses.filter(\.running).count
+    }
+
+    var installedHostsCount: Int {
+        hostStatuses.filter(\.installed).count
+    }
+
+    var distinctBoundAccountIds: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for status in hostStatuses {
+            if let acc = account(forHost: status.host), seen.insert(acc.id).inserted {
+                result.append(acc.id)
+            }
+        }
+        return result
+    }
+
+    var isSplitHostBound: Bool {
+        distinctBoundAccountIds.count > 1
+    }
+
+    func hostStatus(for host: TargetHost) -> HostActiveStatus? {
+        hostStatuses.first(where: { $0.host == host })
+    }
+
+    func account(forHost host: TargetHost) -> Account? {
+        guard let status = hostStatus(for: host) else { return nil }
+        if let id = status.matchedAccountId, let acc = accounts.first(where: { $0.id == id }) {
+            return acc
+        }
+        if let email = status.activeEmail?.lowercased(),
+           let acc = accounts.first(where: { $0.email.lowercased() == email }) {
+            return acc
+        }
+        return nil
     }
 
     var recommendation: SmartPickRecommendation? {

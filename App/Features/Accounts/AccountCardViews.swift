@@ -1,7 +1,239 @@
 import AntigravityCore
+import AppKit
 import SwiftUI
 
-// MARK: - Redesigned iOS 26 Bento Account Card (Compact Dual-Ring + Unified Side-by-Side Dual-Pool Well)
+// MARK: - Inline 4-Host Relay Switcher (Signature Direct-Manipulation Moment)
+
+struct InlineHostRelayStrip: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
+
+    let account: Account
+    let activeHosts: [TargetHost]
+
+    @State private var hoveredHost: TargetHost?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(TargetHost.individualHosts) { host in
+                let status = store.hostStatus(for: host)
+                let installed = status?.installed == true
+                let isBound = activeHosts.contains(host)
+                let isDisabled = !installed || account.isRestricted || store.switchingHost != nil
+                let isHovered = hoveredHost == host && !isDisabled
+
+                Button {
+                    guard !isDisabled else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    Task { await store.switchAccount(id: account.id, target: host) }
+                } label: {
+                    ZStack(alignment: .bottomTrailing) {
+                        HostAppIconView(host: host, size: 17, showShadow: false)
+                            .opacity(iconOpacity(installed: installed, isBound: isBound, isHovered: isHovered))
+
+                        if isBound && !account.isRestricted {
+                            Circle()
+                                .fill(AppleTokens.healthy)
+                                .frame(width: 5.5, height: 5.5)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(AppleTokens.surfaceBackground(colorScheme), lineWidth: 1)
+                                )
+                                .offset(x: 2, y: 2)
+                        }
+                    }
+                    .frame(width: 24, height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(
+                                isBound
+                                    ? AppleTokens.elevatedSurface(colorScheme)
+                                    : (isHovered ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(
+                                isBound
+                                    ? AppleTokens.healthy.opacity(0.45)
+                                    : (isHovered ? AppleTokens.hairline(colorScheme) : Color.clear),
+                                lineWidth: 0.75
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isDisabled)
+                .onHover { hovering in
+                    hoveredHost = hovering ? host : (hoveredHost == host ? nil : hoveredHost)
+                }
+                .help(tooltipText(host: host, installed: installed, isBound: isBound))
+            }
+        }
+    }
+
+    private func iconOpacity(installed: Bool, isBound: Bool, isHovered: Bool) -> Double {
+        if account.isRestricted { return 0.16 }
+        if !installed { return 0.15 }
+        if isBound { return 1.0 }
+        return isHovered ? 0.90 : 0.28
+    }
+
+    private func tooltipText(host: TargetHost, installed: Bool, isBound: Bool) -> String {
+        if let reason = account.restrictionReason {
+            return "账号受限（\(reason)），无法切换至 \(host.displayName)"
+        }
+        if !installed {
+            return "未检测到 \(host.fullTitle)"
+        }
+        if isBound {
+            return "\(host.displayName) 当前已绑定此账号（点击重新同步）"
+        }
+        return "点击将 \(host.displayName) 热切至此账号"
+    }
+}
+
+// MARK: - High-Density Master-Detail Account Table Row (54pt Crisp Row)
+
+struct AccountTableRowView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
+
+    let account: Account
+    let activeHosts: [TargetHost]
+    let isSelected: Bool
+    let narrowMode: Bool
+    let onSelect: () -> Void
+
+    @State private var isHovered = false
+
+    private var isRefreshing: Bool {
+        store.refreshingAccountIds.contains(account.id)
+    }
+
+    var body: some View {
+        let empty = DualPoolWindowSnapshot()
+        let gSnap = account.quota?.dualPoolSnapshot(for: .gemini) ?? empty
+        let cSnap = account.quota?.dualPoolSnapshot(for: .claude) ?? empty
+        let isActive = !activeHosts.isEmpty
+
+        HStack(spacing: 12) {
+            // Column 1: Identity + Tier + Priority / Status
+            HStack(spacing: 10) {
+                AccountMonogramView(
+                    email: account.email,
+                    restricted: account.isRestricted,
+                    size: 28,
+                    isActive: isActive
+                )
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    HStack(spacing: 6) {
+                        Text(account.displayTitle)
+                            .font(.system(size: 13, weight: isSelected || isActive ? .semibold : .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(account.displayTitle == account.email ? .middle : .tail)
+
+                        TierPillBadge(tier: account.tier)
+
+                        if account.priority != 50 {
+                            Text("P\(account.priority)")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.tertiary)
+                        }
+
+                        if account.isRestricted {
+                            SemanticMicroPill(
+                                text: account.banned ? "已封禁" : "受限",
+                                color: AppleTokens.critical
+                            )
+                        }
+                    }
+
+                    if let reason = account.restrictionReason {
+                        Text(reason)
+                            .font(.system(size: 11))
+                            .foregroundStyle(AppleTokens.critical.opacity(0.88))
+                            .lineLimit(1)
+                    } else if account.displayTitle != account.email {
+                        Text(account.email)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        let tagSuffix = account.tags.isEmpty ? "" : " · " + account.tags.prefix(2).map { "#\($0)" }.joined(separator: " ")
+                        Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))\(tagSuffix)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+
+            // Column 2: Gemini 5h/7d Dual Track
+            TabularDualTrackCell(
+                snapshot: gSnap,
+                tint: AppleTokens.geminiTint,
+                narrow: narrowMode
+            )
+            .frame(width: narrowMode ? 96 : 138)
+
+            // Column 3: Claude 5h/7d Dual Track
+            TabularDualTrackCell(
+                snapshot: cSnap,
+                tint: AppleTokens.claudeTint,
+                narrow: narrowMode
+            )
+            .frame(width: narrowMode ? 96 : 138)
+
+            // Column 4: Direct 4-Host Relay Icons + Quick Refresh
+            HStack(spacing: 4) {
+                InlineHostRelayStrip(account: account, activeHosts: activeHosts)
+
+                Button {
+                    Task { await store.refreshQuota(accountId: account.id) }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .symbolEffect(.rotate, isActive: isRefreshing)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .opacity(isHovered || isRefreshing ? 1.0 : 0.38)
+                .disabled(isRefreshing)
+                .help("刷新该账号配额")
+            }
+            .frame(width: 136, alignment: .trailing)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 54)
+        .background(rowBackground)
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Rectangle()
+                    .fill(AppleTokens.primaryActionFill(colorScheme))
+                    .frame(width: 2.5)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .onTapGesture(perform: onSelect)
+        .contextMenu {
+            AccountContextMenuItems(account: account, onOpenDetail: onSelect)
+        }
+    }
+
+    private var rowBackground: Color {
+        if isSelected { return AppleTokens.selectedSurface(colorScheme) }
+        if isHovered { return AppleTokens.hoverSurface(colorScheme) }
+        return Color.clear
+    }
+}
+
+// MARK: - Crisp Precision Grid Card (Zero Pastel Glow, Zero Nested Boxes)
 
 struct AccountGridCardView: View {
     @Environment(AppStore.self) private var store
@@ -9,6 +241,7 @@ struct AccountGridCardView: View {
 
     let account: Account
     let activeHosts: [TargetHost]
+    let isSelected: Bool
     let onOpenDetail: () -> Void
 
     private var isRefreshing: Bool {
@@ -20,364 +253,136 @@ struct AccountGridCardView: View {
         let gSnap = account.quota?.dualPoolSnapshot(for: .gemini) ?? empty
         let cSnap = account.quota?.dualPoolSnapshot(for: .claude) ?? empty
         let isActive = !activeHosts.isEmpty
-        let accent: Color? = account.isRestricted ? .red : (isActive ? .green : nil)
 
-        AppleSurfaceCard(
-            accentBorder: accent,
-            accentGlow: accent,
+        PrecisionSurface(
+            cornerRadius: 12,
+            padding: EdgeInsets(top: 14, leading: 15, bottom: 12, trailing: 15),
             interactive: true,
-            cornerRadius: 22,
-            padding: EdgeInsets(top: 14, leading: 15, bottom: 13, trailing: 15)
+            isSelected: isSelected
         ) {
             VStack(alignment: .leading, spacing: 11) {
-                // 1. Hero Strip: Identity + Tier + Glanceable Dual-Ring Health Gauge
+                // Header: Identity + Tier + Refresh
                 HStack(spacing: 10) {
                     AccountMonogramView(
                         email: account.email,
-                        tier: account.tier,
                         restricted: account.isRestricted,
-                        size: 38,
+                        size: 32,
                         isActive: isActive
                     )
 
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         HStack(spacing: 6) {
                             Text(account.displayTitle)
-                                .font(.headline.weight(.semibold))
+                                .font(.system(size: 13.5, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .truncationMode(account.displayTitle == account.email ? .middle : .tail)
 
-                            SemanticCapsuleBadge(
-                                text: account.tier.rawValue,
-                                color: AppleTokens.tierColor(for: account.tier)
-                            )
+                            TierPillBadge(tier: account.tier)
 
                             if account.priority != 50 {
                                 Text("P\(account.priority)")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.primary.opacity(0.06), in: Capsule())
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(.tertiary)
                             }
                         }
 
                         if account.displayTitle != account.email {
                             Text(account.email)
-                                .font(.caption)
+                                .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         } else {
-                            Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0)) · 优先级 P\(account.priority)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.tertiary)
                                 .lineLimit(1)
                         }
                     }
 
                     Spacer(minLength: 4)
 
-                    DualRingQuotaGauge(
-                        geminiPercent: gSnap.effectivePercent,
-                        claudePercent: cSnap.effectivePercent,
-                        size: 46,
-                        showSubtitle: false
+                    Button {
+                        Task { await store.refreshQuota(accountId: account.id) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .symbolEffect(.rotate, isActive: isRefreshing)
+                            .frame(width: 26, height: 26)
+                            .background(
+                                AppleTokens.elevatedSurface(colorScheme),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isRefreshing)
+                    .help("刷新该账号配额")
+                }
+
+                HairlineDivider()
+
+                // Open Dual-Track Quota Meters (Zero Nested Boxes)
+                VStack(spacing: 10) {
+                    DualTrackPoolView(
+                        pool: .gemini,
+                        poolName: "Gemini",
+                        tint: AppleTokens.geminiTint,
+                        snapshot: gSnap,
+                        compact: true
+                    )
+
+                    DualTrackPoolView(
+                        pool: .claude,
+                        poolName: "Claude",
+                        tint: AppleTokens.claudeTint,
+                        snapshot: cSnap,
+                        compact: true
                     )
                 }
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onOpenDetail)
 
-                // 2. Unified Concentric Two-Column Quota Well (Gemini | Claude Side-by-Side)
-                UnifiedDualPoolWell(gemini: gSnap, claude: cSnap, colorScheme: colorScheme)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onOpenDetail)
+                HairlineDivider()
 
-                // 3. Status / Tags & Quick Action Footer
-                HStack(spacing: 6) {
-                    footerStatusView
+                // Footer: Status / Tags on Left + Direct 4-Host Relay Icons on Right
+                HStack(spacing: 8) {
+                    if let reason = account.restrictionReason {
+                        SemanticMicroPill(
+                            text: account.banned ? "已封禁" : reason,
+                            color: AppleTokens.critical
+                        )
+                    } else if !account.tags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(account.tags.prefix(2), id: \.self) { tag in
+                                Text("#\(tag)")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        AppleTokens.elevatedSurface(colorScheme),
+                                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    )
+                            }
+                        }
+                    } else if !activeHosts.isEmpty {
+                        HStack(spacing: 5) {
+                            StatusDot(color: AppleTokens.healthy, size: 6)
+                            Text(activeHosts.map(\.displayName).joined(separator: " · "))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    } else {
+                        Text("点击右侧图标热切宿主")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
 
                     Spacer(minLength: 4)
 
-                    Button {
-                        Task { await store.refreshQuota(accountId: account.id) }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .symbolEffect(.rotate, isActive: isRefreshing)
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.mini)
-                    .disabled(isRefreshing)
-                    .help("刷新该账号配额")
-
-                    AccountSwitchMenuButton(account: account, labelTitle: "切号")
-                }
-            }
-        }
-        .contextMenu {
-            AccountContextMenuItems(account: account, onOpenDetail: onOpenDetail)
-        }
-    }
-
-    @ViewBuilder
-    private var footerStatusView: some View {
-        if let reason = account.restrictionReason {
-            HStack(spacing: 4) {
-                Image(systemName: account.banned ? "exclamationmark.shield.fill" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 10))
-                Text(account.banned ? "已封禁" : reason)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.red)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3.5)
-            .background(Color.red.opacity(0.12), in: Capsule())
-        } else if !activeHosts.isEmpty {
-            HStack(spacing: 4) {
-                ForEach(activeHosts) { h in
-                    HostAppIconView(host: h, size: 15, showShadow: false)
-                }
-                Text(activeHosts.map(\.displayName).joined(separator: "·"))
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.green)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3.5)
-            .background(Color.green.opacity(0.13), in: Capsule())
-        } else if !account.tags.isEmpty {
-            HStack(spacing: 4) {
-                ForEach(account.tags.prefix(2), id: \.self) { tag in
-                    Text("#\(tag)")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.primary.opacity(0.055), in: Capsule())
-                }
-            }
-        } else {
-            Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-        }
-    }
-}
-
-private struct UnifiedDualPoolWell: View {
-    let gemini: DualPoolWindowSnapshot
-    let claude: DualPoolWindowSnapshot
-    let colorScheme: ColorScheme
-
-    var body: some View {
-        let shape = ConcentricRectangle(corners: .concentric(minimum: 14), isUniform: true)
-
-        HStack(spacing: 0) {
-            poolColumn(
-                pool: .gemini,
-                title: "Gemini",
-                tint: AppleTokens.geminiTint,
-                snapshot: gemini
-            )
-
-            Rectangle()
-                .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07))
-                .frame(width: 0.75)
-                .padding(.vertical, 10)
-
-            poolColumn(
-                pool: .claude,
-                title: "Claude",
-                tint: AppleTokens.claudeTint,
-                snapshot: claude
-            )
-        }
-        .background(
-            Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.032),
-            in: shape
-        )
-        .overlay(
-            shape.stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), lineWidth: 0.6)
-        )
-    }
-
-    private func poolColumn(
-        pool: ModelPoolIconView.Pool,
-        title: String,
-        tint: Color,
-        snapshot: DualPoolWindowSnapshot
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 5) {
-                ModelPoolIconView(pool: pool, size: 16)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 2)
-                if let eff = snapshot.effectivePercent {
-                    Text("\(Int(eff.rounded()))%")
-                        .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(AppleTokens.quotaColor(for: eff))
-                        .lineLimit(1)
-                        .fixedSize()
-                } else {
-                    Text("—")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-
-            compactWindowLine(tag: "5h", percent: snapshot.fiveHourPercent, resetISO: snapshot.fiveHourResetTime, fallbackTint: tint)
-            compactWindowLine(tag: "7d", percent: snapshot.weeklyPercent, resetISO: snapshot.weeklyResetTime, fallbackTint: tint)
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9.5)
-        .frame(maxWidth: .infinity)
-    }
-
-    private func compactWindowLine(tag: String, percent: Double?, resetISO: String?, fallbackTint: Color) -> some View {
-        let color = percent.map { AppleTokens.quotaColor(for: $0) }
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                Text(tag)
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(color ?? .secondary)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 2)
-                if let cd = AppFormatters.countdown(fromISO: resetISO) {
-                    Text(cd)
-                        .font(.system(size: 9.5, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-                Text(percent.map { "\(Int($0.rounded()))%" } ?? "—")
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(color ?? .secondary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            CapsuleProgressBar(
-                progress: (percent ?? 0) / 100.0,
-                tint: color ?? fallbackTint.opacity(0.32),
-                height: 4.5
-            )
-        }
-    }
-}
-
-// MARK: - Redesigned High-Density Account List Row
-
-struct AccountListRowView: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
-
-    let account: Account
-    let activeHosts: [TargetHost]
-    let onOpenDetail: () -> Void
-
-    private var isRefreshing: Bool {
-        store.refreshingAccountIds.contains(account.id)
-    }
-
-    var body: some View {
-        let empty = DualPoolWindowSnapshot()
-        let gSnap = account.quota?.dualPoolSnapshot(for: .gemini) ?? empty
-        let cSnap = account.quota?.dualPoolSnapshot(for: .claude) ?? empty
-        let isActive = !activeHosts.isEmpty
-        let accent: Color? = account.isRestricted ? .red : (isActive ? .green : nil)
-
-        AppleSurfaceCard(
-            accentBorder: accent,
-            accentGlow: accent,
-            interactive: true,
-            cornerRadius: 18,
-            padding: EdgeInsets(top: 11, leading: 15, bottom: 11, trailing: 14)
-        ) {
-            HStack(spacing: 14) {
-                AccountMonogramView(
-                    email: account.email,
-                    tier: account.tier,
-                    restricted: account.isRestricted,
-                    size: 34,
-                    isActive: isActive
-                )
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(account.email)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        SemanticCapsuleBadge(
-                            text: account.tier.rawValue,
-                            color: AppleTokens.tierColor(for: account.tier)
-                        )
-                        if account.isRestricted {
-                            SemanticCapsuleBadge(text: account.banned ? "封禁" : "受限", color: .red)
-                        } else if isActive {
-                            HStack(spacing: 3) {
-                                ForEach(activeHosts) { h in
-                                    HostAppIconView(host: h, size: 14, showShadow: false)
-                                }
-                                Text(activeHosts.map(\.displayName).joined(separator: "·"))
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.green)
-                            }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Color.green.opacity(0.13), in: Capsule())
-                        }
-                    }
-
-                    if let reason = account.restrictionReason {
-                        Text(reason)
-                            .font(.caption2)
-                            .foregroundStyle(.red)
-                            .lineLimit(1)
-                    } else {
-                        let tagsPart = account.tags.isEmpty ? "" : " · " + account.tags.map { "#\($0)" }.joined(separator: " ")
-                        Text("P\(account.priority) · 同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))\(tagsPart)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
-
-                // Compact inline pool strips
-                HStack(spacing: 12) {
-                    inlinePoolStrip(pool: .gemini, snapshot: gSnap, tint: AppleTokens.geminiTint)
-                    inlinePoolStrip(pool: .claude, snapshot: cSnap, tint: AppleTokens.claudeTint)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.032),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                )
-
-                HStack(spacing: 6) {
-                    Button {
-                        Task { await store.refreshQuota(accountId: account.id) }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .symbolEffect(.rotate, isActive: isRefreshing)
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.mini)
-                    .disabled(isRefreshing)
-
-                    AccountSwitchMenuButton(account: account, labelTitle: "切号")
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                    InlineHostRelayStrip(account: account, activeHosts: activeHosts)
                 }
             }
         }
@@ -387,64 +392,9 @@ struct AccountListRowView: View {
             AccountContextMenuItems(account: account, onOpenDetail: onOpenDetail)
         }
     }
-
-    private func inlinePoolStrip(
-        pool: ModelPoolIconView.Pool,
-        snapshot: DualPoolWindowSnapshot,
-        tint: Color
-    ) -> some View {
-        let eff = snapshot.effectivePercent
-        let color = eff.map { AppleTokens.quotaColor(for: $0) } ?? tint.opacity(0.35)
-
-        return VStack(alignment: .leading, spacing: 3.5) {
-            HStack(spacing: 5) {
-                ModelPoolIconView(pool: pool, size: 14)
-                Text("5h \(fmt(snapshot.fiveHourPercent))")
-                    .font(.system(size: 10, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Text("7d \(fmt(snapshot.weeklyPercent))")
-                    .font(.system(size: 10, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            CapsuleProgressBar(progress: (eff ?? 0) / 100.0, tint: color, height: 4)
-        }
-        .frame(width: 132)
-    }
-
-    private func fmt(_ val: Double?) -> String {
-        val.map { "\(Int($0.rounded()))%" } ?? "—"
-    }
 }
 
-struct AccountSwitchMenuButton: View {
-    @Environment(AppStore.self) private var store
-    let account: Account
-    let labelTitle: String
-
-    var body: some View {
-        Menu {
-            ForEach(TargetHost.allCases) { host in
-                Button {
-                    Task { await store.switchAccount(id: account.id, target: host) }
-                } label: {
-                    Label(host.fullTitle, systemImage: host.symbolName)
-                }
-            }
-        } label: {
-            Label(labelTitle, systemImage: "bolt.fill")
-                .font(.caption.weight(.semibold))
-        }
-        .buttonStyle(.glass)
-        .controlSize(.mini)
-        .disabled(store.switchingHost != nil)
-    }
-}
+// MARK: - Shared Account Context Menu
 
 struct AccountContextMenuItems: View {
     @Environment(AppStore.self) private var store
@@ -455,15 +405,17 @@ struct AccountContextMenuItems: View {
         Button {
             onOpenDetail()
         } label: {
-            Label("查看详情与指纹", systemImage: "info.circle")
+            Label("在检查器中查看详情", systemImage: "sidebar.right")
         }
 
-        Menu("切换至宿主") {
-            ForEach(TargetHost.allCases) { host in
-                Button {
-                    Task { await store.switchAccount(id: account.id, target: host) }
-                } label: {
-                    Label(host.fullTitle, systemImage: host.symbolName)
+        if !account.isRestricted {
+            Menu("热切至本地宿主") {
+                ForEach(TargetHost.allCases) { host in
+                    Button {
+                        Task { await store.switchAccount(id: account.id, target: host) }
+                    } label: {
+                        Label(host.fullTitle, systemImage: host.symbolName)
+                    }
                 }
             }
         }
@@ -485,7 +437,7 @@ struct AccountContextMenuItems: View {
         Button {
             Task { await store.setAccountDisabled(id: account.id, disabled: !account.disabled) }
         } label: {
-            Label(account.disabled ? "启用账号" : "禁用账号", systemImage: account.disabled ? "checkmark.circle" : "pause.circle")
+            Label(account.disabled ? "重新启用账号" : "暂停/禁用账号", systemImage: account.disabled ? "checkmark.circle" : "pause.circle")
         }
 
         Button(role: .destructive) {
