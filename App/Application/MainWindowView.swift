@@ -3,7 +3,6 @@ import SwiftUI
 
 struct MainWindowView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var sidebarAutoCollapsedForInspector = false
@@ -14,7 +13,7 @@ struct MainWindowView: View {
 
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 184, ideal: 198, max: 224)
+                .navigationSplitViewColumnWidth(min: 188, ideal: 204, max: 232)
         } detail: {
             VStack(spacing: 0) {
                 ZStack {
@@ -41,7 +40,7 @@ struct MainWindowView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ToolbarLiveStatusPill(isPresented: $isDispatchPopoverPresented)
+                ToolbarLiveStatusButton(isPresented: $isDispatchPopoverPresented)
                     .popover(isPresented: $isDispatchPopoverPresented, arrowEdge: .bottom) {
                         GlobalHostDispatchPopover {
                             isDispatchPopoverPresented = false
@@ -49,6 +48,8 @@ struct MainWindowView: View {
                         .environment(store)
                     }
             }
+
+            ToolbarSpacer(.flexible)
 
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -113,11 +114,10 @@ struct MainWindowView: View {
     }
 }
 
-// MARK: - Proxyman-Style Centered Live Status Pill in Toolbar
+// MARK: - Native macOS 26 Toolbar Live Status Pill (Renders inside Authentic System Liquid Glass Toolbar)
 
-private struct ToolbarLiveStatusPill: View {
+private struct ToolbarLiveStatusButton: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var isPresented: Bool
 
     var body: some View {
@@ -129,7 +129,7 @@ private struct ToolbarLiveStatusPill: View {
         Button {
             isPresented.toggle()
         } label: {
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 StatusDot(
                     color: store.switchingHost != nil
                         ? AppleTokens.warning
@@ -139,17 +139,14 @@ private struct ToolbarLiveStatusPill: View {
 
                 if let switching = store.switchingHost {
                     Text("正在热切 \(switching.displayName)…")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.callout.weight(.medium))
                 } else if store.isSplitHostBound {
                     Text("\(store.distinctBoundAccountIds.count) 账号分绑 · \(store.runningHostsCount) 宿主运行")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.callout.weight(.medium))
                         .lineLimit(1)
                 } else if let active {
                     Text(active.email)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
 
@@ -162,12 +159,12 @@ private struct ToolbarLiveStatusPill: View {
                         Text("C \(fmt(cPct))")
                             .foregroundStyle(AppleTokens.claudeTint)
                     }
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.caption.weight(.semibold).monospaced())
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 } else {
                     Text("未绑定活跃账号")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
 
@@ -175,20 +172,10 @@ private struct ToolbarLiveStatusPill: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .frame(maxWidth: 300)
-            .background(
-                Capsule()
-                    .fill(AppleTokens.elevatedSurface(colorScheme).opacity(0.85))
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
+            .padding(.horizontal, 4)
+            .frame(maxWidth: 290)
         }
-        .buttonStyle(.plain)
-        .help("查看四宿主绑定实况或快捷调度")
+        .help("查看本地四宿主绑定实况或快捷调度")
     }
 
     private func fmt(_ val: Double?) -> String {
@@ -196,25 +183,24 @@ private struct ToolbarLiveStatusPill: View {
     }
 }
 
-// MARK: - Global Host Dispatch Popover (Never Blindly Overwrites Split Bindings)
+// MARK: - Native Host Dispatch Popover (Never Blindly Overwrites Split Bindings)
 
 private struct GlobalHostDispatchPopover: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     let onDismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("本地宿主实时调度")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.headline)
                 Spacer()
                 Text(store.isSplitHostBound ? "分绑模式" : "\(store.runningHostsCount) 运行中")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 4) {
+            VStack(spacing: 5) {
                 ForEach(TargetHost.individualHosts) { host in
                     let status = store.hostStatus(for: host)
                     let installed = status?.installed == true
@@ -227,11 +213,11 @@ private struct GlobalHostDispatchPopover: View {
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 5) {
                                 Text(host.displayName)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.callout.weight(.semibold))
                                 StatusDot(color: AppleTokens.hostTint(running: running, installed: installed), size: 5.5)
                             }
                             Text(status?.activeEmail ?? (installed ? "未绑定账号" : "未检测到安装"))
-                                .font(.system(size: 10.5))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -255,37 +241,30 @@ private struct GlobalHostDispatchPopover: View {
                                     }
                                 }
                             }
-                            .menuStyle(.borderlessButton)
-                            .font(.system(size: 11, weight: .medium))
+                            .controlSize(.small)
                             .fixedSize()
                         }
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(AppleTokens.elevatedSurface(colorScheme).opacity(0.6))
-                    )
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
 
             if let rec = store.recommendation {
-                HairlineDivider()
+                Divider()
 
                 Button {
                     onDismiss()
                     Task { await store.smartSwitch(target: .all) }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 11))
-                        Text("全部宿主热切至 \(rec.account.displayTitle)")
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Label("全部宿主热切至 \(rec.account.displayTitle)", systemImage: "bolt.fill")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(MattePrimaryButtonStyle(compact: true))
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
                 .disabled(store.switchingHost != nil)
             }
         }
@@ -294,11 +273,10 @@ private struct GlobalHostDispatchPopover: View {
     }
 }
 
-// MARK: - Whisper-Quiet 28pt Bottom Status Bar (Replaces Obstructive Floating Dock)
+// MARK: - Native macOS Window Footer Status Bar
 
 private struct MainStatusFooterBar: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     private var appVersion: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.0.0"
@@ -308,7 +286,7 @@ private struct MainStatusFooterBar: View {
         VStack(spacing: 0) {
             HairlineDivider()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     StatusDot(
                         color: store.healthyAccountCount > 0 ? AppleTokens.healthy : Color.secondary.opacity(0.4),
@@ -347,11 +325,11 @@ private struct MainStatusFooterBar: View {
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
-            .font(.system(size: 11, weight: .regular))
+            .font(.caption)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 18)
-            .frame(height: 27)
-            .background(AppleTokens.surfaceBackground(colorScheme))
+            .padding(.horizontal, 16)
+            .frame(height: 26)
+            .background(AppleTokens.canvasBackground)
         }
     }
 }

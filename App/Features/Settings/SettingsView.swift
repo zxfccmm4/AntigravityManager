@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     let isStandaloneWindow: Bool
 
     var body: some View {
@@ -18,13 +17,14 @@ struct SettingsView: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    PrecisionSegmentedControl(
-                        options: SettingsTab.allCases,
-                        selection: $bindableStore.selectedSettingsTab,
-                        title: \.rawValue,
-                        symbol: \.symbolName,
-                        compact: false
-                    )
+                    Picker("", selection: $bindableStore.selectedSettingsTab) {
+                        ForEach(SettingsTab.allCases) { tab in
+                            Label(tab.rawValue, systemImage: tab.symbolName).tag(tab)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 320)
 
                     Spacer()
 
@@ -32,14 +32,11 @@ struct SettingsView: View {
                         Button {
                             Task { await store.runDiagnostics() }
                         } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11))
-                                    .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
-                                Text("重新诊断")
-                            }
+                            Label("重新诊断", systemImage: "arrow.clockwise")
+                                .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
                         }
-                        .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(store.isRunningDiagnostics)
                     }
                 }
@@ -111,9 +108,9 @@ struct SettingsView: View {
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(.body.weight(.medium))
                                 Text(item.detail)
-                                    .font(.system(size: 11.5))
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(3)
                             }
@@ -146,7 +143,7 @@ struct SettingsView: View {
                 get: { store.config.menuBarEnabled },
                 set: { val in store.updateConfig { $0.menuBarEnabled = val } }
             )) {
-                settingsRowLabel(symbol: "menubar.rectangle", title: "macOS 菜单栏常驻一键切号", subtitle: "状态栏实时显示 5h/7d 余量，支持左键面板与右键极速切号")
+                settingsRowLabel(symbol: "menubar.rectangle", title: "macOS 菜单栏常驻一键切号", subtitle: "状态栏实时显示双池微轨与余量，支持左键控制中心与右键分层切号")
             }
 
             Toggle(isOn: Binding(
@@ -223,7 +220,8 @@ struct SettingsView: View {
                         await store.runDiagnostics()
                     }
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
     }
@@ -238,9 +236,9 @@ struct SettingsView: View {
             HostAppIconView(host: host, size: 22, showShadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.body)
                 Text((currentPath?.isEmpty == false) ? currentPath! : "自动探测")
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -250,7 +248,8 @@ struct SettingsView: View {
                     onUpdate(selected)
                 }
             }
-            .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 
@@ -260,9 +259,9 @@ struct SettingsView: View {
                 UtilityAppIconView(kind: .finder, size: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("独立数据目录")
-                        .font(.system(size: 13))
+                        .font(.body)
                     Text("\(store.services.store.baseURL.path) · \(AppFormatters.formatBytes(store.storageFootprintBytes))")
-                        .font(.system(size: 11.5))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
@@ -270,7 +269,8 @@ struct SettingsView: View {
                 Button("在访达中显示") {
                     store.revealDataDirectoryInFinder()
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
 
             HStack {
@@ -283,7 +283,8 @@ struct SettingsView: View {
                 Button("导出…") {
                     exportBackupPanel()
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
 
             HStack {
@@ -296,7 +297,8 @@ struct SettingsView: View {
                 Button("导入…") {
                     importBackupPanel()
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
     }
@@ -311,10 +313,10 @@ struct SettingsView: View {
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.body)
                     .foregroundStyle(.primary)
                 Text(subtitle)
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }

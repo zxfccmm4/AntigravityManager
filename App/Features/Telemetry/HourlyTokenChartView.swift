@@ -1,12 +1,10 @@
 import AntigravityCore
 import SwiftUI
 
-/// Precision 24h Bar Chart: all baseline hours stay calm neutral gray;
-/// ONLY the peak hour or hovered/focused hour lights up in crisp cobalt blue.
+/// Precision 24h Bar Chart: calm neutral baseline bars with single-peak / focused highlight in Apple blue.
 struct HourlyTokenChartView: View {
     let buckets: [HourlyTelemetryBucket]
 
-    @Environment(\.colorScheme) private var colorScheme
     @State private var focusedHour: Int?
     private let maxBarHeight: CGFloat = 136
 
@@ -25,20 +23,13 @@ struct HourlyTokenChartView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Text(calloutSummary)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.caption.weight(.medium))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(
-                        AppleTokens.elevatedSurface(colorScheme),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.75)
-                    )
+                    .background(AppleTokens.elevatedSurface, in: Capsule())
 
                 Spacer()
 
@@ -46,7 +37,7 @@ struct HourlyTokenChartView: View {
                     legendItem(color: AppleTokens.geminiTint, label: "峰值 / 焦点")
                     legendItem(color: Color.primary.opacity(0.20), label: "常规时段")
                 }
-                .font(.system(size: 11))
+                .font(.caption2)
                 .foregroundStyle(.secondary)
             }
 
@@ -60,7 +51,7 @@ struct HourlyTokenChartView: View {
                     VStack(spacing: 6) {
                         ZStack(alignment: .bottom) {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(Color.primary.opacity(0.04))
+                                .fill(Color.primary.opacity(0.045))
                                 .frame(height: maxBarHeight)
 
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -70,7 +61,7 @@ struct HourlyTokenChartView: View {
                         .frame(maxWidth: 20)
 
                         Text(bucket.hour % 6 == 0 ? String(format: "%02d", bucket.hour) : " ")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(isHighlighted ? .primary : .tertiary)
                     }
@@ -106,7 +97,7 @@ struct HourlyTokenChartView: View {
         if let hour = focusedHour, let b = buckets.first(where: { $0.hour == hour }) {
             let cachePct = b.totalTokens > 0 ? (Double(b.cacheTokens) / Double(b.totalTokens) * 100.0) : 0
             return String(
-                format: "%02d:00–%02d:59  ·  总消耗 %@  ·  缓存 %.0f%%  ·  %llu 轮",
+                format: "%02d:00–%02d:59 · 总消耗 %@ · 缓存 %.0f%% · %llu 轮",
                 hour, hour,
                 AppFormatters.compactCount(b.totalTokens),
                 cachePct,
@@ -115,7 +106,7 @@ struct HourlyTokenChartView: View {
         }
         if let peak = buckets.max(by: { $0.totalTokens < $1.totalTokens }), peak.totalTokens > 0 {
             return String(
-                format: "峰值时段 %02d:00 (%@)  ·  悬停或点击柱条查看小时明细",
+                format: "峰值时段 %02d:00 (%@) · 悬停或点击查看小时明细",
                 peak.hour,
                 AppFormatters.compactCount(peak.totalTokens)
             )
@@ -124,10 +115,10 @@ struct HourlyTokenChartView: View {
     }
 }
 
-/// Compact 24h sparkbar for MenuBarPopoverView (single-peak accent, calm neutral baseline).
+/// Compact 24h sparkbar shared with MenuBarPopoverView.
 struct Mini24hSparkbarView: View {
     let buckets: [HourlyTelemetryBucket]
-    var barHeight: CGFloat = 60
+    var barHeight: CGFloat = 58
 
     private var peakHour: Int? {
         guard let peak = buckets.max(by: { $0.totalTokens < $1.totalTokens }), peak.totalTokens > 0 else {
@@ -150,7 +141,7 @@ struct Mini24hSparkbarView: View {
                 VStack(spacing: 4) {
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(Color.primary.opacity(0.045))
+                            .fill(Color.primary.opacity(0.05))
                             .frame(height: barHeight)
                         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                             .fill(isPeak ? AppleTokens.geminiTint : Color.primary.opacity(bucket.totalTokens > 0 ? 0.22 : 0.06))

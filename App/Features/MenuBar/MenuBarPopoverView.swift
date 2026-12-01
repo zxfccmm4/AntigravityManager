@@ -1,34 +1,36 @@
 import AntigravityCore
 import SwiftUI
 
-/// Precision macOS 26 Menu Bar Popover:
-/// The host NSPopover provides authentic Liquid Glass chrome; interior sections use crisp 1px hairlines with ZERO nested glass blur.
+/// Authentic Apple macOS 26 Control Center Popover:
+/// Built directly on the host NSPopover's native Liquid Glass vibrancy using subtle translucent group surfaces,
+/// native segmented Picker, system accentColor prominent actions, and Control Center menu footer rows.
 struct MenuBarPopoverView: View {
     private enum Mode: String, CaseIterable, Identifiable {
-        case quickSwitch = "一键切号"
-        case telemetry = "今日遥测"
+        case quickSwitch = "切号"
+        case telemetry = "遥测"
 
         var id: String { rawValue }
     }
 
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     let onOpenMain: () -> Void
+    let onOpenSettings: () -> Void
     let onQuit: () -> Void
 
     @State private var mode: Mode = .quickSwitch
     @State private var selectedTargetHost: TargetHost = .all
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 11) {
             headerRow
 
-            PrecisionSegmentedControl(
-                options: Mode.allCases,
-                selection: $mode,
-                title: \.rawValue,
-                compact: true
-            )
+            Picker("", selection: $mode) {
+                ForEach(Mode.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
 
             Group {
                 if mode == .quickSwitch {
@@ -37,22 +39,21 @@ struct MenuBarPopoverView: View {
                     telemetryContent
                 }
             }
-            .id(mode)
-            .transition(.opacity)
             .animation(.easeOut(duration: 0.14), value: mode)
 
-            HairlineDivider()
+            Divider()
+                .opacity(0.65)
 
-            footerRow
+            footerSection
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 12)
-        .frame(width: 380)
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, 10)
+        .frame(width: 344)
         .preferredColorScheme(store.preferredColorScheme)
     }
 
-    // MARK: - Header
+    // MARK: - Control Center Header
 
     private var headerRow: some View {
         HStack(spacing: 9) {
@@ -60,10 +61,11 @@ struct MenuBarPopoverView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Antigravity")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.headline)
                 Text(headerSubtitle)
-                    .font(.system(size: 10.5))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
 
             Spacer()
@@ -72,39 +74,30 @@ struct MenuBarPopoverView: View {
                 Task { await store.refreshAllQuotas() }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11.5, weight: .medium))
                     .symbolEffect(.rotate, isActive: store.isRefreshingAll)
-                    .frame(width: 26, height: 26)
-                    .background(
-                        AppleTokens.elevatedSurface(colorScheme).opacity(0.8),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .disabled(store.isRefreshingAll)
-            .help("刷新配额与今日遥测")
+            .help("刷新全部配额与今日遥测")
 
             Button(action: onOpenMain) {
                 Image(systemName: "macwindow")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .frame(width: 26, height: 26)
-                    .background(
-                        AppleTokens.elevatedSurface(colorScheme).opacity(0.8),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .help("打开主窗口")
         }
     }
 
     private var headerSubtitle: String {
+        if let switching = store.switchingHost { return "正在热切 \(switching.displayName)…" }
         if store.isRefreshingAll { return "正在同步配额…" }
-        if store.accounts.isEmpty { return "独立存储 · 待添加账号" }
-        return "账号池 \(store.healthyAccountCount)/\(store.accounts.count) 可用"
+        if store.accounts.isEmpty { return "尚未添加账号" }
+        return "\(store.healthyAccountCount)/\(store.accounts.count) 可用 · \(store.runningHostsCount) 宿主运行"
     }
 
-    // MARK: - Quick Switch Content
+    // MARK: - Quick Switch Page
 
     private var quickSwitchContent: some View {
         let active = store.primaryActiveAccount
@@ -113,21 +106,27 @@ struct MenuBarPopoverView: View {
         let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? empty
 
         return VStack(alignment: .leading, spacing: 10) {
-            // Active Account Summary (Zero nested glass)
+            // Active Account Vibrancy Module
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
+                HStack(spacing: 7) {
                     StatusDot(
-                        color: active != nil ? AppleTokens.healthy : Color.secondary.opacity(0.35),
-                        size: 6.5
+                        color: active != nil ? AppleTokens.healthy : Color.secondary.opacity(0.4),
+                        size: 7
                     )
                     Text(active?.email ?? "尚未绑定账号")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
                     if let active {
                         TierPillBadge(tier: active.tier)
                     }
+                }
+
+                if store.isSplitHostBound {
+                    Text("当前处于多宿主分绑状态（下方可按单宿主切换）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
 
                 DualTrackPoolView(
@@ -147,100 +146,109 @@ struct MenuBarPopoverView: View {
                 )
             }
             .padding(11)
-            .background(
-                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-            // Target Host Chips
+            // Native Target Host Pill Strip
             HStack(spacing: 4) {
                 ForEach([TargetHost.all, .app, .ide, .plugin, .agy]) { host in
                     let isSelected = selectedTargetHost == host
-                    let running = store.hostStatus(for: host)?.running == true
+                    let status = store.hostStatus(for: host)
+                    let installed = host == .all || status?.installed == true
+                    let running = status?.running == true
 
                     Button {
                         withAnimation(.easeOut(duration: 0.14)) {
                             selectedTargetHost = host
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            HostAppIconView(host: host, size: 14, showShadow: false)
+                        HStack(spacing: 3.5) {
+                            HostAppIconView(host: host, size: 13.5, showShadow: false)
+                                .opacity(installed ? 1.0 : 0.4)
                             Text(host.displayName)
-                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                                .font(.caption2.weight(isSelected ? .semibold : .medium))
                             if running && !isSelected {
                                 StatusDot(color: AppleTokens.healthy, size: 4.5)
                             }
                         }
-                        .foregroundStyle(isSelected ? AppleTokens.primaryActionText(colorScheme) : Color.primary)
+                        .foregroundStyle(isSelected ? Color.white : (installed ? Color.primary : Color.secondary))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5.5)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(isSelected ? AppleTokens.primaryActionFill(colorScheme) : AppleTokens.elevatedSurface(colorScheme).opacity(0.75))
+                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.055))
                         )
                     }
                     .buttonStyle(.plain)
+                    .disabled(!installed)
                 }
             }
 
-            // Primary Matte Smart Switch CTA
+            // Native Apple Accent Prominent Smart Switch CTA
             Button {
                 Task { await store.smartSwitch(target: selectedTargetHost) }
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 11))
-                    Text("一键智能热切 · \(selectedTargetHost.fullTitle)")
-                }
+                Label(
+                    store.switchingHost != nil
+                        ? "正在热切…"
+                        : "智能热切 · \(selectedTargetHost.fullTitle)",
+                    systemImage: "bolt.fill"
+                )
+                .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(MattePrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(store.recommendation == nil || store.switchingHost != nil)
 
-            Text("点击账号即可热切（5h / 7d）")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+            // Control Center Wi-Fi-Style Account List
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("可用账号")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("点击即切 · 5h / 7d")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 2)
 
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    let healthy = store.healthyAccountsSorted
-                    if healthy.isEmpty {
-                        Text("暂无可用账号，请在主窗口点击「+」添加")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.tertiary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 20)
-                    } else {
-                        ForEach(Array(healthy.enumerated()), id: \.element.id) { idx, acc in
-                            if idx > 0 { HairlineDivider().padding(.leading, 24) }
-                            MenuBarAccountRow(
-                                account: acc,
-                                isActive: acc.id == active?.id,
-                                onSelect: {
-                                    Task { await store.switchAccount(id: acc.id, target: selectedTargetHost) }
-                                }
-                            )
+                let healthy = store.healthyAccountsSorted
+                if healthy.isEmpty {
+                    Text("暂无可用账号，打开主窗口点击「+」添加")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 16)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(healthy) { acc in
+                                let isBoundForTarget: Bool = {
+                                    if selectedTargetHost == .all {
+                                        return !store.isSplitHostBound && acc.id == active?.id
+                                    }
+                                    return store.account(forHost: selectedTargetHost)?.id == acc.id
+                                }()
+
+                                ControlCenterAccountRow(
+                                    account: acc,
+                                    isActive: isBoundForTarget,
+                                    onSelect: {
+                                        Task { await store.switchAccount(id: acc.id, target: selectedTargetHost) }
+                                    }
+                                )
+                            }
                         }
                     }
+                    .frame(height: min(176, max(54, CGFloat(healthy.count) * 44)))
                 }
-                .background(
-                    AppleTokens.surfaceBackground(colorScheme).opacity(0.72),
-                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-                )
             }
-            .frame(height: 152)
         }
     }
 
-    // MARK: - Telemetry Content
+    // MARK: - Telemetry Page
 
     private var telemetryContent: some View {
         let t = store.todayTelemetry
@@ -248,46 +256,32 @@ struct MenuBarPopoverView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 0) {
                 miniStat(label: "今日 Token", value: AppFormatters.compactCount(t.totalTokens))
-                HairlineDivider(vertical: true).frame(height: 30)
+                Divider().frame(height: 28)
                 miniStat(label: "缓存命中", value: String(format: "%.1f%%", t.cacheHitRate))
-                HairlineDivider(vertical: true).frame(height: 30)
-                miniStat(label: "平均速率", value: String(format: "%.0f tok/s", t.avgTps))
+                Divider().frame(height: 28)
+                miniStat(label: "速率", value: String(format: "%.0f tok/s", t.avgTps))
             }
             .padding(.vertical, 10)
-            .background(
-                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("今日 24 小时用量")
-                    .font(.system(size: 11, weight: .semibold))
+                Text("24 小时用量")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Mini24hSparkbarView(buckets: t.hourlyBuckets, barHeight: 62)
+                Mini24hSparkbarView(buckets: t.hourlyBuckets, barHeight: 58)
             }
             .padding(11)
-            .background(
-                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("主力模型")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
                 if t.models.isEmpty {
                     Text("今日暂无模型调用记录")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.tertiary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .padding(.vertical, 6)
                 } else {
                     let maxM = max(1, t.models.first?.totalTokens ?? 1)
@@ -295,12 +289,12 @@ struct MenuBarPopoverView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(m.model)
-                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .font(.caption.monospaced())
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer()
                                 Text(AppFormatters.compactCount(m.totalTokens))
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                     .monospacedDigit()
                             }
                             PrecisionProgressBar(
@@ -313,57 +307,38 @@ struct MenuBarPopoverView: View {
                 }
             }
             .padding(11)
-            .background(
-                AppleTokens.surfaceBackground(colorScheme).opacity(0.75),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
     }
 
     private func miniStat(label: String, value: String) -> some View {
         VStack(spacing: 2) {
             Text(label)
-                .font(.system(size: 10))
+                .font(.caption2)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Footer
+    // MARK: - Apple Control Center Footer Rows
 
-    private var footerRow: some View {
-        HStack {
-            Button("打开主窗口", action: onOpenMain)
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.primary)
-
-            Spacer()
-
-            Text("右键图标极速切号")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-
-            Spacer()
-
-            Button("退出", action: onQuit)
-                .buttonStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+    private var footerSection: some View {
+        VStack(spacing: 1) {
+            ControlCenterFooterRow(title: "打开 Antigravity Manager…", shortcut: nil, action: onOpenMain)
+            HStack(spacing: 6) {
+                ControlCenterFooterRow(title: "设置…", shortcut: "⌘,", action: onOpenSettings)
+                ControlCenterFooterRow(title: "退出", shortcut: "⌘Q", destructive: false, action: onQuit)
+                    .frame(width: 96)
+            }
         }
     }
 }
 
-private struct MenuBarAccountRow: View {
-    @Environment(\.colorScheme) private var colorScheme
+private struct ControlCenterAccountRow: View {
     let account: Account
     let isActive: Bool
     let onSelect: () -> Void
@@ -375,16 +350,15 @@ private struct MenuBarAccountRow: View {
         let cs = account.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
 
         Button(action: onSelect) {
-            HStack(spacing: 8) {
-                StatusDot(
-                    color: isActive ? AppleTokens.healthy : Color.secondary.opacity(0.25),
-                    size: 6
-                )
+            HStack(spacing: 9) {
+                Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary.opacity(0.45))
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1.5) {
                     HStack(spacing: 5) {
                         Text(account.email)
-                            .font(.system(size: 11.5, weight: isActive ? .semibold : .regular))
+                            .font(.callout.weight(isActive ? .semibold : .regular))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -396,18 +370,17 @@ private struct MenuBarAccountRow: View {
                         Text("C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
                             .foregroundStyle(AppleTokens.claudeTint)
                     }
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.caption2.monospaced())
                 }
 
                 Spacer(minLength: 4)
-
-                Image(systemName: isActive ? "checkmark" : "bolt.fill")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(isActive ? AppleTokens.healthy : Color.secondary.opacity(0.6))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(isHovered ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.08) : (isActive ? Color.accentColor.opacity(0.08) : Color.clear))
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -416,5 +389,39 @@ private struct MenuBarAccountRow: View {
 
     private func fmt(_ val: Double?) -> String {
         val.map { "\(Int($0.rounded()))%" } ?? "—"
+    }
+}
+
+private struct ControlCenterFooterRow: View {
+    let title: String
+    let shortcut: String?
+    var destructive: Bool = false
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.callout)
+                    .foregroundStyle(destructive ? Color.red : Color.primary)
+                Spacer()
+                if let shortcut {
+                    Text(shortcut)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }

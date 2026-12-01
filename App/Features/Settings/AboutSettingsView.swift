@@ -2,10 +2,9 @@ import AntigravityCore
 import AppKit
 import SwiftUI
 
-/// Precision macOS 26 About View: quiet monochrome spec ledger, real host ecosystem icons, and 1-click diagnostics copy.
+/// Native Apple macOS 26 About View: centered App Icon, version chips, 4-host ecosystem row, spec table, and diagnostics copy.
 struct AboutSettingsView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     private var appVersion: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.0.0"
@@ -57,9 +56,9 @@ struct AboutSettingsView: View {
 
                 VStack(spacing: 4) {
                     Text("Antigravity Manager")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.title2.weight(.semibold))
                     Text("原生 macOS 26 SwiftUI · Swift 6 零代理多账号调度中心")
-                        .font(.system(size: 12.5))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -77,18 +76,11 @@ struct AboutSettingsView: View {
 
     private func neutralSpecTag(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
+            .font(.caption2.weight(.medium).monospaced())
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(
-                AppleTokens.elevatedSurface(colorScheme),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.75)
-            )
+            .background(AppleTokens.elevatedSurface, in: Capsule())
     }
 
     // MARK: - 4-Host Ecosystem Matrix
@@ -97,8 +89,7 @@ struct AboutSettingsView: View {
         PrecisionSurface(cornerRadius: 12) {
             VStack(alignment: .leading, spacing: 11) {
                 Text("支持的本地宿主生态")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.headline)
 
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 140, maximum: 200), spacing: 10)],
@@ -115,11 +106,11 @@ struct AboutSettingsView: View {
                                 .opacity(installed ? 1.0 : 0.35)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(host.displayName)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.callout.weight(.semibold))
                                 HStack(spacing: 4) {
                                     StatusDot(color: dotColor, size: 5.5)
                                     Text(running ? "运行中" : (installed ? "已就绪" : "未安装"))
-                                        .font(.system(size: 10.5))
+                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -127,10 +118,7 @@ struct AboutSettingsView: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
-                        .background(
-                            AppleTokens.elevatedSurface(colorScheme).opacity(0.6),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
+                        .background(AppleTokens.elevatedSurface.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                 }
             }
@@ -144,8 +132,7 @@ struct AboutSettingsView: View {
         return PrecisionSurface(cornerRadius: 12) {
             VStack(alignment: .leading, spacing: 9) {
                 Text("架构与环境信息")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.headline)
 
                 infoRow(label: "界面框架", value: "SwiftUI Native (macOS 26+)")
                 HairlineDivider()
@@ -165,11 +152,11 @@ struct AboutSettingsView: View {
     private func infoRow(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label)
-                .font(.system(size: 12.5))
+                .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 12)
             Text(value)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.callout.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.trailing)
@@ -183,11 +170,10 @@ struct AboutSettingsView: View {
         PrecisionSurface(cornerRadius: 12) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("致谢与工具")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.headline)
 
                 Text("本应用参考开源项目 lbjlaq/Antigravity-Manager 的核心协议与理念，采用纯原生 Swift 6 与 macOS 26 原生架构完整重构，所有凭据仅存储于本地私有目录（0700 / 0600 原子落盘）。")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineSpacing(3)
 
@@ -199,14 +185,16 @@ struct AboutSettingsView: View {
                     } label: {
                         Label("参考项目仓库", systemImage: "arrow.up.right")
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
 
                     Button {
                         store.revealDataDirectoryInFinder()
                     } label: {
                         Label("打开数据目录", systemImage: "folder")
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
 
                     Spacer()
 
@@ -215,7 +203,8 @@ struct AboutSettingsView: View {
                     } label: {
                         Label("复制版本与环境信息", systemImage: "doc.on.doc")
                     }
-                    .buttonStyle(MattePrimaryButtonStyle(compact: true))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                 }
             }
         }

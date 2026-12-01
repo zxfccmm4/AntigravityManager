@@ -3,9 +3,8 @@ import SwiftUI
 
 struct DashboardView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
-    /// When hosts are split-bound across multiple accounts, clicking a host tile lets the user inspect that host's account in the spotlight.
+    /// When hosts are split-bound across multiple accounts, clicking a host tile focuses that host's bound account.
     @State private var focusedHost: TargetHost?
 
     private var spotlightAccount: Account? {
@@ -32,14 +31,14 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionBarHeader(
                             title: "本地四宿主",
-                            detail: "点击槽位查看其配额，点击切号对单宿主无感热切"
+                            detail: "点击槽位查看配额，点击切号对单宿主无感热切"
                         )
                         hostTileGrid
                     }
                     .staggeredEntrance(index: 2)
                 }
                 .padding(.horizontal, 24)
-                .padding(.top, 18)
+                .padding(.top, 16)
                 .padding(.bottom, 28)
             }
         }
@@ -47,7 +46,7 @@ struct DashboardView: View {
         .navigationTitle("概览")
     }
 
-    // MARK: - 1. Frameless 4-Column Hairline KPI Strip (Zero Cards, Pure Typographic Hierarchy)
+    // MARK: - 1. Frameless 4-Column Hairline KPI Strip
 
     private var framelessKPIStrip: some View {
         let healthy = store.healthyAccountCount
@@ -66,7 +65,7 @@ struct DashboardView: View {
                             .contentTransition(.numericText())
                             .foregroundStyle(.primary)
                         Text("/ \(total)")
-                            .font(.system(size: 17, weight: .regular))
+                            .font(.system(size: 16, weight: .regular))
                             .monospacedDigit()
                             .foregroundStyle(.tertiary)
                     }
@@ -105,7 +104,7 @@ struct DashboardView: View {
                         .foregroundStyle(.primary)
                 }
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
 
             HairlineDivider()
                 .padding(.top, 8)
@@ -115,7 +114,7 @@ struct DashboardView: View {
     private func kpiColumn<Value: View>(label: String, @ViewBuilder value: () -> Value) -> some View {
         VStack(spacing: 4) {
             Text(label)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
             value()
                 .lineLimit(1)
@@ -124,7 +123,7 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - 2. Asymmetric Split Focal Stage (Left ~62% Active Account | Right ~38% Smart Pick)
+    // MARK: - 2. Asymmetric Split Focal Stage
 
     private var asymmetricFocalStage: some View {
         ViewThatFits(in: .horizontal) {
@@ -132,7 +131,7 @@ struct DashboardView: View {
                 activeAccountPanel
                     .frame(maxWidth: .infinity)
                 smartPickPanel
-                    .frame(width: 316)
+                    .frame(width: 312)
             }
             .frame(minWidth: 740)
 
@@ -155,7 +154,6 @@ struct DashboardView: View {
             padding: EdgeInsets(top: 16, leading: 18, bottom: 16, trailing: 18)
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                // Identity Header
                 HStack(spacing: 11) {
                     AccountMonogramView(
                         email: active?.email ?? "A",
@@ -164,20 +162,20 @@ struct DashboardView: View {
                         isActive: !boundHosts.isEmpty
                     )
 
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         HStack(spacing: 6) {
                             Text(focusedHost.map { "\($0.displayName) 当前账号" } ?? "当前主力账号")
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
 
                             if store.isSplitHostBound {
-                                SemanticMicroPill(text: "多宿主分绑", color: AppleTokens.geminiTint)
+                                SemanticMicroPill(text: "多宿主分绑", color: Color.accentColor)
                             }
                         }
 
                         HStack(spacing: 7) {
                             Text(active?.email ?? "尚未绑定账号")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.headline)
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -198,32 +196,21 @@ struct DashboardView: View {
                         }
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
-                        .background(
-                            AppleTokens.elevatedSurface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        )
+                        .background(AppleTokens.elevatedSurface, in: Capsule())
                     }
 
                     if let acc = active {
-                        Button {
+                        Button("详情") {
                             store.navigateToAccountDetail(acc.id)
-                        } label: {
-                            HStack(spacing: 3) {
-                                Text("详情")
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                            }
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .help("在账号工作台展开检查器")
                     }
                 }
 
                 HairlineDivider()
 
-                // Dual-Track Pools (Clean open rows, zero nested cards)
                 VStack(spacing: 14) {
                     DualTrackPoolView(
                         pool: .gemini,
@@ -245,7 +232,6 @@ struct DashboardView: View {
                     )
                 }
 
-                // Subtle metadata footnote
                 if let acc = active {
                     HStack(spacing: 8) {
                         Text("优先级 P\(acc.priority)")
@@ -261,7 +247,7 @@ struct DashboardView: View {
                         }
                         Spacer()
                     }
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .padding(.top, 2)
                 }
@@ -269,7 +255,7 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Smart Pick Dispatch Panel (Single Matte-Black Primary CTA)
+    // MARK: - Smart Pick Dispatch Panel (Native Apple Prominent Button + Native Menus)
 
     private var smartPickPanel: some View {
         let rec = store.recommendation
@@ -281,16 +267,15 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Text("智能切号")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .font(.headline)
                     Spacer()
                     if let rec {
                         TierPillBadge(tier: rec.account.tier)
                     }
                 }
 
-                // Strategy & Pool Compact Menus
-                HStack(spacing: 6) {
+                // Native macOS Compact Bordered Pickers
+                HStack(spacing: 8) {
                     Menu {
                         ForEach(SwitchStrategy.allCases) { strategy in
                             Button {
@@ -304,22 +289,10 @@ struct DashboardView: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text(store.config.defaultStrategy.displayName)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8.5, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4.5)
-                        .background(
-                            AppleTokens.elevatedSurface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        )
+                        Text(store.config.defaultStrategy.displayName)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
 
                     Menu {
                         ForEach(ModelPoolPreference.allCases) { pref in
@@ -334,52 +307,38 @@ struct DashboardView: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text(store.config.defaultPoolPreference.displayName)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8.5, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4.5)
-                        .background(
-                            AppleTokens.elevatedSurface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        )
+                        Text(store.config.defaultPoolPreference.displayName)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
 
                     Spacer(minLength: 0)
                 }
 
-                // Candidate Summary
                 VStack(alignment: .leading, spacing: 3) {
                     Text("最佳候选")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundStyle(.tertiary)
 
                     if let rec {
                         Text(rec.account.email)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
 
                         Text(rec.reason)
-                            .font(.system(size: 11.5))
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     } else {
                         Text("暂无可切换的健康候选账号")
-                            .font(.system(size: 12.5))
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 3)
 
-                // Primary Matte-Black CTA + Single-Host Overflow Menu
                 VStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Button {
@@ -391,13 +350,13 @@ struct DashboardView: View {
                                         .controlSize(.small)
                                 } else {
                                     Image(systemName: "bolt.fill")
-                                        .font(.system(size: 11))
                                 }
                                 Text(store.switchingHost != nil ? "正在热切…" : "立即切换至最佳账号")
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(MattePrimaryButtonStyle())
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                         .disabled(rec == nil || store.switchingHost != nil)
 
                         Menu {
@@ -410,19 +369,10 @@ struct DashboardView: View {
                             }
                         } label: {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 30, height: 32)
                         }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .background(
-                            AppleTokens.elevatedSurface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-                        )
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .fixedSize()
                         .disabled(rec == nil || store.switchingHost != nil)
                         .help("仅对单个宿主执行智能热切")
                     }
@@ -430,15 +380,14 @@ struct DashboardView: View {
                     Button {
                         Task { await store.refreshAllQuotas() }
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 11))
-                                .symbolEffect(.rotate, isActive: store.isRefreshingAll)
-                            Text(store.isRefreshingAll ? "正在同步全部配额…" : "刷新全部配额")
-                        }
+                        Label(
+                            store.isRefreshingAll ? "正在同步全部配额…" : "刷新全部配额",
+                            systemImage: "arrow.clockwise"
+                        )
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle())
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                     .disabled(store.isRefreshingAll)
                 }
             }
@@ -470,40 +419,36 @@ struct DashboardView: View {
     // MARK: - Empty Onboarding State
 
     private var onboardingEmptyState: some View {
-        VStack(spacing: 14) {
-            BrandMarkIcon(size: 48)
-            Text("尚未添加 Antigravity 账号")
-                .font(.system(size: 17, weight: .semibold))
+        ContentUnavailableView {
+            VStack(spacing: 12) {
+                BrandMarkIcon(size: 52)
+                Text("尚未添加 Antigravity 账号")
+            }
+        } description: {
             Text("添加 Google 账号即可实时监控 Gemini 与 Claude 的 5h / 7d 配额，并对本地四宿主执行无感热切。")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
                 .frame(maxWidth: 400)
-
+        } actions: {
             HStack(spacing: 10) {
                 Button {
                     store.isAddAccountSheetPresented = true
                 } label: {
                     Label("添加 Google 账号", systemImage: "plus")
                 }
-                .buttonStyle(MattePrimaryButtonStyle())
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
 
-                Button {
+                Button("前往账号页导入备份") {
                     store.selectedSection = .accounts
-                } label: {
-                    Text("前往账号页导入备份")
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle())
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             }
-            .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
 private struct HostStatusTile: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let host: TargetHost
     let status: HostActiveStatus?
@@ -530,19 +475,19 @@ private struct HostStatusTile: View {
                     VStack(alignment: .leading, spacing: 1.5) {
                         HStack(spacing: 5) {
                             Text(host.displayName)
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.callout.weight(.semibold))
                                 .foregroundStyle(installed ? .primary : .secondary)
                             StatusDot(color: dotColor, size: 6)
                         }
                         Text(running ? "运行中" : (installed ? "已安装" : "未检测到安装"))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.tertiary)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
 
                     Spacer(minLength: 4)
 
                     if installed && !store.accounts.isEmpty {
-                        Menu {
+                        Menu("切号") {
                             if store.recommendation != nil {
                                 Button {
                                     Task { await store.smartSwitch(target: host) }
@@ -561,30 +506,16 @@ private struct HostStatusTile: View {
                                     Task { await store.switchAccount(id: acc.id, target: host) }
                                 }
                             }
-                        } label: {
-                            Text("切号")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3.5)
-                                .background(
-                                    AppleTokens.elevatedSurface(colorScheme),
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-                                )
                         }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
                         .fixedSize()
                         .disabled(!canSwitch)
                     }
                 }
 
                 Text(status?.activeEmail ?? (installed ? "未绑定账号" : "可在设置中手动指定路径"))
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(status?.activeEmail != nil ? .secondary : .tertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)

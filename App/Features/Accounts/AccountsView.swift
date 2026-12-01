@@ -22,7 +22,6 @@ struct AccountsView: View {
     }
 
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let onRequestNarrowSidebarCollapse: (Bool) -> Void
 
@@ -258,16 +257,18 @@ struct AccountsView: View {
         Task { await store.refreshQuota(accountId: acc.id) }
     }
 
-    // MARK: - Top Filter & View Switcher Bar (Search Stays in Toolbar, Zero Overflow)
+    // MARK: - Top Native Filter & View Switcher Bar
 
     private var controlsHeaderBar: some View {
         HStack(spacing: 10) {
-            PrecisionSegmentedControl(
-                options: FilterScope.allCases,
-                selection: $filterScope,
-                title: \.rawValue,
-                compact: true
-            )
+            Picker("", selection: $filterScope) {
+                ForEach(FilterScope.allCases) { scope in
+                    Text(scope.rawValue).tag(scope)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 320)
 
             Spacer(minLength: 6)
 
@@ -284,41 +285,20 @@ struct AccountsView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 10.5))
-                    Text(sortOrder.displayName)
-                        .lineLimit(1)
-                }
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(
-                    AppleTokens.elevatedSurface(colorScheme),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.75)
-                )
+                Label(sortOrder.displayName, systemImage: "arrow.up.arrow.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
 
-            // List / Grid Compact Switcher
-            HStack(spacing: 2) {
-                viewModeButton(mode: .list, symbol: "list.bullet", help: "高密度列表（默认）")
-                viewModeButton(mode: .grid, symbol: "square.grid.2x2", help: "卡片网格")
+            Picker("", selection: $displayMode) {
+                Image(systemName: "list.bullet").tag(DisplayMode.list)
+                Image(systemName: "square.grid.2x2").tag(DisplayMode.grid)
             }
-            .padding(2)
-            .background(
-                AppleTokens.elevatedSurface(colorScheme),
-                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.75)
-            )
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 68)
+            .help("切换列表 / 网格视图")
 
             Menu {
                 Button {
@@ -348,44 +328,15 @@ struct AccountsView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 26, height: 26)
-                    .background(
-                        AppleTokens.elevatedSurface(colorScheme),
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.75)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
             .help("更多操作与备份")
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 18)
         .padding(.vertical, 10)
-        .background(AppleTokens.canvasBackground(colorScheme))
-    }
-
-    private func viewModeButton(mode: DisplayMode, symbol: String, help: String) -> some View {
-        let active = displayMode == mode
-        return Button {
-            withAnimation(.easeOut(duration: 0.14)) {
-                displayMode = mode
-            }
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(active ? Color.primary : Color.secondary)
-                .frame(width: 24, height: 20)
-                .background(
-                    active ? AppleTokens.surfaceBackground(colorScheme) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(help)
+        .background(AppleTokens.canvasBackground)
     }
 
     // MARK: - Master-Detail Table List View
@@ -411,11 +362,11 @@ struct AccountsView: View {
                 Text("宿主直切")
                     .frame(width: 136, alignment: .trailing)
             }
-            .font(.system(size: 11, weight: .medium))
+            .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .frame(height: 30)
-            .background(AppleTokens.canvasBackground(colorScheme))
+            .background(AppleTokens.canvasBackground)
 
             HairlineDivider()
 
@@ -442,13 +393,13 @@ struct AccountsView: View {
                             .padding(.leading, 52)
                     }
                 }
-                .background(AppleTokens.surfaceBackground(colorScheme))
+                .background(AppleTokens.surfaceBackground)
             }
             .scrollEdgeEffectStyle(.soft, for: .vertical)
         }
     }
 
-    // MARK: - Clean Precision Grid Mode
+    // MARK: - Clean Native Grid Mode
 
     private var accountGridCanvas: some View {
         ScrollView {
@@ -473,12 +424,12 @@ struct AccountsView: View {
                     .id(acc.id)
                 }
             }
-            .padding(20)
+            .padding(18)
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
     }
 
-    // MARK: - Subtle Linear/Raycast Keyboard Shortcut Hint Strip
+    // MARK: - Subtle Keyboard Shortcut Hint Strip
 
     private var keyboardShortcutHintBar: some View {
         VStack(spacing: 0) {
@@ -496,27 +447,20 @@ struct AccountsView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 26)
-            .background(AppleTokens.canvasBackground(colorScheme))
+            .background(AppleTokens.canvasBackground)
         }
     }
 
     private func keyHint(keys: String, label: String) -> some View {
         HStack(spacing: 4) {
             Text(keys)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(.caption2.weight(.semibold).monospaced())
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 4.5)
-                .padding(.vertical, 1.5)
-                .background(
-                    AppleTokens.elevatedSurface(colorScheme),
-                    in: RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.6)
-                )
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(AppleTokens.elevatedSurface, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             Text(label)
-                .font(.system(size: 10.5))
+                .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
         .lineLimit(1)
@@ -526,53 +470,48 @@ struct AccountsView: View {
     // MARK: - Empty States (Always Preserves Filter Bar When Filtered)
 
     private var emptyStateView: some View {
-        VStack(spacing: 12) {
-            Spacer()
-
+        Group {
             if !searchQuery.isEmpty || filterScope != .all {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(.tertiary)
-                Text("没有匹配的账号")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("尝试更换筛选条件或清空搜索关键词。")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                Button("重置筛选") {
-                    searchQuery = ""
-                    filterScope = .all
+                ContentUnavailableView {
+                    Label("没有匹配的账号", systemImage: "magnifyingglass")
+                } description: {
+                    Text("尝试更换筛选条件或清空搜索关键词。")
+                } actions: {
+                    Button("重置筛选") {
+                        searchQuery = ""
+                        filterScope = .all
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle())
-                .padding(.top, 4)
             } else {
-                BrandMarkIcon(size: 48)
-                Text("尚未添加账号")
-                    .font(.system(size: 16, weight: .semibold))
-                Text("通过 Google OAuth 授权或 Refresh Token 导入，即可实时监控双池配额并一键热切本地四宿主。")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 380)
-
-                HStack(spacing: 10) {
-                    Button {
-                        store.isAddAccountSheetPresented = true
-                    } label: {
-                        Label("添加 Google 账号", systemImage: "plus")
+                ContentUnavailableView {
+                    VStack(spacing: 12) {
+                        BrandMarkIcon(size: 52)
+                        Text("尚未添加账号")
                     }
-                    .buttonStyle(MattePrimaryButtonStyle())
+                } description: {
+                    Text("通过 Google OAuth 授权或 Refresh Token 导入，即可实时监控双池配额并一键热切本地四宿主。")
+                        .frame(maxWidth: 380)
+                } actions: {
+                    HStack(spacing: 10) {
+                        Button {
+                            store.isAddAccountSheetPresented = true
+                        } label: {
+                            Label("添加 Google 账号", systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
 
-                    Button {
-                        importBackupPanel()
-                    } label: {
-                        Label("导入 JSON 备份", systemImage: "square.and.arrow.down")
+                        Button {
+                            importBackupPanel()
+                        } label: {
+                            Label("导入 JSON 备份", systemImage: "square.and.arrow.down")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle())
                 }
-                .padding(.top, 4)
             }
-
-            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

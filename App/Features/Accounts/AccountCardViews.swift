@@ -6,7 +6,6 @@ import SwiftUI
 
 struct InlineHostRelayStrip: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let account: Account
     let activeHosts: [TargetHost]
@@ -37,7 +36,7 @@ struct InlineHostRelayStrip: View {
                                 .frame(width: 5.5, height: 5.5)
                                 .overlay(
                                     Circle()
-                                        .strokeBorder(AppleTokens.surfaceBackground(colorScheme), lineWidth: 1)
+                                        .strokeBorder(AppleTokens.surfaceBackground, lineWidth: 1)
                                 )
                                 .offset(x: 2, y: 2)
                         }
@@ -47,8 +46,8 @@ struct InlineHostRelayStrip: View {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(
                                 isBound
-                                    ? AppleTokens.elevatedSurface(colorScheme)
-                                    : (isHovered ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
+                                    ? AppleTokens.elevatedSurface
+                                    : (isHovered ? AppleTokens.hoverSurface : Color.clear)
                             )
                     )
                     .overlay(
@@ -56,7 +55,7 @@ struct InlineHostRelayStrip: View {
                             .strokeBorder(
                                 isBound
                                     ? AppleTokens.healthy.opacity(0.45)
-                                    : (isHovered ? AppleTokens.hairline(colorScheme) : Color.clear),
+                                    : (isHovered ? AppleTokens.hairline : Color.clear),
                                 lineWidth: 0.75
                             )
                     )
@@ -96,7 +95,6 @@ struct InlineHostRelayStrip: View {
 
 struct AccountTableRowView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let account: Account
     let activeHosts: [TargetHost]
@@ -118,7 +116,6 @@ struct AccountTableRowView: View {
         let isActive = !activeHosts.isEmpty
 
         HStack(spacing: 12) {
-            // Column 1: Identity + Tier + Priority / Status
             HStack(spacing: 10) {
                 AccountMonogramView(
                     email: account.email,
@@ -127,10 +124,10 @@ struct AccountTableRowView: View {
                     isActive: isActive
                 )
 
-                VStack(alignment: .leading, spacing: 2.5) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(account.displayTitle)
-                            .font(.system(size: 13, weight: isSelected || isActive ? .semibold : .medium))
+                            .font(.callout.weight(isSelected || isActive ? .semibold : .medium))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(account.displayTitle == account.email ? .middle : .tail)
@@ -139,7 +136,7 @@ struct AccountTableRowView: View {
 
                         if account.priority != 50 {
                             Text("P\(account.priority)")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .font(.caption2.monospaced())
                                 .foregroundStyle(.tertiary)
                         }
 
@@ -153,27 +150,26 @@ struct AccountTableRowView: View {
 
                     if let reason = account.restrictionReason {
                         Text(reason)
-                            .font(.system(size: 11))
-                            .foregroundStyle(AppleTokens.critical.opacity(0.88))
+                            .font(.caption)
+                            .foregroundStyle(AppleTokens.critical.opacity(0.9))
                             .lineLimit(1)
                     } else if account.displayTitle != account.email {
                         Text(account.email)
-                            .font(.system(size: 11))
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     } else {
                         let tagSuffix = account.tags.isEmpty ? "" : " · " + account.tags.prefix(2).map { "#\($0)" }.joined(separator: " ")
                         Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))\(tagSuffix)")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
             }
             .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
 
-            // Column 2: Gemini 5h/7d Dual Track
             TabularDualTrackCell(
                 snapshot: gSnap,
                 tint: AppleTokens.geminiTint,
@@ -181,7 +177,6 @@ struct AccountTableRowView: View {
             )
             .frame(width: narrowMode ? 96 : 138)
 
-            // Column 3: Claude 5h/7d Dual Track
             TabularDualTrackCell(
                 snapshot: cSnap,
                 tint: AppleTokens.claudeTint,
@@ -189,7 +184,6 @@ struct AccountTableRowView: View {
             )
             .frame(width: narrowMode ? 96 : 138)
 
-            // Column 4: Direct 4-Host Relay Icons + Quick Refresh
             HStack(spacing: 4) {
                 InlineHostRelayStrip(account: account, activeHosts: activeHosts)
 
@@ -215,7 +209,7 @@ struct AccountTableRowView: View {
         .overlay(alignment: .leading) {
             if isSelected || isFocused {
                 Rectangle()
-                    .fill(isSelected ? AppleTokens.primaryActionFill(colorScheme) : AppleTokens.geminiTint)
+                    .fill(Color.accentColor.opacity(isSelected ? 1.0 : 0.65))
                     .frame(width: 2.5)
             }
         }
@@ -228,18 +222,17 @@ struct AccountTableRowView: View {
     }
 
     private var rowBackground: Color {
-        if isSelected { return AppleTokens.selectedSurface(colorScheme) }
-        if isFocused { return AppleTokens.selectedSurface(colorScheme).opacity(0.72) }
-        if isHovered { return AppleTokens.hoverSurface(colorScheme) }
+        if isSelected { return AppleTokens.selectedSurface }
+        if isFocused { return AppleTokens.selectedSurface.opacity(0.6) }
+        if isHovered { return AppleTokens.hoverSurface }
         return Color.clear
     }
 }
 
-// MARK: - Crisp Precision Grid Card (Zero Pastel Glow, Zero Nested Boxes)
+// MARK: - Crisp Apple Native Grid Card
 
 struct AccountGridCardView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let account: Account
     let activeHosts: [TargetHost]
@@ -264,7 +257,6 @@ struct AccountGridCardView: View {
             isSelected: isSelected || isFocused
         ) {
             VStack(alignment: .leading, spacing: 11) {
-                // Header: Identity + Tier + Refresh
                 HStack(spacing: 10) {
                     AccountMonogramView(
                         email: account.email,
@@ -273,10 +265,10 @@ struct AccountGridCardView: View {
                         isActive: isActive
                     )
 
-                    VStack(alignment: .leading, spacing: 2.5) {
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(account.displayTitle)
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .truncationMode(account.displayTitle == account.email ? .middle : .tail)
@@ -285,21 +277,21 @@ struct AccountGridCardView: View {
 
                             if account.priority != 50 {
                                 Text("P\(account.priority)")
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .font(.caption2.monospaced())
                                     .foregroundStyle(.tertiary)
                             }
                         }
 
                         if account.displayTitle != account.email {
                             Text(account.email)
-                                .font(.system(size: 11))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         } else {
                             Text("同步 \(AppFormatters.relativeDate(timestamp: account.quota?.lastUpdated ?? 0))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.tertiary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                     }
@@ -310,23 +302,16 @@ struct AccountGridCardView: View {
                         Task { await store.refreshQuota(accountId: account.id) }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
                             .symbolEffect(.rotate, isActive: isRefreshing)
-                            .frame(width: 26, height: 26)
-                            .background(
-                                AppleTokens.elevatedSurface(colorScheme),
-                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
                     .disabled(isRefreshing)
                     .help("刷新该账号配额")
                 }
 
                 HairlineDivider()
 
-                // Open Dual-Track Quota Meters (Zero Nested Boxes)
                 VStack(spacing: 10) {
                     DualTrackPoolView(
                         pool: .gemini,
@@ -347,7 +332,6 @@ struct AccountGridCardView: View {
 
                 HairlineDivider()
 
-                // Footer: Status / Tags on Left + Direct 4-Host Relay Icons on Right
                 HStack(spacing: 8) {
                     if let reason = account.restrictionReason {
                         SemanticMicroPill(
@@ -358,27 +342,24 @@ struct AccountGridCardView: View {
                         HStack(spacing: 4) {
                             ForEach(account.tags.prefix(2), id: \.self) { tag in
                                 Text("#\(tag)")
-                                    .font(.system(size: 10.5))
+                                    .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(
-                                        AppleTokens.elevatedSurface(colorScheme),
-                                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    )
+                                    .background(AppleTokens.elevatedSurface, in: Capsule())
                             }
                         }
                     } else if !activeHosts.isEmpty {
                         HStack(spacing: 5) {
                             StatusDot(color: AppleTokens.healthy, size: 6)
                             Text(activeHosts.map(\.displayName).joined(separator: " · "))
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                     } else {
                         Text("点击右侧图标热切宿主")
-                            .font(.system(size: 10.5))
+                            .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }

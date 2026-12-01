@@ -1,10 +1,9 @@
 import AntigravityCore
 import SwiftUI
 
-/// Docked Right-Side Precision Account Inspector (OrbStack / Linear style, zero page push, preserves list context).
+/// Native macOS Right-Side Account Inspector Panel (preserves list context with Apple semantic controls).
 struct AccountInspectorView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let accountId: String
     let onClose: () -> Void
@@ -51,7 +50,7 @@ struct AccountInspectorView: View {
                         }
                         .scrollEdgeEffectStyle(.soft, for: .vertical)
                     }
-                    .background(AppleTokens.surfaceBackground(colorScheme))
+                    .background(AppleTokens.surfaceBackground)
                     .alert("确认删除账号？", isPresented: $isDeleteAlertPresented) {
                         Button("取消", role: .cancel) {}
                         Button("删除", role: .destructive) {
@@ -70,16 +69,8 @@ struct AccountInspectorView: View {
                         deviceHistory = await store.loadDeviceHistory(accountId: acc.id)
                     }
                 } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "person.slash")
-                            .font(.system(size: 22))
-                            .foregroundStyle(.tertiary)
-                        Text("账号已移除")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(AppleTokens.surfaceBackground(colorScheme))
+                    ContentUnavailableView("账号已移除", systemImage: "person.slash")
+                        .background(AppleTokens.surfaceBackground)
                 }
             }
         }
@@ -100,14 +91,14 @@ struct AccountInspectorView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(acc.displayTitle)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     TierPillBadge(tier: acc.tier)
                 }
 
                 Text(acc.email)
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -120,23 +111,18 @@ struct AccountInspectorView: View {
                 Task { await store.refreshQuota(accountId: acc.id) }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.secondary)
                     .symbolEffect(.rotate, isActive: isRefreshing)
-                    .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             .disabled(isRefreshing)
             .help("刷新该账号配额")
 
             Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.tertiary)
             }
-            .buttonStyle(.plain)
-            .help("关闭检查器")
+            .buttonStyle(.borderless)
+            .help("关闭检查器 (Esc)")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -154,25 +140,18 @@ struct AccountInspectorView: View {
                 inspectorLabel("双池配额")
                 Spacer()
                 Text("同步 \(AppFormatters.relativeDate(timestamp: acc.quota?.lastUpdated ?? 0))")
-                    .font(.system(size: 10.5))
+                    .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
 
             if let reason = acc.restrictionReason {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
-                    Text(reason)
-                        .font(.system(size: 11.5, weight: .medium))
-                }
-                .foregroundStyle(AppleTokens.critical)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    AppleTokens.critical.opacity(0.09),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
+                Label(reason, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(AppleTokens.critical)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppleTokens.critical.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             DualTrackPoolView(
@@ -206,7 +185,8 @@ struct AccountInspectorView: View {
                     Button("全部热切") {
                         Task { await store.switchAccount(id: acc.id, target: .all, forceRestart: forceRestartOnSwitch) }
                     }
-                    .buttonStyle(MattePrimaryButtonStyle(compact: true))
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                     .disabled(store.switchingHost != nil)
                 }
             }
@@ -222,7 +202,7 @@ struct AccountInspectorView: View {
                             .opacity(installed ? 1.0 : 0.35)
 
                         Text(host.fullTitle)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.callout.weight(.medium))
                             .foregroundStyle(installed ? .primary : .secondary)
 
                         Spacer()
@@ -231,7 +211,7 @@ struct AccountInspectorView: View {
                             HStack(spacing: 4) {
                                 StatusDot(color: AppleTokens.healthy, size: 5.5)
                                 Text("已绑定")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.caption.weight(.medium))
                                     .foregroundStyle(.secondary)
                             }
                         } else if installed && !acc.isRestricted {
@@ -240,26 +220,24 @@ struct AccountInspectorView: View {
                                     await store.switchAccount(id: acc.id, target: host, forceRestart: forceRestartOnSwitch)
                                 }
                             }
-                            .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
                             .disabled(store.switchingHost != nil)
                         } else {
                             Text(installed ? "受限" : "未安装")
-                                .font(.system(size: 11))
+                                .font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(
-                        AppleTokens.elevatedSurface(colorScheme).opacity(0.55),
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
+                    .background(AppleTokens.elevatedSurface.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
 
             Toggle("切号时强制完整重启宿主", isOn: $forceRestartOnSwitch)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 11.5))
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
@@ -270,20 +248,19 @@ struct AccountInspectorView: View {
         VStack(alignment: .leading, spacing: 9) {
             inspectorLabel("调度优先级与标签")
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     Text("优先级")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                     Slider(value: $priorityValue, in: 1...100, step: 1)
                     Text("P\(Int(priorityValue.rounded()))")
-                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .font(.caption.weight(.semibold).monospaced())
                         .frame(width: 34, alignment: .trailing)
                 }
 
                 TextField("标签（逗号分隔，如 vip, claude）", text: $tagsText)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
 
                 HStack {
                     Spacer()
@@ -296,7 +273,8 @@ struct AccountInspectorView: View {
                         updated.priority = Int(priorityValue.rounded())
                         Task { await store.updateAccount(updated) }
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
             }
         }
@@ -312,7 +290,7 @@ struct AccountInspectorView: View {
 
             if models.isEmpty {
                 Text("暂无模型明细，点击右上角刷新。")
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(.tertiary)
             } else {
                 VStack(spacing: 8) {
@@ -326,18 +304,18 @@ struct AccountInspectorView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 Text(model.displayName ?? model.name)
-                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .font(.caption.weight(.medium).monospaced())
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer(minLength: 4)
                                 if let cd = AppFormatters.countdown(fromISO: model.resetTime) {
                                     Text(cd)
-                                        .font(.system(size: 10))
+                                        .font(.caption2)
                                         .monospacedDigit()
                                         .foregroundStyle(.tertiary)
                                 }
                                 Text("\(Int(model.percentage.rounded()))%")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(AppleTokens.quotaTextColor(for: model.percentage))
                             }
@@ -361,29 +339,27 @@ struct AccountInspectorView: View {
                     Text("device:  \(fp.devDeviceId)")
                     Text("sqm:     \(fp.sqmId)")
                 }
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(.caption2.monospaced())
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    AppleTokens.elevatedSurface(colorScheme).opacity(0.6),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
+                .background(AppleTokens.elevatedSurface.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             } else {
                 Text("尚未绑定独立硬件指纹")
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(.tertiary)
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Button("生成新指纹") {
                     let profile = DeviceFingerprintGenerator.generateProfile()
                     Task {
                         deviceHistory = await store.bindNewDeviceProfile(accountId: acc.id, profile: profile, label: "Generated")
                     }
                 }
-                .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
 
                 Menu("恢复主机指纹") {
                     ForEach([TargetHost.app, .ide]) { host in
@@ -392,17 +368,17 @@ struct AccountInspectorView: View {
                         }
                     }
                 }
-                .menuStyle(.borderlessButton)
-                .font(.system(size: 11.5, weight: .medium))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 .fixedSize()
             }
 
             if !deviceHistory.isEmpty {
-                VStack(spacing: 4) {
+                VStack(spacing: 5) {
                     ForEach(deviceHistory.prefix(3)) { snap in
                         HStack {
                             Text("\(snap.label) · \(snap.profile.devDeviceId.prefix(10))…")
-                                .font(.system(size: 10.5, design: .monospaced))
+                                .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             Spacer()
@@ -411,9 +387,8 @@ struct AccountInspectorView: View {
                                     deviceHistory = await store.bindNewDeviceProfile(accountId: acc.id, profile: snap.profile, label: "Restored")
                                 }
                             }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.primary)
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
                         }
                     }
                 }
@@ -451,7 +426,7 @@ struct AccountInspectorView: View {
 
     private func inspectorLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
     }
 
@@ -467,16 +442,13 @@ struct AccountInspectorView: View {
                     .font(.system(size: 12, weight: .medium))
                     .frame(width: 16)
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.callout)
                 Spacer()
             }
             .foregroundStyle(destructive ? AppleTokens.critical : Color.primary)
             .padding(.horizontal, 9)
-            .padding(.vertical, 6.5)
-            .background(
-                AppleTokens.elevatedSurface(colorScheme).opacity(0.5),
-                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-            )
+            .padding(.vertical, 6)
+            .background(AppleTokens.elevatedSurface.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

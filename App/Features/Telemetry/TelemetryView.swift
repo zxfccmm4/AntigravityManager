@@ -12,7 +12,6 @@ struct TelemetryView: View {
     }
 
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedRange: TelemetryRange = .today
     @State private var perspective: Perspective = .models
     @State private var snapshot: TelemetrySnapshot = .empty(range: .today)
@@ -37,13 +36,15 @@ struct TelemetryView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         SectionBarHeader(title: "多维明细")
-                        PrecisionSegmentedControl(
-                            options: Perspective.allCases,
-                            selection: $perspective,
-                            title: \.rawValue,
-                            compact: true
-                        )
-                        .frame(maxWidth: 340)
+
+                        Picker("", selection: $perspective) {
+                            ForEach(Perspective.allCases) { p in
+                                Text(p.rawValue).tag(p)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 320)
                     }
 
                     PrecisionSurface(
@@ -68,16 +69,18 @@ struct TelemetryView: View {
         }
     }
 
-    // MARK: - Top Controls
+    // MARK: - Top Native Controls
 
     private var headerControls: some View {
         HStack(spacing: 10) {
-            PrecisionSegmentedControl(
-                options: TelemetryRange.allCases,
-                selection: $selectedRange,
-                title: \.displayName,
-                compact: false
-            )
+            Picker("", selection: $selectedRange) {
+                ForEach(TelemetryRange.allCases) { range in
+                    Text(range.displayName).tag(range)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 220)
 
             Spacer()
 
@@ -90,39 +93,20 @@ struct TelemetryView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 11))
-                    Text("导出海报")
-                }
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5.5)
-                .background(
-                    AppleTokens.elevatedSurface(colorScheme),
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-                )
+                Label("导出海报", systemImage: "square.and.arrow.up")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .fixedSize()
 
             Button {
                 Task { await reloadTelemetry() }
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11))
-                        .symbolEffect(.rotate, isActive: isLoading)
-                    Text("刷新")
-                }
+                Label("刷新", systemImage: "arrow.clockwise")
+                    .symbolEffect(.rotate, isActive: isLoading)
             }
-            .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .disabled(isLoading)
         }
     }
@@ -172,7 +156,7 @@ struct TelemetryView: View {
     private func kpiColumn(label: String, value: String, footnote: String) -> some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.system(size: 22, weight: .semibold))
@@ -182,7 +166,7 @@ struct TelemetryView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(footnote)
-                .font(.system(size: 10.5))
+                .font(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
@@ -274,7 +258,7 @@ struct TelemetryView: View {
 
     private func emptyPlaceholder(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12.5))
+            .font(.callout)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 28)
@@ -298,17 +282,17 @@ private struct TelemetryProgressRow: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                    .font(.callout.weight(.semibold).monospaced())
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
                 Text(trailing)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .monospacedDigit()
             }
             PrecisionProgressBar(progress: ratio, tint: tint, height: 3.5)
             Text(subtitle)
-                .font(.system(size: 11))
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }

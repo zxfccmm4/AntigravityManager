@@ -1,7 +1,7 @@
 import AntigravityCore
 import SwiftUI
 
-// MARK: - Precision Neutral Hairline Surface (Zero Pastel Glow, Crisp 12pt Geometry)
+// MARK: - Apple Native Inset Grouped Surface (Matches macOS System Settings & Activity Monitor)
 
 struct PrecisionSurface<Content: View>: View {
     var cornerRadius: CGFloat
@@ -33,15 +33,13 @@ struct PrecisionSurface<Content: View>: View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                shape.fill(AppleTokens.surfaceBackground(colorScheme))
-            )
+            .background(shape.fill(AppleTokens.surfaceBackground))
             .overlay(
-                shape.strokeBorder(borderColor, lineWidth: isSelected ? 1.25 : 0.85)
+                shape.strokeBorder(borderColor, lineWidth: isSelected ? 1.5 : 0.75)
             )
             .shadow(
-                color: .black.opacity(colorScheme == .dark ? 0.0 : (isHovered && interactive ? 0.055 : 0.025)),
-                radius: isHovered && interactive ? 6 : 2,
+                color: .black.opacity(colorScheme == .dark ? 0.0 : (isHovered && interactive ? 0.05 : 0.025)),
+                radius: isHovered && interactive ? 5 : 2,
                 y: isHovered && interactive ? 2 : 1
             )
             .animation(.easeOut(duration: 0.12), value: isHovered)
@@ -52,72 +50,23 @@ struct PrecisionSurface<Content: View>: View {
 
     private var borderColor: Color {
         if isSelected {
-            return colorScheme == .dark ? Color.white.opacity(0.32) : Color.black.opacity(0.28)
+            return Color.accentColor.opacity(0.65)
         }
         if isHovered && interactive {
-            return colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.16)
+            return Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.16)
         }
-        return AppleTokens.hairline(colorScheme)
+        return AppleTokens.hairline
     }
 }
 
-// MARK: - Matte High-Contrast Primary & Hairline Secondary Buttons
-
-struct MattePrimaryButtonStyle: ButtonStyle {
-    var compact: Bool = false
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
-            .foregroundStyle(AppleTokens.primaryActionText(colorScheme))
-            .padding(.horizontal, compact ? 11 : 14)
-            .padding(.vertical, compact ? 6 : 8)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(AppleTokens.primaryActionFill(colorScheme))
-                    .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1.0) : 0.35)
-            )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
-    }
-}
-
-struct HairlineSecondaryButtonStyle: ButtonStyle {
-    var compact: Bool = false
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: compact ? 11.5 : 12.5, weight: .medium))
-            .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-            .padding(.horizontal, compact ? 10 : 12)
-            .padding(.vertical, compact ? 5.5 : 7.5)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(configuration.isPressed ? AppleTokens.selectedSurface(colorScheme) : AppleTokens.elevatedSurface(colorScheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(AppleTokens.hairline(colorScheme), lineWidth: 0.75)
-            )
-            .opacity(isEnabled ? 1.0 : 0.5)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
-    }
-}
-
-// MARK: - 1px Hairline Divider & Section Title
+// MARK: - 1px Native Hairline Divider & Section Title
 
 struct HairlineDivider: View {
-    @Environment(\.colorScheme) private var colorScheme
     var vertical: Bool = false
 
     var body: some View {
         Rectangle()
-            .fill(AppleTokens.hairline(colorScheme))
+            .fill(AppleTokens.hairline)
             .frame(width: vertical ? 0.75 : nil, height: vertical ? nil : 0.75)
     }
 }
@@ -129,11 +78,11 @@ struct SectionBarHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(.primary)
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 11.5))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -141,57 +90,37 @@ struct SectionBarHeader: View {
     }
 }
 
-// MARK: - Restrained Monochrome Tier Badge & Status Pill
+// MARK: - Apple-Style Semantic Tier & Status Pills
 
 struct TierPillBadge: View {
     let tier: SubscriptionTier
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(tier.rawValue)
-            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+            .font(.caption2.weight(.semibold).monospaced())
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(backgroundColor, in: RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: tier == .ultra ? 0 : 0.75)
-            )
+            .padding(.vertical, 1.5)
+            .background(backgroundColor, in: Capsule())
             .lineLimit(1)
             .fixedSize()
     }
 
     private var foregroundColor: Color {
         switch tier {
-        case .ultra:
-            return AppleTokens.primaryActionText(colorScheme)
-        case .pro, .enterprise:
-            return .primary
-        case .free:
-            return .secondary
+        case .ultra: return Color.accentColor
+        case .pro: return .primary
+        case .enterprise: return .teal
+        case .free: return .secondary
         }
     }
 
     private var backgroundColor: Color {
         switch tier {
-        case .ultra:
-            return AppleTokens.primaryActionFill(colorScheme)
-        case .pro, .enterprise:
-            return AppleTokens.elevatedSurface(colorScheme)
-        case .free:
-            return Color.clear
-        }
-    }
-
-    private var borderColor: Color {
-        switch tier {
-        case .ultra:
-            return .clear
-        case .pro, .enterprise:
-            return AppleTokens.hairline(colorScheme)
-        case .free:
-            return AppleTokens.subtleHairline(colorScheme)
+        case .ultra: return Color.accentColor.opacity(0.14)
+        case .pro: return AppleTokens.elevatedSurface
+        case .enterprise: return Color.teal.opacity(0.13)
+        case .free: return Color.primary.opacity(0.04)
         }
     }
 }
@@ -202,17 +131,17 @@ struct SemanticMicroPill: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.caption2.weight(.semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 6.5)
             .padding(.vertical, 2)
-            .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(color.opacity(0.12), in: Capsule())
             .lineLimit(1)
             .fixedSize()
     }
 }
 
-// MARK: - Quiet Neutral Account Monogram
+// MARK: - Apple Contacts-Style Circular Account Monogram
 
 struct AccountMonogramView: View {
     let email: String
@@ -220,45 +149,36 @@ struct AccountMonogramView: View {
     var size: CGFloat = 30
     var isActive: Bool = false
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         let initial = email.first.map { String($0).uppercased() } ?? "A"
 
         ZStack(alignment: .bottomTrailing) {
             Text(initial)
-                .font(.system(size: size * 0.43, weight: .semibold, design: .rounded))
-                .foregroundStyle(restricted ? AppleTokens.critical : Color.primary)
+                .font(.system(size: size * 0.44, weight: .semibold, design: .rounded))
+                .foregroundStyle(restricted ? AppleTokens.critical : (isActive ? Color.accentColor : Color.primary))
                 .frame(width: size, height: size)
                 .background(
                     restricted
-                        ? AppleTokens.critical.opacity(0.10)
-                        : AppleTokens.elevatedSurface(colorScheme),
-                    in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                        .strokeBorder(
-                            restricted ? AppleTokens.critical.opacity(0.32) : AppleTokens.hairline(colorScheme),
-                            lineWidth: 0.75
-                        )
+                        ? AppleTokens.critical.opacity(0.12)
+                        : (isActive ? Color.accentColor.opacity(0.12) : AppleTokens.elevatedSurface),
+                    in: Circle()
                 )
 
             if isActive && !restricted {
                 Circle()
                     .fill(AppleTokens.healthy)
-                    .frame(width: max(7, size * 0.24), height: max(7, size * 0.24))
+                    .frame(width: max(7.5, size * 0.25), height: max(7.5, size * 0.25))
                     .overlay(
                         Circle()
-                            .strokeBorder(AppleTokens.surfaceBackground(colorScheme), lineWidth: 1.5)
+                            .strokeBorder(AppleTokens.surfaceBackground, lineWidth: 1.5)
                     )
-                    .offset(x: 2, y: 2)
+                    .offset(x: 1, y: 1)
             }
         }
     }
 }
 
-// MARK: - Static Crisp Status Dot (Zero Idle Redraw)
+// MARK: - Static Crisp Status Dot
 
 struct StatusDot: View {
     let color: Color
@@ -282,7 +202,7 @@ struct LiquidGlassToastHUD: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(toast.tone.color)
             Text(toast.message)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
         }
@@ -309,7 +229,7 @@ struct BrandMarkIcon: View {
             Image(systemName: "bolt.circle.fill")
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: size, height: size)
         }
     }

@@ -33,12 +33,13 @@ struct AddAccountSheet: View {
                 HStack(spacing: 10) {
                     BrandMarkIcon(size: 24)
                     Text("添加 Google 账号")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.headline)
                     Spacer()
                     Button("取消") {
                         dismiss()
                     }
-                    .buttonStyle(HairlineSecondaryButtonStyle(compact: true))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 20)
@@ -48,23 +49,19 @@ struct AddAccountSheet: View {
 
                 Form {
                     Section("授权模式与客户端") {
-                        PrecisionSegmentedControl(
-                            options: Mode.allCases,
-                            selection: $mode,
-                            title: \.rawValue,
-                            compact: true
-                        )
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 4, trailing: 6))
+                        Picker("授权模式", selection: $mode) {
+                            ForEach(Mode.allCases) { item in
+                                Text(item.rawValue).tag(item)
+                            }
+                        }
+                        .pickerStyle(.segmented)
 
-                        PrecisionSegmentedControl(
-                            options: OAuthClientProfile.allCases,
-                            selection: $selectedProfile,
-                            title: \.displayName,
-                            compact: true
-                        )
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 6, trailing: 6))
+                        Picker("客户端配置", selection: $selectedProfile) {
+                            ForEach(OAuthClientProfile.allCases) { profile in
+                                Text(profile.displayName).tag(profile)
+                            }
+                        }
+                        .pickerStyle(.segmented)
                     }
 
                     if mode == .autoOAuth {
@@ -72,9 +69,9 @@ struct AddAccountSheet: View {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("回调监听状态")
-                                        .font(.system(size: 13, weight: .medium))
+                                        .font(.callout.weight(.medium))
                                     Text(statusText)
-                                        .font(.system(size: 11.5))
+                                        .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -94,11 +91,12 @@ struct AddAccountSheet: View {
                                     Text("在默认浏览器中打开授权")
                                     Spacer()
                                     Image(systemName: "arrow.up.right")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.caption.weight(.semibold))
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(MattePrimaryButtonStyle())
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
                             .disabled(generatedAuthURL == nil)
 
                             Button {
@@ -112,7 +110,7 @@ struct AddAccountSheet: View {
                                     Label("复制授权链接", systemImage: "doc.on.doc")
                                     Spacer()
                                     Text(generatedAuthURL?.absoluteString ?? "正在生成...")
-                                        .font(.system(size: 10.5))
+                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
@@ -120,7 +118,8 @@ struct AddAccountSheet: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(HairlineSecondaryButtonStyle())
+                            .buttonStyle(.bordered)
+                            .controlSize(.regular)
                             .disabled(generatedAuthURL == nil)
                         } header: {
                             Text("浏览器 OAuth 授权")
@@ -167,7 +166,8 @@ struct AddAccountSheet: View {
                                 Text("验证并添加账号")
                             }
                         }
-                        .buttonStyle(MattePrimaryButtonStyle())
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                         .disabled(isSubmitting || rawInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .keyboardShortcut(.defaultAction)
                     }

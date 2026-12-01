@@ -13,40 +13,29 @@ struct SidebarView: View {
         )) {
             Section {
                 ForEach(NavigationSection.allCases, id: \.self) { section in
-                    Label {
-                        Text(section.title)
-                            .font(.system(size: 13, weight: .medium))
-                    } icon: {
-                        Image(systemName: section.symbolName)
-                            .font(.system(size: 13.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
-                    .badge(badgeText(for: section))
-                    .tag(section)
+                    Label(section.title, systemImage: section.symbolName)
+                        .symbolRenderingMode(.hierarchical)
+                        .badge(badgeText(for: section))
+                        .tag(section)
                 }
             } header: {
                 HStack(spacing: 8) {
                     BrandMarkIcon(size: 20)
                     Text("Antigravity")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.headline)
                         .foregroundStyle(.primary)
                     Spacer()
                 }
                 .textCase(nil)
                 .padding(.top, 2)
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
             }
 
-            Section {
+            Section("本地宿主") {
                 ForEach(TargetHost.individualHosts) { host in
                     SidebarHostRow(host: host)
                         .selectionDisabled(true)
                 }
-            } header: {
-                Text("本地宿主")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.tertiary)
-                    .textCase(nil)
             }
         }
         .listStyle(.sidebar)
@@ -67,7 +56,6 @@ struct SidebarView: View {
 
 private struct SidebarHostRow: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     let host: TargetHost
 
     @State private var isPopoverPresented = false
@@ -95,15 +83,15 @@ private struct SidebarHostRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         Text(host.displayName)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.callout.weight(.medium))
                             .foregroundStyle(installed ? .primary : .secondary)
                         Spacer(minLength: 4)
                         StatusDot(color: dotColor, size: 6)
                     }
 
                     Text(status?.activeEmail ?? (installed ? "未绑定" : "未安装"))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -112,7 +100,7 @@ private struct SidebarHostRow: View {
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isHovered && canSwitch ? AppleTokens.hoverSurface(colorScheme) : Color.clear)
+                    .fill(isHovered && canSwitch ? AppleTokens.hoverSurface : Color.clear)
             )
             .contentShape(Rectangle())
         }
@@ -130,7 +118,6 @@ private struct SidebarHostRow: View {
 
 struct HostQuickSwitchPopover: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
     let host: TargetHost
     let onDismiss: () -> Void
 
@@ -142,9 +129,9 @@ struct HostQuickSwitchPopover: View {
                 HostAppIconView(host: host, size: 22, showShadow: false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(host.fullTitle)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.headline)
                     Text("选择要无感热切的账号")
-                        .font(.system(size: 11))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -155,19 +142,16 @@ struct HostQuickSwitchPopover: View {
                     onDismiss()
                     Task { await store.smartSwitch(target: host) }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 11))
-                        Text("智能推荐：\(rec.account.displayTitle)")
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Label("智能推荐：\(rec.account.displayTitle)", systemImage: "bolt.fill")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(MattePrimaryButtonStyle(compact: true))
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
             }
 
-            HairlineDivider()
+            Divider()
 
             ScrollView {
                 VStack(spacing: 2) {
@@ -181,10 +165,12 @@ struct HostQuickSwitchPopover: View {
                             Task { await store.switchAccount(id: acc.id, target: host) }
                         } label: {
                             HStack(spacing: 8) {
-                                StatusDot(color: isBound ? AppleTokens.healthy : Color.clear, size: 6)
+                                Image(systemName: isBound ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(isBound ? Color.accentColor : Color.secondary.opacity(0.4))
                                 VStack(alignment: .leading, spacing: 1.5) {
                                     Text(acc.email)
-                                        .font(.system(size: 12, weight: isBound ? .semibold : .regular))
+                                        .font(.callout.weight(isBound ? .semibold : .regular))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
@@ -194,7 +180,7 @@ struct HostQuickSwitchPopover: View {
                                         Text("C \(fmt(cs.fiveHourPercent))/\(fmt(cs.weeklyPercent))")
                                             .foregroundStyle(AppleTokens.claudeTint)
                                     }
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .font(.caption2.monospaced())
                                 }
                                 Spacer(minLength: 4)
                                 TierPillBadge(tier: acc.tier)
@@ -203,7 +189,7 @@ struct HostQuickSwitchPopover: View {
                             .padding(.vertical, 6)
                             .background(
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(isBound ? AppleTokens.selectedSurface(colorScheme) : Color.clear)
+                                    .fill(isBound ? AppleTokens.selectedSurface : Color.clear)
                             )
                             .contentShape(Rectangle())
                         }

@@ -3,8 +3,10 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// 极薄原生 macOS 菜单栏外壳：保留左键打开共享 SwiftUI Liquid Glass 浮窗、
-/// 右键弹出极速切号 `NSMenu`、状态栏实时显示模板图标与配额均值百分比。
+/// 原生 macOS 26 菜单栏控制器：
+/// - 状态栏展示模板品牌图标 + 双池微轨仪（Gemini / Claude 实时余量）与 12pt 系统等宽数字
+/// - 左键展开 Apple Control Center 风格 SwiftUI 浮窗（动态高度自适应）
+/// - 右键展示原生 macOS 分组菜单（支持 `NSMenuItem.sectionHeader`、`subtitle` 与单宿主子菜单）
 @MainActor
 final class MenuBarController: NSObject {
     private let store: AppStore
@@ -25,8 +27,10 @@ final class MenuBarController: NSObject {
         withObservationTracking {
             _ = store.config.menuBarEnabled
             _ = store.isRefreshingAll
+            _ = store.switchingHost
             _ = store.accounts
             _ = store.hostStatuses
+            _ = store.lastRefreshDate
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isObserving else { return }
@@ -56,9 +60,8 @@ final class MenuBarController: NSObject {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = loadMenuBarTemplateImage()
             button.imagePosition = .imageLeading
-            button.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold)
+            button.imageHugsTitle = true
             button.target = self
             button.action = #selector(handleStatusBarClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -70,6 +73,11 @@ final class MenuBarController: NSObject {
                 self?.popover?.performClose(nil)
                 self?.onOpenMainWindow()
             },
+            onOpenSettings: { [weak self] in
+                self?.popover?.performClose(nil)
+                self?.store.selectedSection = .settings
+                self?.onOpenMainWindow()
+            },
             onQuit: { [weak self] in
                 self?.store.stopBackgroundServices()
                 NSApplication.shared.terminate(nil)
@@ -78,31 +86,43 @@ final class MenuBarController: NSObject {
         .environment(store)
 
         let hostingController = NSHostingController(rootView: popoverView)
-        hostingController.sizingOptions = .preferredContentSize
+        hostingController.sizingOptions = [.preferredContentSize]
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 400, height: 576)
         pop.behavior = .transient
         pop.animates = true
         pop.contentViewController = hostingController
         popover = pop
     }
 
+    // MARK: - Apple-Native Status Item Rendering
+
     private func updateStatusBarButton() {
         guard let button = statusItem?.button else { return }
+
         let active = store.primaryActiveAccount
         let gSnap = active?.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
         let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
 
-        let gPct = Int((gSnap.effectivePercent ?? store.avgGeminiPercentage).rounded())
-        let cPct = Int((cSnap.effectivePercent ?? store.avgClaudePercentage).rounded())
+        let gEffective = gSnap.effectivePercent ?? store.avgGeminiPercentage
+        let cEffective = cSnap.effectivePercent ?? store.avgClaudePercentage
 
-        if store.isRefreshingAll {
-            button.title = " ↻"
+        if let switching = store.switchingHost {
+            button.image = symbolTemplateImage("bolt.fill", pointSize: 13)
+            button.attributedTitle = makeMenuBarAttributedTitle(" \(switching.displayName)")
+        } else if store.isRefreshingAll {
+            button.image = symbolTemplateImage("arrow.trianglehead.2.clockwise", pointSize: 13)
+            button.attributedTitle = makeMenuBarAttributedTitle("")
         } else if !store.accounts.isEmpty {
-            button.title = " \((gPct + cPct) / 2)%"
+            let avgPct = Int(((gEffective + cEffective) / 2.0).rounded())
+            button.image = makeCompositeStatusImage(
+                geminiRatio: gEffective / 100.0,
+                claudeRatio: cEffective / 100.0
+            )
+            button.attributedTitle = makeMenuBarAttributedTitle(" \(avgPct)%")
         } else {
-            button.title = ""
+            button.image = loadMenuBarTemplateImage(size: 16)
+            button.attributedTitle = makeMenuBarAttributedTitle("")
         }
 
         let email = active?.email ?? "尚未绑定账号"
@@ -110,7 +130,91 @@ final class MenuBarController: NSObject {
         let g7 = formatPct(gSnap.weeklyPercent)
         let c5 = formatPct(cSnap.fiveHourPercent)
         let c7 = formatPct(cSnap.weeklyPercent)
-        button.toolTip = "Antigravity · \(email)\nGemini: 5h \(g5) / 7d \(g7)\nClaude: 5h \(c5) / 7d \(c7)\n左键打开控制中心 · 右键极速切号"
+        let hostLine = store.isSplitHostBound
+            ? "宿主：\(store.runningHostsCount) 运行中（分绑模式）"
+            : "宿主：\(store.runningHostsCount) 运行中"
+        button.toolTip = "Antigravity Manager · \(email)\n\(hostLine)\nGemini：5h \(g5) · 7d \(g7)\nClaude：5h \(c5) · 7d \(c7)\n左键打开控制中心 · 右键快速切号"
+    }
+
+    private func makeMenuBarAttributedTitle(_ text: String) -> NSAttributedString {
+        guard !text.isEmpty else { return NSAttributedString(string: "") }
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+            .baselineOffset: 0.4
+        ]
+        return NSAttributedString(string: text, attributes: attrs)
+    }
+
+    /// Renders a crisp Retina monochrome template image: [Antigravity A] + dual micro-bars (top: Gemini, bottom: Claude).
+    /// Automatically adapts to macOS 26 Light/Dark & transparent menu bar vibrancy.
+    private func makeCompositeStatusImage(geminiRatio: Double, claudeRatio: Double) -> NSImage {
+        let iconSize: CGFloat = 15
+        let gap: CGFloat = 3.5
+        let gaugeWidth: CGFloat = 14
+        let totalWidth = iconSize + gap + gaugeWidth
+        let totalHeight: CGFloat = 18
+
+        let gClamped = min(max(geminiRatio, 0), 1)
+        let cClamped = min(max(claudeRatio, 0), 1)
+        let baseIcon = loadMenuBarTemplateImage(size: iconSize)
+
+        let image = NSImage(size: NSSize(width: totalWidth, height: totalHeight), flipped: false) { _ in
+            if let baseIcon {
+                let iconY = (totalHeight - iconSize) / 2.0
+                baseIcon.draw(
+                    in: NSRect(x: 0, y: iconY, width: iconSize, height: iconSize),
+                    from: .zero,
+                    operation: .sourceOver,
+                    fraction: 1.0
+                )
+            }
+
+            let gaugeX = iconSize + gap
+            let barHeight: CGFloat = 3.2
+            let barSpacing: CGFloat = 2.6
+            let topBarY = (totalHeight / 2.0) + (barSpacing / 2.0)
+            let bottomBarY = (totalHeight / 2.0) - (barSpacing / 2.0) - barHeight
+
+            func drawBar(y: CGFloat, ratio: Double) {
+                let trackRect = NSRect(x: gaugeX, y: y, width: gaugeWidth, height: barHeight)
+                let trackPath = NSBezierPath(roundedRect: trackRect, xRadius: barHeight / 2, yRadius: barHeight / 2)
+                NSColor.black.withAlphaComponent(0.26).setFill()
+                trackPath.fill()
+
+                if ratio > 0.01 {
+                    let fillW = max(barHeight, gaugeWidth * CGFloat(ratio))
+                    let fillRect = NSRect(x: gaugeX, y: y, width: min(gaugeWidth, fillW), height: barHeight)
+                    let fillPath = NSBezierPath(roundedRect: fillRect, xRadius: barHeight / 2, yRadius: barHeight / 2)
+                    NSColor.black.setFill()
+                    fillPath.fill()
+                }
+            }
+
+            // Top bar = Gemini, Bottom bar = Claude
+            drawBar(y: topBarY, ratio: gClamped)
+            drawBar(y: bottomBarY, ratio: cClamped)
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    private func symbolTemplateImage(_ symbolName: String, pointSize: CGFloat) -> NSImage? {
+        let cfg = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
+        let img = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Antigravity Manager")?
+            .withSymbolConfiguration(cfg)
+        img?.isTemplate = true
+        return img
+    }
+
+    private func loadMenuBarTemplateImage(size: CGFloat) -> NSImage? {
+        if let img = NSImage(named: "MenuBarIconTemplate") {
+            let copy = (img.copy() as? NSImage) ?? img
+            copy.size = NSSize(width: size, height: size)
+            copy.isTemplate = true
+            return copy
+        }
+        return symbolTemplateImage("a.circle.fill", pointSize: size - 2)
     }
 
     private func formatPct(_ value: Double?) -> String {
@@ -118,17 +222,7 @@ final class MenuBarController: NSObject {
         return "\(Int(value.rounded()))%"
     }
 
-    private func loadMenuBarTemplateImage() -> NSImage? {
-        if let img = NSImage(named: "MenuBarIconTemplate") {
-            let copy = (img.copy() as? NSImage) ?? img
-            copy.size = NSSize(width: 17, height: 17)
-            copy.isTemplate = true
-            return copy
-        }
-        let fallback = NSImage(systemSymbolName: "a.circle.fill", accessibilityDescription: "Antigravity Manager")
-        fallback?.isTemplate = true
-        return fallback
-    }
+    // MARK: - Click Handling
 
     @objc private func handleStatusBarClick(_ sender: AnyObject?) {
         guard let event = NSApp.currentEvent else {
@@ -153,36 +247,82 @@ final class MenuBarController: NSObject {
         }
     }
 
+    // MARK: - Native macOS Right-Click Context Menu (Section Headers, Subtitles, Per-Host Submenus)
+
     private func showQuickContextMenu() {
         guard let button = statusItem?.button, let item = statusItem else { return }
         let menu = NSMenu()
+        menu.autoenablesItems = false
 
         let active = store.primaryActiveAccount
-        let headerItem = NSMenuItem(title: "当前：\(active?.email ?? "尚未绑定账号")", action: nil, keyEquivalent: "")
-        headerItem.isEnabled = false
-        menu.addItem(headerItem)
+        let headerTitle = store.isSplitHostBound
+            ? "多宿主分绑中 · \(store.runningHostsCount) 运行"
+            : "当前活跃 · \(active?.email ?? "未绑定账号")"
+        menu.addItem(.sectionHeader(title: headerTitle))
 
-        let smartItem = NSMenuItem(title: "⚡ 一键智能热切全部宿主", action: #selector(contextSmartSwitch), keyEquivalent: "")
+        let smartItem = NSMenuItem(title: "一键智能热切全部宿主", action: #selector(contextSmartSwitch), keyEquivalent: "")
         smartItem.target = self
-        smartItem.isEnabled = store.recommendation != nil
+        smartItem.image = symbolTemplateImage("bolt.fill", pointSize: 13)
+        smartItem.isEnabled = store.recommendation != nil && store.switchingHost == nil
+        if let rec = store.recommendation {
+            smartItem.subtitle = "推荐 \(rec.account.displayTitle) · \(rec.reason)"
+        }
         menu.addItem(smartItem)
 
         menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: "按宿主切换"))
 
         let healthy = store.healthyAccountsSorted
+        for host in TargetHost.individualHosts {
+            let status = store.hostStatus(for: host)
+            let installed = status?.installed == true
+            let running = status?.running == true
+
+            let hostItem = NSMenuItem(title: host.fullTitle, action: nil, keyEquivalent: "")
+            if let icon = AppIconResolver.icon(for: host) {
+                let smallIcon = (icon.copy() as? NSImage) ?? icon
+                smallIcon.size = NSSize(width: 16, height: 16)
+                hostItem.image = smallIcon
+            }
+            let stateLabel = running ? "运行中" : (installed ? "已安装" : "未检测到")
+            hostItem.subtitle = status?.activeEmail.map { "\($0) · \(stateLabel)" } ?? stateLabel
+            hostItem.isEnabled = installed && !healthy.isEmpty
+
+            if installed && !healthy.isEmpty {
+                let sub = NSMenu()
+                let currentEmail = status?.activeEmail?.lowercased()
+                for acc in healthy.prefix(12) {
+                    let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
+                    let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
+                    let accItem = NSMenuItem(title: acc.email, action: #selector(contextSwitchSingleHost(_:)), keyEquivalent: "")
+                    accItem.target = self
+                    accItem.representedObject = HostSwitchPayload(accountId: acc.id, host: host)
+                    accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
+                    accItem.state = (currentEmail == acc.email.lowercased()) ? .on : .off
+                    sub.addItem(accItem)
+                }
+                hostItem.submenu = sub
+            }
+            menu.addItem(hostItem)
+        }
+
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: "切换全部宿主至账号"))
+
         if healthy.isEmpty {
             let emptyItem = NSMenuItem(title: "暂无可用账号", action: nil, keyEquivalent: "")
             emptyItem.isEnabled = false
             menu.addItem(emptyItem)
         } else {
-            for acc in healthy.prefix(12) {
+            for acc in healthy.prefix(10) {
                 let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
                 let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
-                let title = "\(acc.email)  [\(acc.tier.rawValue)]  G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
-                let accItem = NSMenuItem(title: title, action: #selector(contextSwitchAccount(_:)), keyEquivalent: "")
+                let accItem = NSMenuItem(title: acc.email, action: #selector(contextSwitchAccount(_:)), keyEquivalent: "")
                 accItem.target = self
                 accItem.representedObject = acc.id
-                accItem.state = (acc.id == active?.id) ? .on : .off
+                accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
+                accItem.state = (!store.isSplitHostBound && acc.id == active?.id) ? .on : .off
+                accItem.isEnabled = store.switchingHost == nil
                 menu.addItem(accItem)
             }
         }
@@ -191,15 +331,23 @@ final class MenuBarController: NSObject {
 
         let refreshItem = NSMenuItem(title: "刷新全部配额", action: #selector(contextRefresh), keyEquivalent: "r")
         refreshItem.target = self
+        refreshItem.image = symbolTemplateImage("arrow.clockwise", pointSize: 13)
+        refreshItem.isEnabled = !store.isRefreshingAll
         menu.addItem(refreshItem)
 
         let openItem = NSMenuItem(title: "打开 Antigravity Manager", action: #selector(contextOpenMain), keyEquivalent: "")
         openItem.target = self
+        openItem.image = symbolTemplateImage("macwindow", pointSize: 13)
         menu.addItem(openItem)
+
+        let settingsItem = NSMenuItem(title: "设置…", action: #selector(contextOpenSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.image = symbolTemplateImage("gearshape", pointSize: 13)
+        menu.addItem(settingsItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出", action: #selector(contextQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "退出 Antigravity Manager", action: #selector(contextQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -217,6 +365,11 @@ final class MenuBarController: NSObject {
         Task { await store.switchAccount(id: id, target: .all) }
     }
 
+    @objc private func contextSwitchSingleHost(_ sender: NSMenuItem) {
+        guard let payload = sender.representedObject as? HostSwitchPayload else { return }
+        Task { await store.switchAccount(id: payload.accountId, target: payload.host) }
+    }
+
     @objc private func contextRefresh() {
         Task { await store.refreshAllQuotas() }
     }
@@ -225,8 +378,23 @@ final class MenuBarController: NSObject {
         onOpenMainWindow()
     }
 
+    @objc private func contextOpenSettings() {
+        store.selectedSection = .settings
+        onOpenMainWindow()
+    }
+
     @objc private func contextQuit() {
         store.stopBackgroundServices()
         NSApplication.shared.terminate(nil)
+    }
+}
+
+private final class HostSwitchPayload: NSObject {
+    let accountId: String
+    let host: TargetHost
+
+    init(accountId: String, host: TargetHost) {
+        self.accountId = accountId
+        self.host = host
     }
 }
