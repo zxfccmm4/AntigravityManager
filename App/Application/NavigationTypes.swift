@@ -36,6 +36,22 @@ enum NavigationSection: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
+enum SettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case general = "通用"
+    case diagnostics = "系统诊断"
+    case about = "关于"
+
+    var id: String { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .general: return "slider.horizontal.3"
+        case .diagnostics: return "stethoscope"
+        case .about: return "info.circle"
+        }
+    }
+}
+
 struct ToastMessage: Identifiable, Equatable {
     enum Tone: Equatable {
         case info

@@ -1,7 +1,26 @@
 import AntigravityCore
 import SwiftUI
 
-// MARK: - Smooth Spring Capsule Progress Bar
+// MARK: - Zero-GeometryReader Vector Capsule Progress Bar (Locked 120fps)
+
+private struct CapsuleProgressFillShape: Shape {
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let clamped = min(max(progress, 0), 1)
+        guard clamped > 0.001, rect.width > 0, rect.height > 0 else {
+            return Path()
+        }
+        let fillW = max(rect.height, rect.width * clamped)
+        let fillRect = CGRect(x: rect.minX, y: rect.minY, width: min(rect.width, fillW), height: rect.height)
+        return Path(roundedRect: fillRect, cornerRadius: rect.height / 2)
+    }
+}
 
 struct CapsuleProgressBar: View {
     let progress: Double
@@ -10,20 +29,14 @@ struct CapsuleProgressBar: View {
 
     var body: some View {
         let clamped = min(max(progress, 0), 1)
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.primary.opacity(0.08))
-                if clamped > 0.001 {
-                    Capsule()
-                        .fill(tint.gradient)
-                        .frame(width: max(height, proxy.size.width * clamped))
-                        .shadow(color: tint.opacity(0.25), radius: 3, y: 0.5)
-                }
-            }
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(Color.primary.opacity(0.08))
+            CapsuleProgressFillShape(progress: clamped)
+                .fill(tint.gradient)
         }
         .frame(height: height)
-        .animation(.spring(duration: 0.52, bounce: 0.16), value: clamped)
+        .animation(.spring(duration: 0.42, bounce: 0.12), value: clamped)
     }
 }
 
@@ -52,8 +65,9 @@ struct DualWindowQuotaView: View {
                     Text("\(Int(eff.rounded()))%")
                         .font(.system(size: compact ? 13 : 14.5, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.numericText(value: eff))
                         .foregroundStyle(AppleTokens.quotaColor(for: eff))
+                        .lineLimit(1)
+                        .fixedSize()
                 } else {
                     Text("—")
                         .font(.system(size: compact ? 13 : 14.5, weight: .bold, design: .rounded))
@@ -85,21 +99,14 @@ struct DualWindowQuotaView: View {
         )
         .overlay(
             panelShape.stroke(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
-                        Color.primary.opacity(0.06)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
+                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.065),
                 lineWidth: 0.6
             )
         )
     }
 }
 
-private struct WindowQuotaRow: View {
+struct WindowQuotaRow: View {
     let tag: String
     let percent: Double?
     let resetISO: String?
@@ -125,7 +132,6 @@ private struct WindowQuotaRow: View {
             Text(percent.map { "\(Int($0.rounded()))%" } ?? "—")
                 .font(.system(size: compact ? 11 : 12, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .contentTransition(.numericText())
                 .foregroundStyle(healthColor ?? .secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)

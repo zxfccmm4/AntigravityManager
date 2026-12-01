@@ -1,67 +1,61 @@
 import SwiftUI
 
-// MARK: - iOS 26 / macOS 26 Living Ambient Mesh Backdrop (Refracted through Liquid Glass)
+// MARK: - iOS 26 / macOS 26 Static High-FPS Ambient Backdrop (Zero Idle GPU Redraw)
 
 struct AmbientLiquidBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathe = false
 
     var body: some View {
-        MeshGradient(
-            width: 3,
-            height: 3,
-            points: [
-                [0.0, 0.0], [breathe ? 0.56 : 0.44, 0.0], [1.0, 0.0],
-                [0.0, breathe ? 0.46 : 0.56], [breathe ? 0.58 : 0.42, breathe ? 0.44 : 0.56], [1.0, breathe ? 0.54 : 0.44],
-                [0.0, 1.0], [breathe ? 0.44 : 0.56, 1.0], [1.0, 1.0]
-            ],
-            colors: colorScheme == .dark ? darkPalette : lightPalette
-        )
+        ZStack {
+            LinearGradient(
+                colors: colorScheme == .dark ? darkGradient : lightGradient,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            RadialGradient(
+                colors: [
+                    Color.blue.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                    .clear
+                ],
+                center: .topTrailing,
+                startRadius: 20,
+                endRadius: 560
+            )
+
+            RadialGradient(
+                colors: [
+                    Color.indigo.opacity(colorScheme == .dark ? 0.12 : 0.06),
+                    .clear
+                ],
+                center: .bottomLeading,
+                startRadius: 20,
+                endRadius: 520
+            )
+        }
+        .drawingGroup(opaque: true)
         .ignoresSafeArea()
         .backgroundExtensionEffect()
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 14).repeatForever(autoreverses: true)) {
-                breathe = true
-            }
-        }
     }
 
-    private var lightPalette: [Color] {
+    private var lightGradient: [Color] {
         [
-            Color(red: 0.93, green: 0.96, blue: 1.00),
-            Color(red: 0.96, green: 0.95, blue: 1.00),
-            Color(red: 0.92, green: 0.97, blue: 0.99),
-
-            Color(red: 0.95, green: 0.97, blue: 0.99),
-            Color(red: 0.98, green: 0.96, blue: 0.95),
-            Color(red: 0.93, green: 0.96, blue: 1.00),
-
-            Color(red: 0.94, green: 0.96, blue: 0.98),
-            Color(red: 0.96, green: 0.97, blue: 0.99),
-            Color(red: 0.93, green: 0.98, blue: 0.97)
+            Color(red: 0.945, green: 0.962, blue: 0.992),
+            Color(red: 0.960, green: 0.966, blue: 0.985),
+            Color(red: 0.940, green: 0.968, blue: 0.982)
         ]
     }
 
-    private var darkPalette: [Color] {
+    private var darkGradient: [Color] {
         [
-            Color(red: 0.07, green: 0.09, blue: 0.15),
-            Color(red: 0.10, green: 0.08, blue: 0.16),
-            Color(red: 0.06, green: 0.10, blue: 0.14),
-
-            Color(red: 0.08, green: 0.09, blue: 0.13),
-            Color(red: 0.11, green: 0.09, blue: 0.12),
-            Color(red: 0.07, green: 0.09, blue: 0.14),
-
-            Color(red: 0.06, green: 0.07, blue: 0.10),
-            Color(red: 0.08, green: 0.08, blue: 0.11),
-            Color(red: 0.06, green: 0.09, blue: 0.11)
+            Color(red: 0.075, green: 0.088, blue: 0.135),
+            Color(red: 0.082, green: 0.084, blue: 0.115),
+            Color(red: 0.065, green: 0.078, blue: 0.105)
         ]
     }
 }
 
-// MARK: - Staggered Apple Spring Entrance Modifier
+// MARK: - Lightweight Snappy Entrance Modifier (Zero Scale Rasterization)
 
 struct StaggeredEntranceModifier: ViewModifier {
     let index: Int
@@ -71,12 +65,11 @@ struct StaggeredEntranceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(appeared || reduceMotion ? 1 : 0)
-            .offset(y: appeared || reduceMotion ? 0 : 14)
-            .scaleEffect(appeared || reduceMotion ? 1.0 : 0.975)
+            .offset(y: appeared || reduceMotion ? 0 : 8)
             .onAppear {
                 guard !appeared else { return }
-                let delay = min(Double(index) * 0.04, 0.36)
-                withAnimation(.spring(duration: 0.50, bounce: 0.18).delay(delay)) {
+                let delay = min(Double(index) * 0.025, 0.15)
+                withAnimation(.easeOut(duration: 0.24).delay(delay)) {
                     appeared = true
                 }
             }
@@ -94,9 +87,8 @@ extension View {
 struct TactileCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.976 : 1.0)
-            .brightness(configuration.isPressed ? -0.02 : 0)
-            .animation(.spring(duration: 0.22, bounce: 0.28), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .animation(.spring(duration: 0.18, bounce: 0.2), value: configuration.isPressed)
     }
 }
 
@@ -116,7 +108,7 @@ struct LiquidGlassSegmentedControl<Option: Identifiable & Hashable>: View {
             ForEach(options) { option in
                 let isSelected = option == selection
                 Button {
-                    withAnimation(.spring(duration: 0.34, bounce: 0.22)) {
+                    withAnimation(.spring(duration: 0.28, bounce: 0.18)) {
                         selection = option
                     }
                 } label: {
@@ -143,7 +135,6 @@ struct LiquidGlassSegmentedControl<Option: Identifiable & Hashable>: View {
                                 Capsule()
                                     .strokeBorder(.white.opacity(0.28), lineWidth: 0.6)
                             )
-                            .shadow(color: Color.accentColor.opacity(0.28), radius: 6, y: 2)
                             .matchedGeometryEffect(id: "activeSegment", in: thumbNamespace)
                     }
                 }
@@ -154,12 +145,13 @@ struct LiquidGlassSegmentedControl<Option: Identifiable & Hashable>: View {
     }
 }
 
-// MARK: - Apple Activity / Health Dual-Ring Quota Gauge (Animated Trim)
+// MARK: - Apple Activity / Health Dual-Ring Quota Gauge (Lightweight Vector Trim)
 
 struct DualRingQuotaGauge: View {
     let geminiPercent: Double?
     let claudePercent: Double?
     var size: CGFloat = 78
+    var showSubtitle: Bool = true
 
     @State private var animatedGemini: Double = 0
     @State private var animatedClaude: Double = 0
@@ -174,11 +166,10 @@ struct DualRingQuotaGauge: View {
     }
 
     var body: some View {
-        let outerWidth: CGFloat = size * 0.115
+        let outerWidth: CGFloat = max(4, size * 0.115)
         let innerSize: CGFloat = size - outerWidth * 2.75
 
         ZStack {
-            // Outer Track + Gemini Ring
             Circle()
                 .stroke(AppleTokens.geminiTint.opacity(0.15), lineWidth: outerWidth)
             Circle()
@@ -193,9 +184,7 @@ struct DualRingQuotaGauge: View {
                     style: StrokeStyle(lineWidth: outerWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .shadow(color: AppleTokens.geminiTint.opacity(0.28), radius: 4, y: 1)
 
-            // Inner Track + Claude Ring
             Circle()
                 .stroke(AppleTokens.claudeTint.opacity(0.16), lineWidth: outerWidth)
                 .frame(width: innerSize, height: innerSize)
@@ -212,19 +201,18 @@ struct DualRingQuotaGauge: View {
                 )
                 .frame(width: innerSize, height: innerSize)
                 .rotationEffect(.degrees(-90))
-                .shadow(color: AppleTokens.claudeTint.opacity(0.28), radius: 4, y: 1)
 
-            // Center Readout
             VStack(spacing: -1) {
                 if let avg = averagePercent {
                     Text("\(avg)%")
-                        .font(.system(size: size * 0.21, weight: .bold, design: .rounded))
+                        .font(.system(size: size * (showSubtitle ? 0.21 : 0.25), weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(avg)))
                         .foregroundStyle(.primary)
-                    Text("均值")
-                        .font(.system(size: size * 0.11, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    if showSubtitle {
+                        Text("均值")
+                            .font(.system(size: size * 0.11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     Text("—")
                         .font(.system(size: size * 0.22, weight: .bold, design: .rounded))
@@ -241,7 +229,7 @@ struct DualRingQuotaGauge: View {
     private func syncRings() {
         let g = min(max((geminiPercent ?? 0) / 100.0, 0), 1)
         let c = min(max((claudePercent ?? 0) / 100.0, 0), 1)
-        withAnimation(.spring(duration: 0.72, bounce: 0.18)) {
+        withAnimation(.spring(duration: 0.48, bounce: 0.14)) {
             animatedGemini = g
             animatedClaude = c
         }

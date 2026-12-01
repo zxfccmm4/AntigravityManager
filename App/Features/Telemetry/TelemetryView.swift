@@ -50,9 +50,9 @@ struct TelemetryView: View {
 
                             breakdownContent
                                 .id(perspective)
-                                .transition(.blurReplace)
+                                .transition(.opacity)
                         }
-                        .animation(.spring(duration: 0.30, bounce: 0.14), value: perspective)
+                        .animation(.easeOut(duration: 0.16), value: perspective)
                     }
                     .staggeredEntrance(index: 5)
                 }

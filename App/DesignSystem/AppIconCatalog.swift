@@ -2,31 +2,47 @@ import AntigravityCore
 import AppKit
 import SwiftUI
 
-/// 统一解析各宿主与关联应用的真实 macOS 26 App Icon：
-/// 优先实时读取本机已安装的 `.app` 图标，未安装时自动回退至打包在 `Assets.xcassets` 的高保真图标。
+/// 统一解析并内存缓存各宿主与关联应用的真实 macOS 26 App Icon。
+/// 所有 `FileManager` 检测与 `NSImage` 尺寸规范化仅执行一次，渲染期 O(1) 零分配命中。
 @MainActor
 enum AppIconResolver {
-    private static var runtimeCache: [String: NSImage] = [:]
+    private static var hostCache: [TargetHost: NSImage] = [:]
+    private static var assetCache: [String: NSImage] = [:]
 
     static func icon(for host: TargetHost) -> NSImage? {
-        let raw: NSImage?
+        if let cached = hostCache[host] {
+            return cached
+        }
+        let resolved: NSImage?
         switch host {
         case .app:
-            raw = liveAppIcon(candidates: ["/Applications/Antigravity.app"]) ?? NSImage(named: "HostIconApp")
+            resolved = liveAppIcon(candidates: ["/Applications/Antigravity.app"]) ?? namedNormalized("HostIconApp")
         case .ide:
-            raw = liveAppIcon(candidates: ["/Applications/Antigravity IDE.app"]) ?? NSImage(named: "HostIconIDE")
+            resolved = liveAppIcon(candidates: ["/Applications/Antigravity IDE.app"]) ?? namedNormalized("HostIconIDE")
         case .plugin:
-            raw = liveAppIcon(candidates: ["/Applications/Cursor.app", "/Applications/Visual Studio Code.app"]) ?? NSImage(named: "HostIconACP")
+            resolved = liveAppIcon(candidates: ["/Applications/Cursor.app", "/Applications/Visual Studio Code.app"]) ?? namedNormalized("HostIconACP")
         case .agy:
-            raw = NSImage(named: "HostIconCLI") ?? liveAppIcon(candidates: ["/System/Applications/Utilities/Terminal.app"])
+            resolved = namedNormalized("HostIconCLI") ?? liveAppIcon(candidates: ["/System/Applications/Utilities/Terminal.app"])
         case .all:
-            raw = NSImage(named: "HostIconApp")
+            resolved = namedNormalized("HostIconApp")
         }
-        return normalizedIcon(raw)
+        if let resolved {
+            hostCache[host] = resolved
+        }
+        return resolved
     }
 
-    private static func normalizedIcon(_ image: NSImage?) -> NSImage? {
-        guard let image else { return nil }
+    static func namedNormalized(_ name: String) -> NSImage? {
+        if let cached = assetCache[name] {
+            return cached
+        }
+        guard let img = NSImage(named: name) else { return nil }
+        let normalized = normalize(img)
+        assetCache[name] = normalized
+        return normalized
+    }
+
+    private static func normalize(_ image: NSImage) -> NSImage {
         if image.size == NSSize(width: 32, height: 32) {
             return image
         }
@@ -40,13 +56,7 @@ enum AppIconResolver {
         for path in candidates {
             let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
             if fm.fileExists(atPath: resolved) {
-                if let cached = runtimeCache[resolved] {
-                    return cached
-                }
-                let img = NSWorkspace.shared.icon(forFile: resolved)
-                let normalized = normalizedIcon(img) ?? img
-                runtimeCache[resolved] = normalized
-                return normalized
+                return normalize(NSWorkspace.shared.icon(forFile: resolved))
             }
         }
         return nil
@@ -56,7 +66,7 @@ enum AppIconResolver {
 struct HostAppIconView: View {
     let host: TargetHost
     var size: CGFloat = 32
-    var showShadow: Bool = true
+    var showShadow: Bool = false
 
     var body: some View {
         Group {
@@ -68,7 +78,7 @@ struct HostAppIconView: View {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(width: size, height: size)
-                    .shadow(color: showShadow ? .black.opacity(0.14) : .clear, radius: size * 0.12, y: size * 0.05)
+                    .shadow(color: showShadow ? .black.opacity(0.12) : .clear, radius: showShadow ? 3 : 0, y: showShadow ? 1.5 : 0)
             } else {
                 IconSquircleTile(symbol: host.symbolName, tint: .blue, size: size)
             }
@@ -109,17 +119,16 @@ struct ModelPoolIconView: View {
     }
 
     let pool: Pool
-    var size: CGFloat = 22
+    var size: CGFloat = 20
 
     var body: some View {
         let assetName = pool == .gemini ? "PoolIconGemini" : "PoolIconClaude"
-        if let nsImage = NSImage(named: assetName) {
+        if let nsImage = AppIconResolver.namedNormalized(assetName) {
             Image(nsImage: nsImage)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(width: size, height: size)
-                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
         } else {
             Image(systemName: pool == .gemini ? "sparkles" : "brain.head.profile")
                 .font(.system(size: size * 0.6, weight: .semibold))
@@ -138,13 +147,12 @@ struct UtilityAppIconView: View {
     var size: CGFloat = 28
 
     var body: some View {
-        if let nsImage = NSImage(named: kind.rawValue) {
+        if let nsImage = AppIconResolver.namedNormalized(kind.rawValue) {
             Image(nsImage: nsImage)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(width: size, height: size)
-                .shadow(color: .black.opacity(0.12), radius: 3, y: 1.5)
         } else {
             IconSquircleTile(symbol: kind == .safari ? "safari" : "folder.fill", tint: .blue, size: size)
         }

@@ -1,7 +1,7 @@
 import AntigravityCore
 import SwiftUI
 
-// MARK: - iOS 26 / macOS 26 Luminous Liquid Glass Card Surface
+// MARK: - High-FPS iOS 26 / macOS 26 Luminous Frosted Card Surface (Zero Live Blur Overdraw in ScrollViews)
 
 struct AppleSurfaceCard<Content: View>: View {
     var accentBorder: Color?
@@ -18,7 +18,7 @@ struct AppleSurfaceCard<Content: View>: View {
         accentBorder: Color? = nil,
         accentGlow: Color? = nil,
         interactive: Bool = false,
-        cornerRadius: CGFloat = 22,
+        cornerRadius: CGFloat = 20,
         padding: EdgeInsets = EdgeInsets(top: 15, leading: 17, bottom: 15, trailing: 17),
         @ViewBuilder content: @escaping () -> Content
     ) {
@@ -38,25 +38,13 @@ struct AppleSurfaceCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
-                    shape.fill(.regularMaterial)
-
+                    shape.fill(baseSurfaceColor)
                     if let glow = accentGlow ?? accentBorder {
                         shape.fill(
                             LinearGradient(
                                 colors: [
-                                    glow.opacity(colorScheme == .dark ? 0.12 : 0.08),
+                                    glow.opacity(colorScheme == .dark ? 0.11 : 0.065),
                                     .clear
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    } else {
-                        shape.fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.05 : 0.55),
-                                    Color.white.opacity(colorScheme == .dark ? 0.01 : 0.16)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -64,19 +52,17 @@ struct AppleSurfaceCard<Content: View>: View {
                         )
                     }
                 }
-                .shadow(
-                    color: .black.opacity(shadowOpacity),
-                    radius: isHovered && interactive ? 18 : 10,
-                    y: isHovered && interactive ? 8 : 4
-                )
             }
             .overlay {
-                shape.strokeBorder(specularRimGradient, lineWidth: accentBorder != nil || (isHovered && interactive) ? 1.1 : 0.8)
+                shape.strokeBorder(specularRimGradient, lineWidth: accentBorder != nil || (isHovered && interactive) ? 1.0 : 0.75)
             }
+            .shadow(
+                color: .black.opacity(colorScheme == .dark ? 0.22 : (isHovered && interactive ? 0.075 : 0.04)),
+                radius: isHovered && interactive ? 10 : 5,
+                y: isHovered && interactive ? 4 : 2
+            )
             .containerShape(shape)
-            .offset(y: isHovered && interactive ? -2 : 0)
-            .scaleEffect(isHovered && interactive ? 1.006 : 1.0)
-            .animation(.spring(duration: 0.28, bounce: 0.22), value: isHovered)
+            .animation(.easeOut(duration: 0.16), value: isHovered)
             .onHover { hovering in
                 if interactive {
                     isHovered = hovering
@@ -84,19 +70,23 @@ struct AppleSurfaceCard<Content: View>: View {
             }
     }
 
-    private var shadowOpacity: Double {
+    private var baseSurfaceColor: Color {
         if colorScheme == .dark {
-            return isHovered && interactive ? 0.34 : 0.22
+            return isHovered && interactive
+                ? Color(white: 0.165, opacity: 0.88)
+                : Color(white: 0.135, opacity: 0.82)
         }
-        return isHovered && interactive ? 0.10 : 0.05
+        return isHovered && interactive
+            ? Color.white.opacity(0.88)
+            : Color.white.opacity(0.76)
     }
 
     private var specularRimGradient: LinearGradient {
         if let accentBorder {
             return LinearGradient(
                 colors: [
-                    accentBorder.opacity(isHovered && interactive ? 0.62 : 0.42),
-                    Color.white.opacity(colorScheme == .dark ? 0.14 : 0.45),
+                    accentBorder.opacity(isHovered && interactive ? 0.58 : 0.40),
+                    Color.white.opacity(colorScheme == .dark ? 0.14 : 0.55),
                     accentBorder.opacity(0.18)
                 ],
                 startPoint: .topLeading,
@@ -106,9 +96,9 @@ struct AppleSurfaceCard<Content: View>: View {
         if isHovered && interactive {
             return LinearGradient(
                 colors: [
-                    Color.accentColor.opacity(0.45),
-                    Color.white.opacity(colorScheme == .dark ? 0.20 : 0.72),
-                    Color.accentColor.opacity(0.16)
+                    Color.accentColor.opacity(0.42),
+                    Color.white.opacity(colorScheme == .dark ? 0.20 : 0.75),
+                    Color.accentColor.opacity(0.15)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -116,9 +106,9 @@ struct AppleSurfaceCard<Content: View>: View {
         }
         return LinearGradient(
             colors: [
-                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.85),
-                Color.white.opacity(colorScheme == .dark ? 0.05 : 0.25),
-                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06)
+                Color.white.opacity(colorScheme == .dark ? 0.18 : 0.85),
+                Color.white.opacity(colorScheme == .dark ? 0.04 : 0.30),
+                Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -165,9 +155,8 @@ struct IconSquircleTile: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
-                    .strokeBorder(.white.opacity(0.26), lineWidth: 0.5)
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
             )
-            .shadow(color: tint.opacity(0.24), radius: 4, y: 2)
     }
 }
 
@@ -181,10 +170,10 @@ struct SemanticCapsuleBadge: View {
         Text(text)
             .font(.system(size: 10.5, weight: .semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, 8.5)
-            .padding(.vertical, 3.5)
-            .background(color.opacity(0.14), in: Capsule())
-            .overlay(Capsule().strokeBorder(color.opacity(0.22), lineWidth: 0.5))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.13), in: Capsule())
+            .overlay(Capsule().strokeBorder(color.opacity(0.20), lineWidth: 0.5))
             .lineLimit(1)
             .fixedSize()
     }
@@ -197,46 +186,50 @@ struct AccountMonogramView: View {
     let tier: SubscriptionTier
     let restricted: Bool
     var size: CGFloat = 36
+    var isActive: Bool = false
 
     var body: some View {
         let initial = email.first.map { String($0).uppercased() } ?? "A"
         let tint: Color = restricted ? .red : AppleTokens.tierColor(for: tier)
 
-        Text(initial)
-            .font(.system(size: size * 0.44, weight: .bold, design: .rounded))
-            .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .background(tint.opacity(0.15), in: Circle())
-            .overlay(Circle().strokeBorder(tint.opacity(0.32), lineWidth: 0.85))
+        ZStack(alignment: .bottomTrailing) {
+            Text(initial)
+                .font(.system(size: size * 0.44, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .frame(width: size, height: size)
+                .background(tint.opacity(0.14), in: Circle())
+                .overlay(Circle().strokeBorder((isActive ? Color.green : tint).opacity(isActive ? 0.65 : 0.30), lineWidth: isActive ? 1.5 : 0.85))
+
+            if isActive && !restricted {
+                Circle()
+                    .fill(Color.green)
+                    .frame(width: max(8, size * 0.25), height: max(8, size * 0.25))
+                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.5))
+                    .offset(x: 1, y: 1)
+            }
+        }
     }
 }
 
-// MARK: - Live Pulsing Status Indicator
+// MARK: - Lightweight Static Luminous Status Indicator (Zero Idle 120Hz Redraw)
 
 struct LivePulseDot: View {
     let color: Color
     let pulsing: Bool
     var size: CGFloat = 7
 
-    @State private var animatePulse = false
-
     var body: some View {
         ZStack {
             if pulsing {
                 Circle()
-                    .fill(color.opacity(0.34))
-                    .frame(width: size * 2.2, height: size * 2.2)
-                    .scaleEffect(animatePulse ? 1.35 : 0.72)
-                    .opacity(animatePulse ? 0.0 : 0.85)
-                    .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: animatePulse)
+                    .fill(color.opacity(0.26))
+                    .frame(width: size * 1.9, height: size * 1.9)
             }
             Circle()
                 .fill(color)
                 .frame(width: size, height: size)
         }
-        .frame(width: size * 2.2, height: size * 2.2)
-        .onAppear { animatePulse = pulsing }
-        .onChange(of: pulsing) { _, next in animatePulse = next }
+        .frame(width: size * 1.9, height: size * 1.9)
     }
 }
 
@@ -259,7 +252,7 @@ struct LiquidGlassToastHUD: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 11)
         .glassEffect(.regular.tint(toast.tone.color.opacity(0.14)), in: .capsule)
-        .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
     }
 }
 
@@ -334,9 +327,9 @@ struct LiquidGlassQuickDock: View {
                 .help("添加 Google 账号 (⌘N)")
             }
             .padding(5)
-            .animation(.spring(duration: 0.36, bounce: 0.20), value: isSwitching)
+            .animation(.spring(duration: 0.30, bounce: 0.16), value: isSwitching)
         }
-        .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+        .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
     }
 }
 
@@ -346,13 +339,12 @@ struct BrandMarkIcon: View {
     var size: CGFloat = 24
 
     var body: some View {
-        if let nsImage = NSImage(named: "HostIconApp") ?? NSImage(named: "BrandMark") {
+        if let nsImage = AppIconResolver.namedNormalized("HostIconApp") ?? AppIconResolver.namedNormalized("BrandMark") {
             Image(nsImage: nsImage)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(width: size, height: size)
-                .shadow(color: .black.opacity(0.12), radius: size * 0.12, y: size * 0.04)
         } else {
             Image(systemName: "bolt.circle.fill")
                 .resizable()

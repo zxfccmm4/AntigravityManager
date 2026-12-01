@@ -8,30 +8,108 @@ struct SettingsView: View {
     let isStandaloneWindow: Bool
 
     var body: some View {
+        @Bindable var bindableStore = store
+
         ZStack {
             if isStandaloneWindow {
                 AmbientLiquidBackdrop()
             }
 
-            Form {
-                appearanceAndDaemonSection
-                hostPathsSection
-                storageAndBackupSection
-                doctorSection
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
-            .navigationTitle("设置与诊断")
-            .task {
-                if store.diagnostics.isEmpty {
-                    await store.runDiagnostics()
+            VStack(spacing: 0) {
+                // Top iOS 26 Morphing Glass Tab Switcher (通用 · 系统诊断 · 关于)
+                HStack {
+                    LiquidGlassSegmentedControl(
+                        options: SettingsTab.allCases,
+                        selection: $bindableStore.selectedSettingsTab,
+                        title: \.rawValue,
+                        symbol: \.symbolName,
+                        compact: false
+                    )
+                    Spacer()
+
+                    if store.selectedSettingsTab == .diagnostics {
+                        Button {
+                            Task { await store.runDiagnostics() }
+                        } label: {
+                            Label("重新诊断", systemImage: "arrow.clockwise")
+                                .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.small)
+                        .disabled(store.isRunningDiagnostics)
+                    }
                 }
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+
+                Group {
+                    switch store.selectedSettingsTab {
+                    case .general:
+                        generalForm
+                    case .diagnostics:
+                        diagnosticsForm
+                    case .about:
+                        AboutSettingsView()
+                    }
+                }
+                .id(store.selectedSettingsTab)
+                .transition(.opacity)
+                .animation(.easeOut(duration: 0.16), value: store.selectedSettingsTab)
+            }
+        }
+        .navigationTitle("设置与诊断")
+        .task(id: store.selectedSettingsTab) {
+            if store.selectedSettingsTab == .diagnostics && store.diagnostics.isEmpty {
+                await store.runDiagnostics()
             }
         }
     }
 
-    // MARK: - Section 1: Appearance & Background Daemon
+    // MARK: - Tab 1: General & Storage
+
+    private var generalForm: some View {
+        Form {
+            appearanceAndDaemonSection
+            hostPathsSection
+            storageAndBackupSection
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+
+    // MARK: - Tab 2: System Doctor
+
+    private var diagnosticsForm: some View {
+        Form {
+            Section("系统诊断 (Doctor)") {
+                if store.diagnostics.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("正在运行系统诊断...")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    ForEach(store.diagnostics) { item in
+                        let (sym, color): (String, Color) = {
+                            switch item.severity {
+                            case .ok: return ("checkmark", .green)
+                            case .warning: return ("exclamationmark", .orange)
+                            case .error: return ("xmark", .red)
+                            }
+                        }()
+                        settingsRowLabel(symbol: sym, tint: color, title: item.title, subtitle: item.detail)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+
+    // MARK: - Sections
 
     private var appearanceAndDaemonSection: some View {
         Section("外观与后台守护") {
@@ -88,8 +166,6 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Section 2: Host Paths (Real App Icons)
-
     private var hostPathsSection: some View {
         Section("四宿主路径覆盖") {
             hostPathRow(
@@ -142,7 +218,7 @@ struct SettingsView: View {
         onUpdate: @escaping (String?) -> Void
     ) -> some View {
         HStack(spacing: 12) {
-            HostAppIconView(host: host, size: 30, showShadow: true)
+            HostAppIconView(host: host, size: 28, showShadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body)
@@ -162,12 +238,10 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Section 3: Storage & Backup (Real Finder Icon)
-
     private var storageAndBackupSection: some View {
         Section("独立数据与备份") {
             HStack(spacing: 12) {
-                UtilityAppIconView(kind: .finder, size: 30)
+                UtilityAppIconView(kind: .finder, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("独立数据目录")
                         .font(.body)
@@ -212,57 +286,6 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.glass)
                 .controlSize(.small)
-            }
-
-            HStack(spacing: 12) {
-                BrandMarkIcon(size: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Antigravity Manager (Native macOS SwiftUI)")
-                        .font(.subheadline.weight(.semibold))
-                    Text("v2.0.0 · iOS 26 / macOS 26 Liquid Glass · Swift 6 Strict Concurrency")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
-    // MARK: - Section 4: System Doctor
-
-    private var doctorSection: some View {
-        Section {
-            if store.diagnostics.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("正在运行系统诊断...")
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                ForEach(store.diagnostics) { item in
-                    let (sym, color): (String, Color) = {
-                        switch item.severity {
-                        case .ok: return ("checkmark", .green)
-                        case .warning: return ("exclamationmark", .orange)
-                        case .error: return ("xmark", .red)
-                        }
-                    }()
-                    settingsRowLabel(symbol: sym, tint: color, title: item.title, subtitle: item.detail)
-                }
-            }
-        } header: {
-            HStack {
-                Text("系统诊断 (Doctor)")
-                Spacer()
-                Button {
-                    Task { await store.runDiagnostics() }
-                } label: {
-                    Label("重新诊断", systemImage: "arrow.clockwise")
-                        .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
-                }
-                .buttonStyle(.glass)
-                .controlSize(.mini)
-                .disabled(store.isRunningDiagnostics)
             }
         }
     }

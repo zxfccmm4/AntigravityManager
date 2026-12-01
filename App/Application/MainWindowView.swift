@@ -17,10 +17,10 @@ struct MainWindowView: View {
 
                 detailContent
                     .id(store.selectedSection)
-                    .transition(.blurReplace)
+                    .transition(.opacity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .animation(.spring(duration: 0.36, bounce: 0.12), value: store.selectedSection)
+            .animation(.easeOut(duration: 0.16), value: store.selectedSection)
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {

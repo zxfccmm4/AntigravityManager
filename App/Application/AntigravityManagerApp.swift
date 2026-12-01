@@ -23,7 +23,9 @@ struct AntigravityManagerApp: App {
         .defaultSize(width: 1140, height: 760)
         .windowToolbarStyle(.unified)
         .commands {
-            AntigravityCommands(store: store)
+            AntigravityCommands(store: store) {
+                appDelegate.activateAndOpenMainWindow()
+            }
         }
 
         Settings {
@@ -40,8 +42,17 @@ struct AntigravityManagerApp: App {
 
 private struct AntigravityCommands: Commands {
     let store: AppStore
+    let onOpenMainWindow: () -> Void
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("关于 Antigravity Manager") {
+                onOpenMainWindow()
+                store.selectedSection = .settings
+                store.selectedSettingsTab = .about
+            }
+        }
+
         CommandGroup(after: .newItem) {
             Button("添加 Google 账号...") {
                 store.isAddAccountSheetPresented = true

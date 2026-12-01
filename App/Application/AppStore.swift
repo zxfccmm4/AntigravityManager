@@ -26,9 +26,11 @@ final class AppStore {
     // MARK: - Shell & Navigation State
 
     var selectedSection: NavigationSection = .dashboard
+    var selectedSettingsTab: SettingsTab = .general
     var selectedAccountDetailId: String?
     var isAddAccountSheetPresented: Bool = false
     private(set) var currentToast: ToastMessage?
+    private var activeHostsCache: [String: [TargetHost]] = [:]
 
     // MARK: - Private Tasks
 
@@ -111,12 +113,19 @@ final class AppStore {
     }
 
     func activeHosts(for account: Account) -> [TargetHost] {
-        hostStatuses.compactMap { status in
-            if status.matchedAccountId == account.id || status.activeEmail?.lowercased() == account.email.lowercased() {
-                return status.host
+        activeHostsCache[account.id] ?? []
+    }
+
+    private func rebuildActiveHostsCache() {
+        var map: [String: [TargetHost]] = [:]
+        let emailToId = Dictionary(accounts.map { ($0.email.lowercased(), $0.id) }, uniquingKeysWith: { first, _ in first })
+        for status in hostStatuses {
+            let matchedId = status.matchedAccountId ?? status.activeEmail.flatMap { emailToId[$0.lowercased()] }
+            if let matchedId {
+                map[matchedId, default: []].append(status.host)
             }
-            return nil
         }
+        activeHostsCache = map
     }
 
     func account(by id: String) -> Account? {
@@ -167,6 +176,7 @@ final class AppStore {
         accounts = loadedAccounts
         hostStatuses = detectedHosts
         storageFootprintBytes = footprint
+        rebuildActiveHostsCache()
     }
 
     // MARK: - Toast Feedback

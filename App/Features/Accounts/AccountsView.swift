@@ -61,7 +61,7 @@ struct AccountsView: View {
                             Group {
                                 if displayMode == .grid {
                                     LazyVGrid(
-                                        columns: [GridItem(.adaptive(minimum: 315, maximum: 460), spacing: 14)],
+                                        columns: [GridItem(.adaptive(minimum: 345, maximum: 500), spacing: 14)],
                                         spacing: 14
                                     ) {
                                         ForEach(Array(filteredAccounts.enumerated()), id: \.element.id) { idx, acc in
@@ -70,25 +70,25 @@ struct AccountsView: View {
                                                 activeHosts: store.activeHosts(for: acc),
                                                 onOpenDetail: { navigationPath.append(acc.id) }
                                             )
-                                            .staggeredEntrance(index: min(idx, 8))
+                                            .staggeredEntrance(index: min(idx, 6))
                                         }
                                     }
                                 } else {
-                                    LazyVStack(spacing: 11) {
+                                    LazyVStack(spacing: 10) {
                                         ForEach(Array(filteredAccounts.enumerated()), id: \.element.id) { idx, acc in
                                             AccountListRowView(
                                                 account: acc,
                                                 activeHosts: store.activeHosts(for: acc),
                                                 onOpenDetail: { navigationPath.append(acc.id) }
                                             )
-                                            .staggeredEntrance(index: min(idx, 8))
+                                            .staggeredEntrance(index: min(idx, 6))
                                         }
                                     }
                                 }
                             }
                             .id(displayMode)
-                            .transition(.blurReplace)
-                            .animation(.spring(duration: 0.34, bounce: 0.14), value: displayMode)
+                            .transition(.opacity)
+                            .animation(.easeOut(duration: 0.18), value: displayMode)
                         }
                         .padding(.horizontal, 24)
                         .padding(.top, 14)

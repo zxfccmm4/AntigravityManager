@@ -38,8 +38,8 @@ struct MenuBarPopoverView: View {
                     }
                 }
                 .id(mode)
-                .transition(.blurReplace)
-                .animation(.spring(duration: 0.30, bounce: 0.14), value: mode)
+                .transition(.opacity)
+                .animation(.easeOut(duration: 0.16), value: mode)
 
                 Divider()
                     .opacity(0.55)
@@ -115,7 +115,8 @@ struct MenuBarPopoverView: View {
                     DualRingQuotaGauge(
                         geminiPercent: gSnap.effectivePercent,
                         claudePercent: cSnap.effectivePercent,
-                        size: 46
+                        size: 46,
+                        showSubtitle: false
                     )
 
                     VStack(alignment: .leading, spacing: 3) {
@@ -202,6 +203,7 @@ struct MenuBarPopoverView: View {
                     .padding(.vertical, 3)
             }
             .buttonStyle(.glassProminent)
+            .tint(.blue)
             .controlSize(.large)
             .disabled(store.recommendation == nil || store.switchingHost != nil)
 
