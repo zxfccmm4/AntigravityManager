@@ -1,5 +1,9 @@
+import AntigravityCore
+import AntigravityDomain
+import AntigravityInfra
+import Foundation
+import Synchronization
 import XCTest
-@testable import AntigravityCore
 
 final class AntigravityCoreTests: XCTestCase {
     private func makeTempDir() throws -> URL {
@@ -57,40 +61,42 @@ final class AntigravityCoreTests: XCTestCase {
             name: "Alice",
             priority: priority,
             token: token,
-            deviceProfile: DeviceFingerprintManager.generateProfile(),
+            deviceProfile: DeviceFingerprintGenerator.generateProfile(),
             quota: quota,
             tags: tags,
             lastUsed: lastUsed
         )
     }
 
-    // MARK: - Storage & Backup Tests
+    // MARK: - Actor Storage & Backup Tests
 
-    func testStorageCRUDReorderAndBackupImportExport() throws {
+    func testStorageCRUDReorderAndBackupImportExport() async throws {
         let dir = try makeTempDir()
-        let storage = try StorageManager(baseURL: dir)
+        let store = try AccountStore(baseURL: dir)
 
         let a1 = sampleAccount(id: "acc-1", email: "one@gmail.com", tags: ["work"])
         let a2 = sampleAccount(id: "acc-2", email: "two@gmail.com", tags: ["personal"])
-        try storage.saveAccount(a1)
-        try storage.saveAccount(a2)
+        try await store.saveAccount(a1)
+        try await store.saveAccount(a2)
 
-        XCTAssertEqual(storage.listAccounts().map(\.id), ["acc-1", "acc-2"])
+        let initialIds = await store.listAccounts().map(\.id)
+        XCTAssertEqual(initialIds, ["acc-1", "acc-2"])
 
-        try storage.reorderAccounts(orderedIds: ["acc-2", "acc-1"])
-        XCTAssertEqual(storage.listAccounts().map(\.id), ["acc-2", "acc-1"])
+        try await store.reorderAccounts(orderedIds: ["acc-2", "acc-1"])
+        let reorderedIds = await store.listAccounts().map(\.id)
+        XCTAssertEqual(reorderedIds, ["acc-2", "acc-1"])
 
-        let backupData = try storage.exportBackupData()
+        let backupData = try await store.exportBackupData()
         let dir2 = try makeTempDir()
-        let storage2 = try StorageManager(baseURL: dir2)
-        let importedCount = try storage2.importBackupData(backupData)
+        let store2 = try AccountStore(baseURL: dir2)
+        let importedCount = try await store2.importBackupData(backupData)
         XCTAssertEqual(importedCount, 2)
-        XCTAssertEqual(storage2.listAccounts().count, 2)
+        let importedList = await store2.listAccounts()
+        XCTAssertEqual(importedList.count, 2)
 
-        // Reject unsafe account IDs
-        XCTAssertFalse(StorageManager.isSafeAccountId("../escape"))
-        XCTAssertFalse(StorageManager.isSafeAccountId("a/b"))
-        XCTAssertTrue(StorageManager.isSafeAccountId("acc-safe_123"))
+        XCTAssertFalse(AccountStore.isSafeAccountId("../escape"))
+        XCTAssertFalse(AccountStore.isSafeAccountId("a/b"))
+        XCTAssertTrue(AccountStore.isSafeAccountId("acc-safe_123"))
     }
 
     // MARK: - Protobuf & SQLite State Injection Tests
@@ -104,16 +110,15 @@ final class AntigravityCoreTests: XCTestCase {
         try conn.execute("INSERT INTO ItemTable (key, value) VALUES ('jetskiStateSync.agentManagerInitState', 'stale')")
 
         let corp = sampleAccount(id: "corp-1", email: "corp@company.com", projectId: "vertex-prod-1", isGcpTos: true)
-        try SwitchEngine.injectSQLiteState(dbPath: dbURL, account: corp)
+        try SQLiteStateInjector.injectSQLiteState(dbPath: dbURL, account: corp)
 
-        XCTAssertEqual(SwitchEngine.readActiveEmail(fromSQLite: dbURL), "corp@company.com")
-        XCTAssertEqual(SwitchEngine.extractRefreshToken(fromSQLite: dbURL), "1//test-refresh-corp-1")
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "corp@company.com")
+        XCTAssertEqual(SQLiteStateInjector.extractRefreshToken(fromSQLite: dbURL), "1//test-refresh-corp-1")
         XCTAssertEqual(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'agy.onboarding.lastLoginUsername'"), "corp@company.com")
         XCTAssertEqual(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'agy.onboarding.lastLoginIsGcpTos'"), "true")
         XCTAssertNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'jetskiStateSync.agentManagerInitState'"))
         XCTAssertNotNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.enterprisePreferences'"))
 
-        // Verify authStateWithContextSentinelKey JSON and oauthTokenInfoSentinelKey coexist
         let oauthB64 = try XCTUnwrap(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.oauthToken'"))
         let (authKey, authJSONData) = try ProtobufWire.decodeUnifiedStateEntry(base64String: oauthB64, preferredKey: "authStateWithContextSentinelKey")
         XCTAssertEqual(authKey, "authStateWithContextSentinelKey")
@@ -121,10 +126,9 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertTrue(authStr.contains("\"signedIn\""))
         XCTAssertTrue(authStr.contains("vertex-prod-1"))
 
-        // Switch to personal account without project_id and verify enterprisePreferences is cleared
         let personal = sampleAccount(id: "pers-1", email: "me@gmail.com", projectId: nil, isGcpTos: false)
-        try SwitchEngine.injectSQLiteState(dbPath: dbURL, account: personal)
-        XCTAssertEqual(SwitchEngine.readActiveEmail(fromSQLite: dbURL), "me@gmail.com")
+        try SQLiteStateInjector.injectSQLiteState(dbPath: dbURL, account: personal)
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "me@gmail.com")
         XCTAssertNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.enterprisePreferences'"))
     }
 
@@ -163,15 +167,13 @@ final class AntigravityCoreTests: XCTestCase {
             ]
         ]
 
-        let merged = QuotaClient.mergeQuotaResponses(summaryJSON: summaryJSON, modelsJSON: modelsJSON)
-        // Bottleneck min(5h, weekly)
+        let merged = QuotaParser.mergeQuotaResponses(summaryJSON: summaryJSON, modelsJSON: modelsJSON)
         XCTAssertEqual(merged.effectiveGeminiPercentage ?? -1, 40.0, accuracy: 0.1)
         XCTAssertEqual(merged.effectiveClaudePercentage ?? -1, 25.0, accuracy: 0.1)
         XCTAssertEqual(merged.models.count, 2)
 
-        // Ban probe classification
-        XCTAssertEqual(QuotaClient.classifyBanProbeResponse(status: 200, body: "{\"candidates\":[]}"), .notBanned)
-        let banOutcome = QuotaClient.classifyBanProbeResponse(
+        XCTAssertEqual(QuotaParser.classifyBanProbeResponse(status: 200, body: "{\"candidates\":[]}"), .notBanned)
+        let banOutcome = QuotaParser.classifyBanProbeResponse(
             status: 403,
             body: "{\"error\":{\"message\":\"Violation of Terms of Service\",\"details\":[{\"reason\":\"TOS_VIOLATION\",\"metadata\":{\"appeal_url\":\"https://support.google.com/appeal\"}}]}}"
         )
@@ -182,9 +184,8 @@ final class AntigravityCoreTests: XCTestCase {
             XCTFail("Expected banned outcome")
         }
 
-        // Validation challenge must not be misclassified as permanent ban
         XCTAssertEqual(
-            QuotaClient.classifyBanProbeResponse(status: 403, body: "{\"error\":{\"message\":\"VALIDATION_REQUIRED: please verify your account\"}}"),
+            QuotaParser.classifyBanProbeResponse(status: 403, body: "{\"error\":{\"message\":\"VALIDATION_REQUIRED: please verify your account\"}}"),
             .unknown
         )
     }
@@ -216,7 +217,7 @@ final class AntigravityCoreTests: XCTestCase {
     // MARK: - Device Fingerprint & OAuth Code Extraction Tests
 
     func testDeviceFingerprintFormatAndOAuthCodeExtraction() throws {
-        let profile = DeviceFingerprintManager.generateProfile()
+        let profile = DeviceFingerprintGenerator.generateProfile()
         XCTAssertTrue(profile.machineId.hasPrefix("auth0|user_"))
         XCTAssertEqual(profile.machineId.count, "auth0|user_".count + 32)
         XCTAssertTrue(profile.sqmId.hasPrefix("{") && profile.sqmId.hasSuffix("}"))
@@ -228,7 +229,7 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertEqual(code2, "4/rawCode123")
     }
 
-    // MARK: - Telemetry Engine Parsing Tests
+    // MARK: - Telemetry Parser & Actor Repository Tests
 
     func testTelemetryJSONLParsingAndTPS() {
         let sampleJSONL = """
@@ -236,13 +237,108 @@ final class AntigravityCoreTests: XCTestCase {
         {"type":"PLANNER_RESPONSE","source":"MODEL","step_index":1,"created_at":"2026-11-28T10:00:01Z","input_tokens":1200,"output_tokens":300,"cache_read_tokens":4800,"thinking":"abcdef12","tool_calls":[{"name":"read_file"}]}
         {"type":"GENERIC","source":"MODEL","step_index":2,"created_at":"2026-11-28T10:00:04Z"}
         """
-        let parsed = TelemetryEngine.parseTranscriptJSONL(sampleJSONL, conversationId: "conv-abc", workspaceName: "DemoApp")
+        let parsed = TelemetryParser.parseTranscriptJSONL(sampleJSONL, conversationId: "conv-abc", workspaceName: "DemoApp")
         XCTAssertEqual(parsed.turns.count, 1)
         XCTAssertEqual(parsed.turns[0].model, "Claude Sonnet 4.6")
         XCTAssertEqual(parsed.turns[0].durationMs, 3000)
         XCTAssertEqual(parsed.turns[0].tps, 100.0, accuracy: 0.1)
         XCTAssertEqual(parsed.turns[0].cacheHitRate, 80.0, accuracy: 0.1)
         XCTAssertEqual(parsed.toolCalls.count, 1)
-        XCTAssertEqual(parsed.toolCalls[0].1, "read_file")
+        XCTAssertEqual(parsed.toolCalls[0].name, "read_file")
+    }
+
+    // MARK: - Async HostSwitchService Hot-Switch & Keychain Verification
+
+    private final class MockSystemEnvironment: SystemEnvironmentProtocol {
+        struct State: Sendable {
+            var terminatedPIDs: [[Int32]] = []
+            var launchedApps: [String] = []
+            var keychainWrites: [(service: String, account: String)] = []
+            var lsLookupCount = 0
+        }
+
+        private let state = Mutex(State())
+
+        func runCommand(_ executable: String, arguments: [String], stdin: String?) async -> ProcessExecutionResult {
+            ProcessExecutionResult(exitCode: 0, stdout: "", stderr: "")
+        }
+
+        func findProcessPIDs(matchingPattern pattern: String) async -> [Int32] {
+            if pattern.contains("language_server") {
+                return state.withLock { st in
+                    st.lsLookupCount += 1
+                    return st.lsLookupCount == 1 ? [1001] : [2002]
+                }
+            }
+            if pattern == "Antigravity.app" {
+                return [500]
+            }
+            return []
+        }
+
+        func terminateProcesses(pids: [Int32], force: Bool) async {
+            state.withLock { $0.terminatedPIDs.append(pids) }
+        }
+
+        func launchApplication(named appName: String) async -> Bool {
+            state.withLock { $0.launchedApps.append(appName) }
+            return true
+        }
+
+        func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool {
+            state.withLock { $0.keychainWrites.append((service, accountName)) }
+            return true
+        }
+
+        func openFolderInFinder(_ path: String) async {}
+        func openURLInBrowser(_ url: URL) async {}
+
+        func snapshot() -> State {
+            state.withLock { $0 }
+        }
+    }
+
+    func testAsyncHotSwitchRestartsOnlyLanguageServerAndWritesState() async throws {
+        let home = try makeTempDir()
+        let storeDir = home.appendingPathComponent(".antigravity_manager_swift", isDirectory: true)
+        let appStorage = home.appendingPathComponent("Library/Application Support/Antigravity/User/globalStorage", isDirectory: true)
+        try FileManager.default.createDirectory(at: appStorage, withIntermediateDirectories: true)
+
+        let dbURL = appStorage.appendingPathComponent("state.vscdb")
+        let conn = try SQLiteConnection(path: dbURL.path, readOnly: false)
+        try conn.execute("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
+
+        let store = try AccountStore(baseURL: storeDir)
+        let acc = sampleAccount(id: "hot-1", email: "hot@gmail.com")
+        try await store.saveAccount(acc)
+
+        let mockSystem = MockSystemEnvironment()
+        let switcher = HostSwitchService(store: store, system: mockSystem, homeDirectory: home)
+        _ = try await switcher.switchAccount(id: acc.id, target: .app, forceRestart: false)
+
+        let sysState = mockSystem.snapshot()
+        XCTAssertEqual(sysState.terminatedPIDs, [[1001]])
+        XCTAssertTrue(sysState.launchedApps.isEmpty, "Hot switch should not relaunch full app when language_server respawns")
+        XCTAssertEqual(sysState.keychainWrites.first?.service, "gemini")
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "hot@gmail.com")
+    }
+
+    func testLocalOAuthCallbackServerCancellation() async throws {
+        let server = LocalOAuthCallbackServer(expectedState: "test-state-123")
+        let uri = try await server.start()
+        XCTAssertTrue(uri.hasPrefix("http://127.0.0.1:"))
+
+        let waitTask = Task {
+            try await server.waitForCode()
+        }
+        try await Task.sleep(for: .milliseconds(40))
+        await server.cancel()
+
+        do {
+            _ = try await waitTask.value
+            XCTFail("Expected callbackCancelled error")
+        } catch let err as OAuthError {
+            XCTAssertEqual(err, .callbackCancelled)
+        }
     }
 }

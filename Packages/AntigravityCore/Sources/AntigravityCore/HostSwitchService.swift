@@ -1,0 +1,464 @@
+import AntigravityDomain
+import AntigravityInfra
+import Foundation
+
+public enum SwitchError: LocalizedError, Sendable {
+    case hostStorageNotFound(String)
+    case keychainWriteFailed(String)
+    case databaseInjectionFailed(String)
+    case noHealthyAccountAvailable
+
+    public var errorDescription: String? {
+        switch self {
+        case .hostStorageNotFound(let host): return "未检测到 \(host) 的本地配置目录"
+        case .keychainWriteFailed(let msg): return "写入 macOS Keychain 失败: \(msg)"
+        case .databaseInjectionFailed(let msg): return "写入 state.vscdb 失败: \(msg)"
+        case .noHealthyAccountAvailable: return "没有可用的健康账号可供智能切换"
+        }
+    }
+}
+
+/// 零代理四宿主无感热切服务（actor 隔离，异步无阻塞等待，杜绝并发切号竞态）。
+public actor HostSwitchService {
+    public let store: AccountStore
+    public let system: SystemEnvironmentProtocol
+    public let oauthClient: OAuthClient
+    private let homeDir: URL
+
+    public init(
+        store: AccountStore,
+        system: SystemEnvironmentProtocol = MacOSSystemEnvironment(),
+        oauthClient: OAuthClient = OAuthClient(),
+        homeDirectory: URL = UserEnvironment.homeDirectoryURL
+    ) {
+        self.store = store
+        self.system = system
+        self.oauthClient = oauthClient
+        self.homeDir = homeDirectory
+    }
+
+    // MARK: - Host Path Resolution
+
+    public nonisolated func resolveStorageDirectory(for host: TargetHost, config: AppConfig) -> URL? {
+        let fm = FileManager.default
+        let appSupport = homeDir.appendingPathComponent("Library/Application Support", isDirectory: true)
+        switch host {
+        case .app:
+            if let custom = config.customPaths.appStorageDir?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+                return URL(fileURLWithPath: custom, isDirectory: true)
+            }
+            let candidates = ["Antigravity", "antigravity"].map {
+                appSupport.appendingPathComponent("\($0)/User/globalStorage", isDirectory: true)
+            }
+            return candidates.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) })
+                ?? candidates.first(where: { fm.fileExists(atPath: $0.path) })
+                ?? candidates.first
+
+        case .ide:
+            if let custom = config.customPaths.ideStorageDir?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+                return URL(fileURLWithPath: custom, isDirectory: true)
+            }
+            let candidates = ["Antigravity IDE", "antigravity-ide", "antigravity_ide", "AntigravityIDE"].map {
+                appSupport.appendingPathComponent("\($0)/User/globalStorage", isDirectory: true)
+            }
+            return candidates.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) })
+                ?? candidates.first(where: { fm.fileExists(atPath: $0.path) })
+                ?? candidates.first
+
+        case .plugin:
+            if let custom = config.customPaths.acpDir?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+                return URL(fileURLWithPath: custom, isDirectory: true)
+            }
+            return homeDir.appendingPathComponent(".gemini/antigravity-acp", isDirectory: true)
+
+        case .agy:
+            return homeDir.appendingPathComponent(".gemini", isDirectory: true)
+
+        case .all:
+            return nil
+        }
+    }
+
+    // MARK: - Unified Switching
+
+    public func switchAccount(id: String, target: TargetHost, forceRestart: Bool? = nil) async throws -> Account {
+        var acc = try await store.loadAccount(id: id)
+        if acc.token.isExpiredOrExpiringSoon {
+            let profile = OAuthClientProfile.from(key: acc.token.oauthClientKey)
+            if let refreshed = try? await oauthClient.refreshAccessToken(refreshToken: acc.token.refreshToken, profile: profile) {
+                acc.token.accessToken = refreshed.accessToken
+                acc.token.expiryTimestamp = refreshed.expiryTimestamp
+                if let idt = refreshed.idToken { acc.token.idToken = idt }
+                try? await store.saveAccount(acc)
+            }
+        }
+
+        let config = await store.loadConfig()
+        let shouldForce = forceRestart ?? config.forceRestartOnSwitch
+        try await executeSwitch(account: acc, target: target, forceRestart: shouldForce, config: config)
+
+        try await store.recordActiveAccount(id: acc.id, for: target)
+        acc.lastUsed = Int64(Date().timeIntervalSince1970)
+        try? await store.saveAccount(acc)
+        return acc
+    }
+
+    public func restoreOriginalHostDevice(for host: TargetHost) async throws {
+        guard let original = await store.loadOriginalDeviceProfile() else {
+            throw StorageError.accountNotFound("尚未记录原始主机设备指纹")
+        }
+        let config = await store.loadConfig()
+        guard let dir = resolveStorageDirectory(for: host, config: config) else {
+            throw SwitchError.hostStorageNotFound(host.fullTitle)
+        }
+        let storageJSON = dir.appendingPathComponent("storage.json")
+        let existing = try? Data(contentsOf: storageJSON)
+        let merged = try DeviceFingerprintGenerator.mergeProfile(original, intoStorageJSONData: existing)
+        try AccountStore.atomicWriteSecure(merged, to: storageJSON)
+    }
+
+    // MARK: - Internal Switch Implementation
+
+    private func executeSwitch(account: Account, target: TargetHost, forceRestart: Bool, config: AppConfig) async throws {
+        switch target {
+        case .app:
+            try await switchDesktopHost(account: account, host: .app, appName: "Antigravity", forceRestart: forceRestart, config: config)
+        case .ide:
+            try await switchDesktopHost(account: account, host: .ide, appName: "Antigravity IDE", forceRestart: forceRestart, config: config)
+        case .plugin:
+            try await switchAcpPlugin(account: account, config: config)
+        case .agy:
+            try await switchCliAgy(account: account)
+        case .all:
+            var errors: [Error] = []
+            for host in TargetHost.individualHosts {
+                do {
+                    try await executeSwitch(account: account, target: host, forceRestart: forceRestart, config: config)
+                } catch {
+                    errors.append(error)
+                }
+            }
+            if errors.count == TargetHost.individualHosts.count, let first = errors.first {
+                throw first
+            }
+        }
+    }
+
+    private func switchDesktopHost(
+        account: Account,
+        host: TargetHost,
+        appName: String,
+        forceRestart: Bool,
+        config: AppConfig
+    ) async throws {
+        guard let storageDir = resolveStorageDirectory(for: host, config: config) else {
+            throw SwitchError.hostStorageNotFound(appName)
+        }
+
+        try await applyHostCredentials(storageDir: storageDir, account: account)
+        try writeCliFileCredentials(account: account)
+        _ = await writeSystemKeychain(account: account)
+
+        let appPattern = host == .ide ? "Antigravity IDE.app" : "Antigravity.app"
+        let runningAppPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+        let isRunning = !runningAppPIDs.isEmpty
+
+        if isRunning && !forceRestart {
+            let lsPattern = host == .ide ? "Antigravity IDE.*language_server" : "Antigravity.app.*language_server"
+            let killedPIDs = await system.findProcessPIDs(matchingPattern: lsPattern)
+
+            if !killedPIDs.isEmpty {
+                await system.terminateProcesses(pids: killedPIDs, force: false)
+                try? await Task.sleep(for: .milliseconds(120))
+                try? await applyHostCredentials(storageDir: storageDir, account: account)
+
+                let killedSet = Set(killedPIDs)
+                var respawned = false
+                for _ in 0..<15 {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    let current = await system.findProcessPIDs(matchingPattern: lsPattern)
+                    if current.contains(where: { !killedSet.contains($0) }) {
+                        respawned = true
+                        break
+                    }
+                }
+                if respawned { return }
+            }
+
+            // Fallback to full restart if language_server did not respawn cleanly
+            await system.terminateProcesses(pids: runningAppPIDs, force: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            try? await applyHostCredentials(storageDir: storageDir, account: account)
+            _ = await system.launchApplication(named: appName)
+        } else if isRunning && forceRestart {
+            await system.terminateProcesses(pids: runningAppPIDs, force: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            try? await applyHostCredentials(storageDir: storageDir, account: account)
+            _ = await system.launchApplication(named: appName)
+        } else if FileManager.default.fileExists(atPath: "/Applications/\(appName).app") {
+            _ = await system.launchApplication(named: appName)
+        }
+    }
+
+    private func applyHostCredentials(storageDir: URL, account: Account) async throws {
+        let fm = FileManager.default
+        let storageJSON = storageDir.appendingPathComponent("storage.json")
+        if let existingData = try? Data(contentsOf: storageJSON),
+           let currentDevice = DeviceFingerprintGenerator.decodeProfile(fromStorageJSONData: existingData) {
+            try? await store.saveOriginalDeviceProfileIfNeeded(currentDevice)
+        }
+        if let profile = account.deviceProfile, fm.fileExists(atPath: storageDir.path) {
+            let existing = try? Data(contentsOf: storageJSON)
+            if let merged = try? DeviceFingerprintGenerator.mergeProfile(profile, intoStorageJSONData: existing) {
+                try? AccountStore.atomicWriteSecure(merged, to: storageJSON)
+            }
+        }
+
+        let dbPath = storageDir.appendingPathComponent("state.vscdb")
+        if fm.fileExists(atPath: dbPath.path) {
+            try SQLiteStateInjector.injectSQLiteState(dbPath: dbPath, account: account)
+        }
+    }
+
+    private func switchAcpPlugin(account: Account, config: AppConfig) async throws {
+        guard let acpDir = resolveStorageDirectory(for: .plugin, config: config) else {
+            throw SwitchError.hostStorageNotFound("ACP Plugin")
+        }
+
+        let profile = OAuthClientProfile.from(key: account.token.oauthClientKey)
+        let tokenPayload: [String: Any] = [
+            "client_id": profile.clientId,
+            "client_secret": profile.clientSecret,
+            "refresh_token": account.token.refreshToken,
+            "token_uri": OAuthClient.tokenURL,
+            "scopes": [
+                "https://www.googleapis.com/auth/cloud-platform",
+                "https://www.googleapis.com/auth/userinfo.email",
+                "https://www.googleapis.com/auth/aicode"
+            ],
+            "project_id": account.token.projectId ?? ""
+        ]
+        let tokenData = try JSONSerialization.data(withJSONObject: tokenPayload, options: [.sortedKeys])
+        try AccountStore.atomicWriteSecure(tokenData, to: acpDir.appendingPathComponent("acp_token.json"))
+
+        let settingsURL = acpDir.appendingPathComponent("settings.json")
+        var settings: [String: Any] = [:]
+        if let existing = try? Data(contentsOf: settingsURL),
+           let parsed = try? JSONSerialization.jsonObject(with: existing) as? [String: Any] {
+            settings = parsed
+        }
+        var auth = (settings["auth"] as? [String: Any]) ?? [:]
+        auth["type"] = "oauth-personal"
+        settings["auth"] = auth
+        let settingsData = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
+        try AccountStore.atomicWriteSecure(settingsData, to: settingsURL)
+
+        if let tokenStr = String(data: tokenData, encoding: .utf8) {
+            _ = await system.writeKeychainGenericPassword(service: "gemini", accountName: "antigravity-acp", secret: tokenStr)
+        }
+
+        let pids = await system.findProcessPIDs(matchingPattern: "agy_acp_server")
+        if !pids.isEmpty {
+            await system.terminateProcesses(pids: pids, force: false)
+        }
+    }
+
+    private func switchCliAgy(account: Account) async throws {
+        try writeCliFileCredentials(account: account)
+        _ = await writeSystemKeychain(account: account)
+    }
+
+    private func writeCliFileCredentials(account: Account) throws {
+        let geminiDir = homeDir.appendingPathComponent(".gemini", isDirectory: true)
+        let expirySecs = account.token.expiryTimestamp > 10_000_000_000
+            ? account.token.expiryTimestamp / 1000
+            : (account.token.expiryTimestamp > 0 ? account.token.expiryTimestamp : Int64(Date().timeIntervalSince1970) + 3600)
+
+        let oauthCreds: [String: Any] = [
+            "access_token": account.token.accessToken,
+            "refresh_token": account.token.refreshToken,
+            "token_type": "Bearer",
+            "expiry_date": expirySecs * 1000,
+            "id_token": account.token.idToken ?? ""
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: oauthCreds, options: [.prettyPrinted, .sortedKeys]) {
+            try AccountStore.atomicWriteSecure(data, to: geminiDir.appendingPathComponent("oauth_creds.json"))
+        }
+
+        let activeObj: [String: Any] = [
+            "active": account.email,
+            "old": []
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: activeObj, options: [.prettyPrinted, .sortedKeys]) {
+            try AccountStore.atomicWriteSecure(data, to: geminiDir.appendingPathComponent("google_accounts.json"))
+        }
+    }
+
+    @discardableResult
+    private func writeSystemKeychain(account: Account) async -> Bool {
+        let rawExpiry = account.token.expiryTimestamp > 0
+            ? account.token.expiryTimestamp
+            : Int64(Date().timeIntervalSince1970) + 3600
+        let expirySecs = rawExpiry > 10_000_000_000 ? rawExpiry / 1000 : rawExpiry
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let expiryStr = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(expirySecs)))
+
+        var payload: [String: Any] = [
+            "token": [
+                "access_token": account.token.accessToken,
+                "token_type": "Bearer",
+                "refresh_token": account.token.refreshToken,
+                "expiry": expiryStr,
+                "expires_in": 3599
+            ],
+            "auth_method": "consumer",
+            "id_token_email": account.email
+        ]
+        if let idToken = account.token.idToken {
+            payload["id_token"] = idToken
+        }
+
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
+            return false
+        }
+        let encoded = "go-keyring-base64:\(jsonData.base64EncodedString())"
+        return await system.writeKeychainGenericPassword(service: "gemini", accountName: "antigravity", secret: encoded)
+    }
+
+    // MARK: - Host Active Account Detection & Doctor
+
+    public func detectActiveHosts(accounts: [Account], config: AppConfig) async -> [HostActiveStatus] {
+        let fm = FileManager.default
+        let index = await store.loadIndex()
+        let emailMap = Dictionary(accounts.map { ($0.email.lowercased(), $0.id) }, uniquingKeysWith: { first, _ in first })
+        let idMap = Dictionary(accounts.map { ($0.id, $0.email) }, uniquingKeysWith: { first, _ in first })
+
+        async let appRunning = !system.findProcessPIDs(matchingPattern: "Antigravity.app").isEmpty
+        async let ideRunning = !system.findProcessPIDs(matchingPattern: "Antigravity IDE.app").isEmpty
+        async let acpRunning = !system.findProcessPIDs(matchingPattern: "agy_acp_server").isEmpty
+        async let agyRunning = !system.findProcessPIDs(matchingPattern: "agy").isEmpty
+
+        let (isAppRunning, isIdeRunning, isAcpRunning, isAgyRunning) = await (appRunning, ideRunning, acpRunning, agyRunning)
+
+        return TargetHost.individualHosts.map { host in
+            let dir = resolveStorageDirectory(for: host, config: config)
+            switch host {
+            case .app:
+                let appExists = fm.fileExists(atPath: "/Applications/Antigravity.app")
+                    || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
+                let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
+                let fallbackEmail = index.currentClassicAccountId.flatMap { idMap[$0] }
+                let email = dbEmail ?? fallbackEmail
+                return HostActiveStatus(
+                    host: .app,
+                    installed: appExists,
+                    running: isAppRunning,
+                    activeEmail: email,
+                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentClassicAccountId,
+                    storagePath: dir?.path
+                )
+
+            case .ide:
+                let ideExists = fm.fileExists(atPath: "/Applications/Antigravity IDE.app")
+                    || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
+                let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
+                let fallbackEmail = index.currentIdeAccountId.flatMap { idMap[$0] }
+                let email = dbEmail ?? fallbackEmail
+                return HostActiveStatus(
+                    host: .ide,
+                    installed: ideExists,
+                    running: isIdeRunning,
+                    activeEmail: email,
+                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentIdeAccountId,
+                    storagePath: dir?.path
+                )
+
+            case .plugin:
+                let tokenPath = dir?.appendingPathComponent("acp_token.json")
+                let installed = tokenPath.map { fm.fileExists(atPath: $0.path) } ?? false
+                let email = index.currentAcpAccountId.flatMap { idMap[$0] }
+                return HostActiveStatus(
+                    host: .plugin,
+                    installed: installed,
+                    running: isAcpRunning,
+                    activeEmail: email,
+                    matchedAccountId: index.currentAcpAccountId,
+                    storagePath: dir?.path
+                )
+
+            case .agy:
+                let activeFile = homeDir.appendingPathComponent(".gemini/google_accounts.json")
+                var fileEmail: String?
+                if let data = try? Data(contentsOf: activeFile),
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let active = obj["active"] as? String, active.contains("@") {
+                    fileEmail = active
+                }
+                let cliInstalled = fm.fileExists(atPath: activeFile.path)
+                    || fm.fileExists(atPath: "/usr/local/bin/agy")
+                    || fm.fileExists(atPath: "/opt/homebrew/bin/agy")
+                    || fm.fileExists(atPath: homeDir.appendingPathComponent(".local/bin/agy").path)
+                let email = fileEmail ?? index.currentAgyAccountId.flatMap { idMap[$0] }
+                return HostActiveStatus(
+                    host: .agy,
+                    installed: cliInstalled,
+                    running: isAgyRunning,
+                    activeEmail: email,
+                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentAgyAccountId,
+                    storagePath: dir?.path
+                )
+
+            case .all:
+                return HostActiveStatus(host: .all, installed: false, running: false, activeEmail: nil, matchedAccountId: nil, storagePath: nil)
+            }
+        }
+    }
+
+    public func runDiagnostics(config: AppConfig, fingerprint: HubFingerprint) async -> [DiagnosticCheckItem] {
+        let fm = FileManager.default
+        var items: [DiagnosticCheckItem] = []
+
+        let dataExists = fm.fileExists(atPath: store.baseURL.path)
+        items.append(DiagnosticCheckItem(
+            title: "独立数据目录",
+            detail: "\(store.baseURL.path)（独立运行，不修改 ~/.antigravity_tools）",
+            severity: dataExists ? .ok : .error
+        ))
+
+        items.append(DiagnosticCheckItem(
+            title: "出站 Hub 指纹",
+            detail: "v\(fingerprint.version) · CL \(fingerprint.changelist)（来源: \(fingerprint.source)）",
+            severity: fingerprint.source == "local" ? .ok : .warning
+        ))
+
+        let accounts = await store.listAccounts()
+        let hosts = await detectActiveHosts(accounts: accounts, config: config)
+        for status in hosts {
+            let detail: String
+            if status.installed {
+                let runLabel = status.running ? "运行中" : "未运行"
+                let accLabel = status.activeEmail ?? "未绑定账号"
+                detail = "\(runLabel) · 当前: \(accLabel) · 路径: \(status.storagePath ?? "-")"
+            } else {
+                detail = "未检测到安装或配置目录（\(status.storagePath ?? "-")）"
+            }
+            items.append(DiagnosticCheckItem(
+                title: status.host.fullTitle,
+                detail: detail,
+                severity: status.installed ? .ok : .warning
+            ))
+        }
+
+        let geminiDir = homeDir.appendingPathComponent(".gemini/antigravity", isDirectory: true)
+        let hasTelemetry = fm.fileExists(atPath: geminiDir.appendingPathComponent("conversations").path)
+            || fm.fileExists(atPath: geminiDir.appendingPathComponent("brain").path)
+        items.append(DiagnosticCheckItem(
+            title: "本地零代理遥测数据源",
+            detail: hasTelemetry ? "已发现 \(geminiDir.path)（只读解析）" : "暂未发现本地会话记录目录",
+            severity: hasTelemetry ? .ok : .warning
+        ))
+
+        return items
+    }
+}

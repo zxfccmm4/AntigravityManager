@@ -28,12 +28,12 @@ ARCH="$(uname -m)"
 APP_NAME="AntigravityManager.app"
 VOL_NAME="Antigravity Manager"
 DERIVED="$ROOT_DIR/.build_derived"
-APP_SRC="$DERIVED/Build/Products/Release-maccatalyst/$APP_NAME"
+APP_SRC="$DERIVED/Build/Products/Release/$APP_NAME"
 DIST_DIR="$ROOT_DIR/dist"
 DMG_FINAL="$DIST_DIR/AntigravityManager-${VERSION}-${ARCH}.dmg"
 
 if [ "$SKIP_BUILD" -eq 0 ] || [ ! -d "$APP_SRC" ]; then
-  echo "==> Building Release Mac Catalyst app..."
+  echo "==> Building Release native macOS app..."
   if command -v xcodegen >/dev/null 2>&1; then
     xcodegen generate >/dev/null
   fi
@@ -41,7 +41,7 @@ if [ "$SKIP_BUILD" -eq 0 ] || [ ! -d "$APP_SRC" ]; then
     -project AntigravityManager.xcodeproj \
     -scheme AntigravityManager \
     -configuration Release \
-    -destination "platform=macOS,variant=Mac Catalyst,arch=${ARCH}" \
+    -destination "platform=macOS,arch=${ARCH}" \
     -derivedDataPath "$DERIVED" \
     build \
     CODE_SIGN_IDENTITY="-" \
@@ -75,7 +75,7 @@ mkdir -p "$STAGE_DIR" "$BG_DIR" "$DIST_DIR"
 
 echo "==> Rendering Retina DMG background..."
 BG_PNG="$BG_DIR/dmg-bg.png"
-swift - "$BG_PNG" "$VERSION" "$ROOT_DIR/MacBridge/Resources/BrandMark@2x.png" <<'SWIFT'
+swift - "$BG_PNG" "$VERSION" "$ROOT_DIR/App/Assets.xcassets/BrandMark.imageset/BrandMark@2x.png" <<'SWIFT'
 import AppKit
 import CoreGraphics
 import Foundation

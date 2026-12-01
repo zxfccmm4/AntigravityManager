@@ -24,12 +24,12 @@ xcodebuild \
   -project AntigravityManager.xcodeproj \
   -scheme AntigravityManager \
   -configuration Debug \
-  -destination 'platform=macOS,variant=Mac Catalyst' \
+  -destination 'platform=macOS' \
   -derivedDataPath "$DERIVED" \
   build \
   CODE_SIGN_IDENTITY='-' \
   CODE_SIGNING_REQUIRED=NO
 
-APP_PATH="$DERIVED/Build/Products/Debug-maccatalyst/AntigravityManager.app"
+APP_PATH="$DERIVED/Build/Products/Debug/AntigravityManager.app"
 echo "Built: $APP_PATH"
 open "$APP_PATH"

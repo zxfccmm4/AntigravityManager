@@ -7,73 +7,54 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		054BFAF5CC3D22116D357E45 /* DashboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 128439EB85F2536E1B901074 /* DashboardViewController.swift */; };
-		06B25363ED172703EFE61C84 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */; };
-		2261CCFD40562B525247EB18 /* TelemetryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156E62486FE48A85ED24139D /* TelemetryViewController.swift */; };
+		08973D1695EC85566FAC81B7 /* TelemetryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C448DE579CDD78BB3166E3BA /* TelemetryView.swift */; };
+		0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3184B3006487A1AB0753B /* SettingsView.swift */; };
+		1A77044ACE478F7A5021A25D /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841096C14463754DB1344059 /* ThemeTokens.swift */; };
+		26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69C813509938B8A0770F4A46 /* MenuBarController.swift */; };
 		27E62DFA44410211A0D1E376 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 703405EC4D3C76D81DC28B8C /* Assets.xcassets */; };
-		3E9C54DCF6A74FEC4D0808FF /* MacBridgeProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */; };
-		414F132E81FD94CA6F92BBEA /* SettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */; };
-		4A3CEC40CCD4BC3D2792FC21 /* RootSplitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */; };
+		2EACBB319F51C0BB0D7AEE5A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4300220DC0E38923AD13EBDD /* AppStore.swift */; };
+		3F0DCEAD6117D6336A59DFAD /* MacAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EEE66FE520A04DDDFD534D2 /* MacAppDelegate.swift */; };
 		53178AB1E0B42F17DD48651E /* AntigravityCore in Frameworks */ = {isa = PBXBuildFile; productRef = ACFD0900B48972622E837CB5 /* AntigravityCore */; };
-		6752A73BC888A12122EB377C /* BrandMark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */; };
-		710519CFE32642E6EB32E557 /* MacBridgeProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */; };
-		7113C5468B8B9231BA679017 /* CatalystBridgeAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */; };
-		76240B40C65F0CF95861BD14 /* AccountsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1879971362870233C2A9B1 /* AccountsViewController.swift */; };
-		85EA4D2221B6E755EA87DEEA /* ThemeAndComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */; };
-		88EBE3F0D6FA2852426C6609 /* AddAccountViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */; };
-		8CD9AE47FFC6DEF9E41358BE /* AccountDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */; };
-		8CEECD9C9DA19CCE1ECA2E48 /* MenuBarIconTemplate.png in Resources */ = {isa = PBXBuildFile; fileRef = 34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */; };
-		90F8120636716755217D090B /* MacBridge.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 6B19D240EFA8742B86874183 /* MacBridge.bundle */; platformFilter = maccatalyst; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		B02FF58DA7F4EB5ED63D2107 /* MacBridgePrincipal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */; };
-		C181C131CDCB39F60DFCAE71 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78CA410211F3925D40BF73F1 /* AppDelegate.swift */; };
-		C910D6F3E0CEE9FA1B2EDCFC /* MenuBarIconTemplate@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */; };
+		593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206CA73072428B1E64AB1494 /* QuotaComponents.swift */; };
+		5D040EF08C627D7958389E02 /* TelemetryReportExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C5BFB8D70812AEA1BF19E3 /* TelemetryReportExporter.swift */; };
+		66D8CC7EEF0ED2316E1DD063 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80228B0A5321B34109C5E43E /* SidebarView.swift */; };
+		80DFABA7D0122986D77FCA1B /* AccountDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1D57BA6A1601319C778490 /* AccountDetailView.swift */; };
+		88BE27C022E6E71490439DF6 /* HourlyTokenChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */; };
+		8CCF782C8976B9E51C32613E /* AddAccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 529921CCA371D27A66D4C23C /* AddAccountSheet.swift */; };
+		928439B78026306BAC8651DB /* AccountCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F67F3C0A8CF408F0F3BC4F6 /* AccountCardViews.swift */; };
+		A8B00FDE68C6BB1D34C1EC1E /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */; };
+		B3BE56ED73B46993B01455FB /* AntigravityManagerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */; };
+		CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9D51DEA14AC155E6F8CC1C /* MainWindowView.swift */; };
+		D4EFF6B86E0EF4B6928F712A /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */; };
+		E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB163C9AE07DB3380793208 /* NavigationTypes.swift */; };
+		F08E1C572BEFC2CCC678E9C3 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E77333B8A85AAA75077159 /* AccountsView.swift */; };
+		FEE511D9418D9BDA282C2390 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E1995F16EF1EA9FE44567E /* DashboardView.swift */; };
 /* End PBXBuildFile section */
 
-/* Begin PBXContainerItemProxy section */
-		70C794C75FFE458A73D83D9C /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 9E55388F6BC7AE130821EF77 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 42B5406810D01E96ACDBC8F7;
-			remoteInfo = MacBridge;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		3E64D7D0B26A55E44395EBF8 /* Embed Dependencies */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				90F8120636716755217D090B /* MacBridge.bundle in Embed Dependencies */,
-			);
-			name = "Embed Dependencies";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXFileReference section */
-		128439EB85F2536E1B901074 /* DashboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewController.swift; sourceTree = "<group>"; };
-		156E62486FE48A85ED24139D /* TelemetryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryViewController.swift; sourceTree = "<group>"; };
-		1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeAndComponents.swift; sourceTree = "<group>"; };
+		07E1995F16EF1EA9FE44567E /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		20567E1248474A520FFB774E /* AntigravityCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AntigravityCore; path = Packages/AntigravityCore; sourceTree = SOURCE_ROOT; };
-		2B1879971362870233C2A9B1 /* AccountsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsViewController.swift; sourceTree = "<group>"; };
-		34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MenuBarIconTemplate.png; sourceTree = "<group>"; };
-		37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewController.swift; sourceTree = "<group>"; };
-		454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBridgePrincipal.swift; sourceTree = "<group>"; };
-		599C68ED2AE88616730E0502 /* AntigravityManager.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AntigravityManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "BrandMark@2x.png"; sourceTree = "<group>"; };
-		6B19D240EFA8742B86874183 /* MacBridge.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacBridge.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		206CA73072428B1E64AB1494 /* QuotaComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaComponents.swift; sourceTree = "<group>"; };
+		2E9D51DEA14AC155E6F8CC1C /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+		2F67F3C0A8CF408F0F3BC4F6 /* AccountCardViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCardViews.swift; sourceTree = "<group>"; };
+		31C5BFB8D70812AEA1BF19E3 /* TelemetryReportExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryReportExporter.swift; sourceTree = "<group>"; };
+		32E77333B8A85AAA75077159 /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
+		4300220DC0E38923AD13EBDD /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		529921CCA371D27A66D4C23C /* AddAccountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountSheet.swift; sourceTree = "<group>"; };
+		599C68ED2AE88616730E0502 /* AntigravityManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AntigravityManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		69C813509938B8A0770F4A46 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
+		6EEE66FE520A04DDDFD534D2 /* MacAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppDelegate.swift; sourceTree = "<group>"; };
 		703405EC4D3C76D81DC28B8C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		78CA410211F3925D40BF73F1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountViewController.swift; sourceTree = "<group>"; };
-		9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalystBridgeAdapter.swift; sourceTree = "<group>"; };
-		A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "MenuBarIconTemplate@2x.png"; sourceTree = "<group>"; };
-		AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDetailViewController.swift; sourceTree = "<group>"; };
-		AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootSplitViewController.swift; sourceTree = "<group>"; };
-		DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBridgeProtocol.swift; sourceTree = "<group>"; };
-		F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		80228B0A5321B34109C5E43E /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		841096C14463754DB1344059 /* ThemeTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTokens.swift; sourceTree = "<group>"; };
+		8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityManagerApp.swift; sourceTree = "<group>"; };
+		B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassComponents.swift; sourceTree = "<group>"; };
+		C448DE579CDD78BB3166E3BA /* TelemetryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryView.swift; sourceTree = "<group>"; };
+		D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HourlyTokenChartView.swift; sourceTree = "<group>"; };
+		D9D3184B3006487A1AB0753B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		DD1D57BA6A1601319C778490 /* AccountDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDetailView.swift; sourceTree = "<group>"; };
+		EEB163C9AE07DB3380793208 /* NavigationTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTypes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,7 +72,9 @@
 		30B86298179CB6F2E7AC481A /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
-				1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */,
+				B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */,
+				206CA73072428B1E64AB1494 /* QuotaComponents.swift */,
+				841096C14463754DB1344059 /* ThemeTokens.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -107,7 +90,7 @@
 		404F219B640143FA093CB3E8 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
-				37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */,
+				D9D3184B3006487A1AB0753B /* SettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -117,32 +100,18 @@
 			children = (
 				9D77FE9B9C64C52B932DBA5D /* Accounts */,
 				8DEB948216B9E435FF3F2A7B /* Dashboard */,
+				CDF48BA52CF712756BC56BF9 /* MenuBar */,
 				404F219B640143FA093CB3E8 /* Settings */,
+				9FC8F27E7B5ACD69F4C0EE8F /* Sidebar */,
 				C982555A5A52099B45153F9C /* Telemetry */,
 			);
 			path = Features;
 			sourceTree = "<group>";
 		};
-		52D86EF81FCF3DBA6D69563A /* MacBridge */ = {
-			isa = PBXGroup;
-			children = (
-				454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */,
-			);
-			path = MacBridge;
-			sourceTree = "<group>";
-		};
-		779778E6232B72EFFFC9BEA6 /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */,
-			);
-			path = Shared;
-			sourceTree = "<group>";
-		};
 		8DEB948216B9E435FF3F2A7B /* Dashboard */ = {
 			isa = PBXGroup;
 			children = (
-				128439EB85F2536E1B901074 /* DashboardViewController.swift */,
+				07E1995F16EF1EA9FE44567E /* DashboardView.swift */,
 			);
 			path = Dashboard;
 			sourceTree = "<group>";
@@ -151,7 +120,6 @@
 			isa = PBXGroup;
 			children = (
 				599C68ED2AE88616730E0502 /* AntigravityManager.app */,
-				6B19D240EFA8742B86874183 /* MacBridge.bundle */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -159,20 +127,30 @@
 		9D77FE9B9C64C52B932DBA5D /* Accounts */ = {
 			isa = PBXGroup;
 			children = (
-				AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */,
-				2B1879971362870233C2A9B1 /* AccountsViewController.swift */,
-				999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */,
+				2F67F3C0A8CF408F0F3BC4F6 /* AccountCardViews.swift */,
+				DD1D57BA6A1601319C778490 /* AccountDetailView.swift */,
+				32E77333B8A85AAA75077159 /* AccountsView.swift */,
+				529921CCA371D27A66D4C23C /* AddAccountSheet.swift */,
 			);
 			path = Accounts;
+			sourceTree = "<group>";
+		};
+		9FC8F27E7B5ACD69F4C0EE8F /* Sidebar */ = {
+			isa = PBXGroup;
+			children = (
+				80228B0A5321B34109C5E43E /* SidebarView.swift */,
+			);
+			path = Sidebar;
 			sourceTree = "<group>";
 		};
 		A1198ECD21868F85CB710E75 /* Application */ = {
 			isa = PBXGroup;
 			children = (
-				78CA410211F3925D40BF73F1 /* AppDelegate.swift */,
-				9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */,
-				AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */,
-				F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */,
+				A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */,
+				4300220DC0E38923AD13EBDD /* AppStore.swift */,
+				6EEE66FE520A04DDDFD534D2 /* MacAppDelegate.swift */,
+				2E9D51DEA14AC155E6F8CC1C /* MainWindowView.swift */,
+				EEB163C9AE07DB3380793208 /* NavigationTypes.swift */,
 			);
 			path = Application;
 			sourceTree = "<group>";
@@ -180,7 +158,9 @@
 		C982555A5A52099B45153F9C /* Telemetry */ = {
 			isa = PBXGroup;
 			children = (
-				156E62486FE48A85ED24139D /* TelemetryViewController.swift */,
+				D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */,
+				31C5BFB8D70812AEA1BF19E3 /* TelemetryReportExporter.swift */,
+				C448DE579CDD78BB3166E3BA /* TelemetryView.swift */,
 			);
 			path = Telemetry;
 			sourceTree = "<group>";
@@ -189,12 +169,18 @@
 			isa = PBXGroup;
 			children = (
 				F2C45D83E5C7F77A883A9307 /* App */,
-				52D86EF81FCF3DBA6D69563A /* MacBridge */,
 				3D78DFBCCB8F7B799F0E685B /* Packages */,
-				F31117414797D7CDE164BB2F /* Resources */,
-				779778E6232B72EFFFC9BEA6 /* Shared */,
 				8F30A45EA3FD4B82806B55F6 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CDF48BA52CF712756BC56BF9 /* MenuBar */ = {
+			isa = PBXGroup;
+			children = (
+				69C813509938B8A0770F4A46 /* MenuBarController.swift */,
+				8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */,
+			);
+			path = MenuBar;
 			sourceTree = "<group>";
 		};
 		F2C45D83E5C7F77A883A9307 /* App */ = {
@@ -208,17 +194,6 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		F31117414797D7CDE164BB2F /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */,
-				34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */,
-				A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */,
-			);
-			name = Resources;
-			path = MacBridge/Resources;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -229,12 +204,10 @@
 				33E3037CE2993DA0FD62CBAF /* Sources */,
 				DD92B2350063BEF2A5AE8E9C /* Resources */,
 				D4C2C2829FDCBF4D7271BB18 /* Frameworks */,
-				3E64D7D0B26A55E44395EBF8 /* Embed Dependencies */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				1B7ED96F89D72F993CCF12AC /* PBXTargetDependency */,
 			);
 			name = AntigravityManager;
 			packageProductDependencies = (
@@ -244,24 +217,6 @@
 			productReference = 599C68ED2AE88616730E0502 /* AntigravityManager.app */;
 			productType = "com.apple.product-type.application";
 		};
-		42B5406810D01E96ACDBC8F7 /* MacBridge */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 978A1422387B1380EBDDCD4D /* Build configuration list for PBXNativeTarget "MacBridge" */;
-			buildPhases = (
-				D1FEB58A66F2C3B4C5DBD880 /* Sources */,
-				189089F0C7A652A57DB6048B /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = MacBridge;
-			packageProductDependencies = (
-			);
-			productName = MacBridge;
-			productReference = 6B19D240EFA8742B86874183 /* MacBridge.bundle */;
-			productType = "com.apple.product-type.bundle";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -269,7 +224,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 				};
 			};
@@ -290,23 +245,12 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				42B5406810D01E96ACDBC8F7 /* MacBridge */,
 				34D7B430F4832EE79F7E310C /* AntigravityManager */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		189089F0C7A652A57DB6048B /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				6752A73BC888A12122EB377C /* BrandMark@2x.png in Resources */,
-				8CEECD9C9DA19CCE1ECA2E48 /* MenuBarIconTemplate.png in Resources */,
-				C910D6F3E0CEE9FA1B2EDCFC /* MenuBarIconTemplate@2x.png in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		DD92B2350063BEF2A5AE8E9C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -322,82 +266,48 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				8CD9AE47FFC6DEF9E41358BE /* AccountDetailViewController.swift in Sources */,
-				76240B40C65F0CF95861BD14 /* AccountsViewController.swift in Sources */,
-				88EBE3F0D6FA2852426C6609 /* AddAccountViewController.swift in Sources */,
-				C181C131CDCB39F60DFCAE71 /* AppDelegate.swift in Sources */,
-				7113C5468B8B9231BA679017 /* CatalystBridgeAdapter.swift in Sources */,
-				054BFAF5CC3D22116D357E45 /* DashboardViewController.swift in Sources */,
-				710519CFE32642E6EB32E557 /* MacBridgeProtocol.swift in Sources */,
-				4A3CEC40CCD4BC3D2792FC21 /* RootSplitViewController.swift in Sources */,
-				06B25363ED172703EFE61C84 /* SceneDelegate.swift in Sources */,
-				414F132E81FD94CA6F92BBEA /* SettingsViewController.swift in Sources */,
-				2261CCFD40562B525247EB18 /* TelemetryViewController.swift in Sources */,
-				85EA4D2221B6E755EA87DEEA /* ThemeAndComponents.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		D1FEB58A66F2C3B4C5DBD880 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				B02FF58DA7F4EB5ED63D2107 /* MacBridgePrincipal.swift in Sources */,
-				3E9C54DCF6A74FEC4D0808FF /* MacBridgeProtocol.swift in Sources */,
+				928439B78026306BAC8651DB /* AccountCardViews.swift in Sources */,
+				80DFABA7D0122986D77FCA1B /* AccountDetailView.swift in Sources */,
+				F08E1C572BEFC2CCC678E9C3 /* AccountsView.swift in Sources */,
+				8CCF782C8976B9E51C32613E /* AddAccountSheet.swift in Sources */,
+				B3BE56ED73B46993B01455FB /* AntigravityManagerApp.swift in Sources */,
+				2EACBB319F51C0BB0D7AEE5A /* AppStore.swift in Sources */,
+				FEE511D9418D9BDA282C2390 /* DashboardView.swift in Sources */,
+				A8B00FDE68C6BB1D34C1EC1E /* GlassComponents.swift in Sources */,
+				88BE27C022E6E71490439DF6 /* HourlyTokenChartView.swift in Sources */,
+				3F0DCEAD6117D6336A59DFAD /* MacAppDelegate.swift in Sources */,
+				CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */,
+				26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */,
+				D4EFF6B86E0EF4B6928F712A /* MenuBarPopoverView.swift in Sources */,
+				E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */,
+				593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */,
+				0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */,
+				66D8CC7EEF0ED2316E1DD063 /* SidebarView.swift in Sources */,
+				5D040EF08C627D7958389E02 /* TelemetryReportExporter.swift in Sources */,
+				08973D1695EC85566FAC81B7 /* TelemetryView.swift in Sources */,
+				1A77044ACE478F7A5021A25D /* ThemeTokens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
-/* Begin PBXTargetDependency section */
-		1B7ED96F89D72F993CCF12AC /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			platformFilter = maccatalyst;
-			target = 42B5406810D01E96ACDBC8F7 /* MacBridge */;
-			targetProxy = 70C794C75FFE458A73D83D9C /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin XCBuildConfiguration section */
-		1F83F655C1ADACE31C339F74 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				COMBINE_HIDPI_IMAGES = YES;
-				ENABLE_APP_SANDBOX = NO;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = MacBridge/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.MacBridge;
-				SDKROOT = macosx;
-				WRAPPER_EXTENSION = bundle;
-			};
-			name = Release;
-		};
 		846F0846212A5A87302A01C6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/AntigravityManager.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
+					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.AntigravityManager;
-				SDKROOT = iphoneos;
-				SUPPORTS_MACCATALYST = YES;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				SDKROOT = macosx;
 			};
 			name = Debug;
 		};
@@ -406,23 +316,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/AntigravityManager.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
+					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.AntigravityManager;
-				SDKROOT = iphoneos;
-				SUPPORTS_MACCATALYST = YES;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				SDKROOT = macosx;
 			};
 			name = Release;
 		};
@@ -481,15 +385,16 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.9;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -542,34 +447,17 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.9;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
-		};
-		AB51D4C7F3947BDC731A3396 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				COMBINE_HIDPI_IMAGES = YES;
-				ENABLE_APP_SANDBOX = NO;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = MacBridge/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.MacBridge;
-				SDKROOT = macosx;
-				WRAPPER_EXTENSION = bundle;
-			};
-			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
@@ -588,15 +476,6 @@
 			buildConfigurations = (
 				8FEB29939A53DA91EEE7CF1B /* Debug */,
 				A48131C0D1D0272AD086EBB3 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
-		978A1422387B1380EBDDCD4D /* Build configuration list for PBXNativeTarget "MacBridge" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				AB51D4C7F3947BDC731A3396 /* Debug */,
-				1F83F655C1ADACE31C339F74 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
