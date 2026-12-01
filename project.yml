@@ -1,0 +1,76 @@
+name: AntigravityManager
+options:
+  bundleIdPrefix: com.antigravity.swift
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  xcodeVersion: "16.0"
+
+packages:
+  AntigravityCore:
+    path: Packages/AntigravityCore
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_ALLOWED: YES
+    AD_HOC_CODE_SIGNING_ALLOWED: YES
+    ENABLE_HARDENED_RUNTIME: NO
+
+targets:
+  MacBridge:
+    type: bundle
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: MacBridge
+        excludes:
+          - Info.plist
+          - Resources
+      - path: Shared/MacBridgeProtocol.swift
+      - path: MacBridge/Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.antigravity.swift.MacBridge
+        INFOPLIST_FILE: MacBridge/Info.plist
+        WRAPPER_EXTENSION: bundle
+        ENABLE_APP_SANDBOX: NO
+        GENERATE_INFOPLIST_FILE: NO
+        COMBINE_HIDPI_IMAGES: YES
+
+  AntigravityManager:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - AntigravityManager.entitlements
+      - path: Shared/MacBridgeProtocol.swift
+    entitlements:
+      path: App/AntigravityManager.entitlements
+    dependencies:
+      - package: AntigravityCore
+      - target: MacBridge
+        embed: true
+        codeSign: true
+        platformFilter: macOS
+        copy:
+          destination: plugins
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.antigravity.swift.AntigravityManager
+        INFOPLIST_FILE: App/Info.plist
+        SUPPORTS_MACCATALYST: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        ENABLE_APP_SANDBOX: NO
+        CODE_SIGN_ENTITLEMENTS: App/AntigravityManager.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

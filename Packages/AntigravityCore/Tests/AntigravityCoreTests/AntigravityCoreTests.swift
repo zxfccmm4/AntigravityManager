@@ -1,0 +1,248 @@
+import XCTest
+@testable import AntigravityCore
+
+final class AntigravityCoreTests: XCTestCase {
+    private func makeTempDir() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("antigravity-core-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: dir)
+        }
+        return dir
+    }
+
+    private func sampleAccount(
+        id: String = UUID().uuidString,
+        email: String = "alice@gmail.com",
+        gemini: Double = 80,
+        claude: Double = 60,
+        tier: String = "PRO",
+        priority: Int = 50,
+        lastUsed: Int64 = 1000,
+        projectId: String? = "proj-123",
+        isGcpTos: Bool = false,
+        tags: [String] = []
+    ) -> Account {
+        let token = TokenInfo(
+            accessToken: "ya29.test-access-\(id)",
+            refreshToken: "1//test-refresh-\(id)",
+            expiryTimestamp: 1_900_000_000,
+            projectId: projectId,
+            idToken: "eyJ.fake.jwt",
+            isGcpTos: isGcpTos
+        )
+        let quota = QuotaSummary(
+            geminiPercentage: gemini,
+            claudePercentage: claude,
+            subscriptionTier: tier,
+            quotaGroups: [
+                QuotaGroup(displayName: "Gemini", buckets: [
+                    QuotaBucket(bucketId: "gemini-5h", window: "5h", remainingFraction: gemini / 100.0, resetTime: "2099-01-01T05:00:00Z"),
+                    QuotaBucket(bucketId: "gemini-weekly", window: "weekly", remainingFraction: 0.9, resetTime: "2099-01-07T00:00:00Z")
+                ]),
+                QuotaGroup(displayName: "Claude", buckets: [
+                    QuotaBucket(bucketId: "claude-5h", window: "5h", remainingFraction: claude / 100.0, resetTime: "2099-01-01T04:00:00Z"),
+                    QuotaBucket(bucketId: "claude-weekly", window: "weekly", remainingFraction: 0.85, resetTime: "2099-01-07T00:00:00Z")
+                ])
+            ],
+            models: [
+                ModelQuota(name: "gemini-3.8-flash", percentage: gemini, resetTime: "2099-01-01T05:00:00Z"),
+                ModelQuota(name: "claude-sonnet-4-6", percentage: claude, resetTime: "2099-01-01T04:00:00Z")
+            ]
+        )
+        return Account(
+            id: id,
+            email: email,
+            name: "Alice",
+            priority: priority,
+            token: token,
+            deviceProfile: DeviceFingerprintManager.generateProfile(),
+            quota: quota,
+            tags: tags,
+            lastUsed: lastUsed
+        )
+    }
+
+    // MARK: - Storage & Backup Tests
+
+    func testStorageCRUDReorderAndBackupImportExport() throws {
+        let dir = try makeTempDir()
+        let storage = try StorageManager(baseURL: dir)
+
+        let a1 = sampleAccount(id: "acc-1", email: "one@gmail.com", tags: ["work"])
+        let a2 = sampleAccount(id: "acc-2", email: "two@gmail.com", tags: ["personal"])
+        try storage.saveAccount(a1)
+        try storage.saveAccount(a2)
+
+        XCTAssertEqual(storage.listAccounts().map(\.id), ["acc-1", "acc-2"])
+
+        try storage.reorderAccounts(orderedIds: ["acc-2", "acc-1"])
+        XCTAssertEqual(storage.listAccounts().map(\.id), ["acc-2", "acc-1"])
+
+        let backupData = try storage.exportBackupData()
+        let dir2 = try makeTempDir()
+        let storage2 = try StorageManager(baseURL: dir2)
+        let importedCount = try storage2.importBackupData(backupData)
+        XCTAssertEqual(importedCount, 2)
+        XCTAssertEqual(storage2.listAccounts().count, 2)
+
+        // Reject unsafe account IDs
+        XCTAssertFalse(StorageManager.isSafeAccountId("../escape"))
+        XCTAssertFalse(StorageManager.isSafeAccountId("a/b"))
+        XCTAssertTrue(StorageManager.isSafeAccountId("acc-safe_123"))
+    }
+
+    // MARK: - Protobuf & SQLite State Injection Tests
+
+    func testProtobufAndSQLiteStateInjectionRoundTrip() throws {
+        let dir = try makeTempDir()
+        let dbURL = dir.appendingPathComponent("state.vscdb")
+
+        let conn = try SQLiteConnection(path: dbURL.path, readOnly: false)
+        try conn.execute("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
+        try conn.execute("INSERT INTO ItemTable (key, value) VALUES ('jetskiStateSync.agentManagerInitState', 'stale')")
+
+        let corp = sampleAccount(id: "corp-1", email: "corp@company.com", projectId: "vertex-prod-1", isGcpTos: true)
+        try SwitchEngine.injectSQLiteState(dbPath: dbURL, account: corp)
+
+        XCTAssertEqual(SwitchEngine.readActiveEmail(fromSQLite: dbURL), "corp@company.com")
+        XCTAssertEqual(SwitchEngine.extractRefreshToken(fromSQLite: dbURL), "1//test-refresh-corp-1")
+        XCTAssertEqual(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'agy.onboarding.lastLoginUsername'"), "corp@company.com")
+        XCTAssertEqual(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'agy.onboarding.lastLoginIsGcpTos'"), "true")
+        XCTAssertNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'jetskiStateSync.agentManagerInitState'"))
+        XCTAssertNotNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.enterprisePreferences'"))
+
+        // Verify authStateWithContextSentinelKey JSON and oauthTokenInfoSentinelKey coexist
+        let oauthB64 = try XCTUnwrap(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.oauthToken'"))
+        let (authKey, authJSONData) = try ProtobufWire.decodeUnifiedStateEntry(base64String: oauthB64, preferredKey: "authStateWithContextSentinelKey")
+        XCTAssertEqual(authKey, "authStateWithContextSentinelKey")
+        let authStr = String(data: authJSONData, encoding: .utf8) ?? ""
+        XCTAssertTrue(authStr.contains("\"signedIn\""))
+        XCTAssertTrue(authStr.contains("vertex-prod-1"))
+
+        // Switch to personal account without project_id and verify enterprisePreferences is cleared
+        let personal = sampleAccount(id: "pers-1", email: "me@gmail.com", projectId: nil, isGcpTos: false)
+        try SwitchEngine.injectSQLiteState(dbPath: dbURL, account: personal)
+        XCTAssertEqual(SwitchEngine.readActiveEmail(fromSQLite: dbURL), "me@gmail.com")
+        XCTAssertNil(conn.querySingleString("SELECT value FROM ItemTable WHERE key = 'antigravityUnifiedStateSync.enterprisePreferences'"))
+    }
+
+    // MARK: - Quota Parsing & Ban Classification Tests
+
+    func testQuotaMergeAndBanClassification() {
+        let summaryJSON: [String: Any] = [
+            "groups": [
+                [
+                    "displayName": "Gemini Pool",
+                    "buckets": [
+                        ["bucketId": "gemini-5h", "window": "5h", "remainingFraction": 0.40, "resetTime": ""],
+                        ["bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 0.85, "resetTime": "2099-01-10T00:00:00Z"]
+                    ]
+                ],
+                [
+                    "displayName": "Claude 3P",
+                    "buckets": [
+                        ["bucketId": "claude-5h", "window": "5h", "remainingFraction": 0.90, "resetTime": "2099-01-01T05:00:00Z"],
+                        ["bucketId": "claude-weekly", "window": "weekly", "remainingFraction": 0.25, "resetTime": "2099-01-08T00:00:00Z"]
+                    ]
+                ]
+            ]
+        ]
+
+        let modelsJSON: [String: Any] = [
+            "models": [
+                "gemini-3.8-flash": [
+                    "displayName": "Gemini 3.8 Flash",
+                    "quotaInfo": ["remainingFraction": 0.40, "resetTime": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))]
+                ],
+                "claude-sonnet-4-6": [
+                    "displayName": "Claude Sonnet 4.6",
+                    "quotaInfo": ["remainingFraction": 0.25, "resetTime": ISO8601DateFormatter().string(from: Date().addingTimeInterval(7200))]
+                ]
+            ]
+        ]
+
+        let merged = QuotaClient.mergeQuotaResponses(summaryJSON: summaryJSON, modelsJSON: modelsJSON)
+        // Bottleneck min(5h, weekly)
+        XCTAssertEqual(merged.effectiveGeminiPercentage ?? -1, 40.0, accuracy: 0.1)
+        XCTAssertEqual(merged.effectiveClaudePercentage ?? -1, 25.0, accuracy: 0.1)
+        XCTAssertEqual(merged.models.count, 2)
+
+        // Ban probe classification
+        XCTAssertEqual(QuotaClient.classifyBanProbeResponse(status: 200, body: "{\"candidates\":[]}"), .notBanned)
+        let banOutcome = QuotaClient.classifyBanProbeResponse(
+            status: 403,
+            body: "{\"error\":{\"message\":\"Violation of Terms of Service\",\"details\":[{\"reason\":\"TOS_VIOLATION\",\"metadata\":{\"appeal_url\":\"https://support.google.com/appeal\"}}]}}"
+        )
+        if case .banned(let info) = banOutcome {
+            XCTAssertEqual(info.code, "TOS_VIOLATION")
+            XCTAssertEqual(info.appealURL, "https://support.google.com/appeal")
+        } else {
+            XCTFail("Expected banned outcome")
+        }
+
+        // Validation challenge must not be misclassified as permanent ban
+        XCTAssertEqual(
+            QuotaClient.classifyBanProbeResponse(status: 403, body: "{\"error\":{\"message\":\"VALIDATION_REQUIRED: please verify your account\"}}"),
+            .unknown
+        )
+    }
+
+    // MARK: - Smart Pick Strategy Tests
+
+    func testSmartPickStrategies() {
+        let freeHigh = sampleAccount(id: "free-high", email: "free@gmail.com", gemini: 95, claude: 90, tier: "FREE", priority: 20, lastUsed: 300)
+        let ultraMid = sampleAccount(id: "ultra-mid", email: "ultra@gmail.com", gemini: 60, claude: 70, tier: "ULTRA", priority: 80, lastUsed: 200)
+        let proIdle = sampleAccount(id: "pro-idle", email: "pro@gmail.com", gemini: 50, claude: 55, tier: "PRO", priority: 60, lastUsed: 10, tags: ["vip"])
+        var bannedAcc = sampleAccount(id: "banned", email: "banned@gmail.com", gemini: 100, claude: 100, tier: "ULTRA", priority: 100)
+        bannedAcc.banned = true
+
+        let pool = [freeHigh, ultraMid, proIdle, bannedAcc]
+
+        let maxPick = SmartPickEngine.pickBest(from: pool, filter: AccountSelectionFilter(strategy: .maxQuota, preferPool: .balanced))
+        XCTAssertEqual(maxPick?.account.id, "free-high")
+
+        let tierPick = SmartPickEngine.pickBest(from: pool, filter: AccountSelectionFilter(strategy: .tierFirst, preferPool: .balanced))
+        XCTAssertEqual(tierPick?.account.id, "ultra-mid")
+
+        let lruPick = SmartPickEngine.pickBest(from: pool, filter: AccountSelectionFilter(strategy: .leastUsed, preferPool: .balanced))
+        XCTAssertEqual(lruPick?.account.id, "pro-idle")
+
+        let tagPick = SmartPickEngine.pickBest(from: pool, filter: AccountSelectionFilter(strategy: .maxQuota, requiredTag: "vip"))
+        XCTAssertEqual(tagPick?.account.id, "pro-idle")
+    }
+
+    // MARK: - Device Fingerprint & OAuth Code Extraction Tests
+
+    func testDeviceFingerprintFormatAndOAuthCodeExtraction() throws {
+        let profile = DeviceFingerprintManager.generateProfile()
+        XCTAssertTrue(profile.machineId.hasPrefix("auth0|user_"))
+        XCTAssertEqual(profile.machineId.count, "auth0|user_".count + 32)
+        XCTAssertTrue(profile.sqmId.hasPrefix("{") && profile.sqmId.hasSuffix("}"))
+
+        let code1 = OAuthClient.extractCode(from: "http://127.0.0.1:54321/oauth-callback?state=abc&code=4%2F0AfJohTest&scope=email")
+        XCTAssertEqual(code1, "4/0AfJohTest")
+
+        let code2 = OAuthClient.extractCode(from: "  4/rawCode123  ")
+        XCTAssertEqual(code2, "4/rawCode123")
+    }
+
+    // MARK: - Telemetry Engine Parsing Tests
+
+    func testTelemetryJSONLParsingAndTPS() {
+        let sampleJSONL = """
+        {"type":"USER_INPUT","source":"USER","created_at":"2026-11-28T10:00:00Z","content":"The user changed setting `Model Selection` from None to Claude Sonnet 4.6."}
+        {"type":"PLANNER_RESPONSE","source":"MODEL","step_index":1,"created_at":"2026-11-28T10:00:01Z","input_tokens":1200,"output_tokens":300,"cache_read_tokens":4800,"thinking":"abcdef12","tool_calls":[{"name":"read_file"}]}
+        {"type":"GENERIC","source":"MODEL","step_index":2,"created_at":"2026-11-28T10:00:04Z"}
+        """
+        let parsed = TelemetryEngine.parseTranscriptJSONL(sampleJSONL, conversationId: "conv-abc", workspaceName: "DemoApp")
+        XCTAssertEqual(parsed.turns.count, 1)
+        XCTAssertEqual(parsed.turns[0].model, "Claude Sonnet 4.6")
+        XCTAssertEqual(parsed.turns[0].durationMs, 3000)
+        XCTAssertEqual(parsed.turns[0].tps, 100.0, accuracy: 0.1)
+        XCTAssertEqual(parsed.turns[0].cacheHitRate, 80.0, accuracy: 0.1)
+        XCTAssertEqual(parsed.toolCalls.count, 1)
+        XCTAssertEqual(parsed.toolCalls[0].1, "read_file")
+    }
+}

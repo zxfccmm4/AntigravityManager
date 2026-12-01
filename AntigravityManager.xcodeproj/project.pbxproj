@@ -1,0 +1,621 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		054BFAF5CC3D22116D357E45 /* DashboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 128439EB85F2536E1B901074 /* DashboardViewController.swift */; };
+		06B25363ED172703EFE61C84 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */; };
+		2261CCFD40562B525247EB18 /* TelemetryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156E62486FE48A85ED24139D /* TelemetryViewController.swift */; };
+		27E62DFA44410211A0D1E376 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 703405EC4D3C76D81DC28B8C /* Assets.xcassets */; };
+		3E9C54DCF6A74FEC4D0808FF /* MacBridgeProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */; };
+		414F132E81FD94CA6F92BBEA /* SettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */; };
+		4A3CEC40CCD4BC3D2792FC21 /* RootSplitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */; };
+		53178AB1E0B42F17DD48651E /* AntigravityCore in Frameworks */ = {isa = PBXBuildFile; productRef = ACFD0900B48972622E837CB5 /* AntigravityCore */; };
+		6752A73BC888A12122EB377C /* BrandMark@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */; };
+		710519CFE32642E6EB32E557 /* MacBridgeProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */; };
+		7113C5468B8B9231BA679017 /* CatalystBridgeAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */; };
+		76240B40C65F0CF95861BD14 /* AccountsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1879971362870233C2A9B1 /* AccountsViewController.swift */; };
+		85EA4D2221B6E755EA87DEEA /* ThemeAndComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */; };
+		88EBE3F0D6FA2852426C6609 /* AddAccountViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */; };
+		8CD9AE47FFC6DEF9E41358BE /* AccountDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */; };
+		8CEECD9C9DA19CCE1ECA2E48 /* MenuBarIconTemplate.png in Resources */ = {isa = PBXBuildFile; fileRef = 34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */; };
+		90F8120636716755217D090B /* MacBridge.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 6B19D240EFA8742B86874183 /* MacBridge.bundle */; platformFilter = maccatalyst; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B02FF58DA7F4EB5ED63D2107 /* MacBridgePrincipal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */; };
+		C181C131CDCB39F60DFCAE71 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78CA410211F3925D40BF73F1 /* AppDelegate.swift */; };
+		C910D6F3E0CEE9FA1B2EDCFC /* MenuBarIconTemplate@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		70C794C75FFE458A73D83D9C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9E55388F6BC7AE130821EF77 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 42B5406810D01E96ACDBC8F7;
+			remoteInfo = MacBridge;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		3E64D7D0B26A55E44395EBF8 /* Embed Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				90F8120636716755217D090B /* MacBridge.bundle in Embed Dependencies */,
+			);
+			name = "Embed Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		128439EB85F2536E1B901074 /* DashboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewController.swift; sourceTree = "<group>"; };
+		156E62486FE48A85ED24139D /* TelemetryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryViewController.swift; sourceTree = "<group>"; };
+		1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeAndComponents.swift; sourceTree = "<group>"; };
+		20567E1248474A520FFB774E /* AntigravityCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AntigravityCore; path = Packages/AntigravityCore; sourceTree = SOURCE_ROOT; };
+		2B1879971362870233C2A9B1 /* AccountsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsViewController.swift; sourceTree = "<group>"; };
+		34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MenuBarIconTemplate.png; sourceTree = "<group>"; };
+		37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewController.swift; sourceTree = "<group>"; };
+		454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBridgePrincipal.swift; sourceTree = "<group>"; };
+		599C68ED2AE88616730E0502 /* AntigravityManager.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AntigravityManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "BrandMark@2x.png"; sourceTree = "<group>"; };
+		6B19D240EFA8742B86874183 /* MacBridge.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacBridge.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		703405EC4D3C76D81DC28B8C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		78CA410211F3925D40BF73F1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountViewController.swift; sourceTree = "<group>"; };
+		9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalystBridgeAdapter.swift; sourceTree = "<group>"; };
+		A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "MenuBarIconTemplate@2x.png"; sourceTree = "<group>"; };
+		AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDetailViewController.swift; sourceTree = "<group>"; };
+		AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootSplitViewController.swift; sourceTree = "<group>"; };
+		DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBridgeProtocol.swift; sourceTree = "<group>"; };
+		F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D4C2C2829FDCBF4D7271BB18 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53178AB1E0B42F17DD48651E /* AntigravityCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		30B86298179CB6F2E7AC481A /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				1A6AB3365A41BA0771977B10 /* ThemeAndComponents.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		3D78DFBCCB8F7B799F0E685B /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				20567E1248474A520FFB774E /* AntigravityCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		404F219B640143FA093CB3E8 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				37D7C48E074EDD561343EAD6 /* SettingsViewController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		421C0EAEC1BB5D15CFBA0DA8 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				9D77FE9B9C64C52B932DBA5D /* Accounts */,
+				8DEB948216B9E435FF3F2A7B /* Dashboard */,
+				404F219B640143FA093CB3E8 /* Settings */,
+				C982555A5A52099B45153F9C /* Telemetry */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		52D86EF81FCF3DBA6D69563A /* MacBridge */ = {
+			isa = PBXGroup;
+			children = (
+				454206A5320B5396CE21ADD4 /* MacBridgePrincipal.swift */,
+			);
+			path = MacBridge;
+			sourceTree = "<group>";
+		};
+		779778E6232B72EFFFC9BEA6 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				DAA550C8321C3DA0D3B14FCF /* MacBridgeProtocol.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		8DEB948216B9E435FF3F2A7B /* Dashboard */ = {
+			isa = PBXGroup;
+			children = (
+				128439EB85F2536E1B901074 /* DashboardViewController.swift */,
+			);
+			path = Dashboard;
+			sourceTree = "<group>";
+		};
+		8F30A45EA3FD4B82806B55F6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				599C68ED2AE88616730E0502 /* AntigravityManager.app */,
+				6B19D240EFA8742B86874183 /* MacBridge.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9D77FE9B9C64C52B932DBA5D /* Accounts */ = {
+			isa = PBXGroup;
+			children = (
+				AB1802B9F400A2691C69C781 /* AccountDetailViewController.swift */,
+				2B1879971362870233C2A9B1 /* AccountsViewController.swift */,
+				999BDE2471D24EEDE918C471 /* AddAccountViewController.swift */,
+			);
+			path = Accounts;
+			sourceTree = "<group>";
+		};
+		A1198ECD21868F85CB710E75 /* Application */ = {
+			isa = PBXGroup;
+			children = (
+				78CA410211F3925D40BF73F1 /* AppDelegate.swift */,
+				9A5C4B4D1A63C91667AB1699 /* CatalystBridgeAdapter.swift */,
+				AB4392CAA9BFA96E253E5320 /* RootSplitViewController.swift */,
+				F3B1711BE8C24C7D9C75D761 /* SceneDelegate.swift */,
+			);
+			path = Application;
+			sourceTree = "<group>";
+		};
+		C982555A5A52099B45153F9C /* Telemetry */ = {
+			isa = PBXGroup;
+			children = (
+				156E62486FE48A85ED24139D /* TelemetryViewController.swift */,
+			);
+			path = Telemetry;
+			sourceTree = "<group>";
+		};
+		CD7450A8EBE8EEFCB432B86C = {
+			isa = PBXGroup;
+			children = (
+				F2C45D83E5C7F77A883A9307 /* App */,
+				52D86EF81FCF3DBA6D69563A /* MacBridge */,
+				3D78DFBCCB8F7B799F0E685B /* Packages */,
+				F31117414797D7CDE164BB2F /* Resources */,
+				779778E6232B72EFFFC9BEA6 /* Shared */,
+				8F30A45EA3FD4B82806B55F6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F2C45D83E5C7F77A883A9307 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				703405EC4D3C76D81DC28B8C /* Assets.xcassets */,
+				A1198ECD21868F85CB710E75 /* Application */,
+				30B86298179CB6F2E7AC481A /* DesignSystem */,
+				421C0EAEC1BB5D15CFBA0DA8 /* Features */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F31117414797D7CDE164BB2F /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5AB8064F2FC37D10F1A51115 /* BrandMark@2x.png */,
+				34030C78287ADE42E0B09A7B /* MenuBarIconTemplate.png */,
+				A8CDC44E63603DF0563862EA /* MenuBarIconTemplate@2x.png */,
+			);
+			name = Resources;
+			path = MacBridge/Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		34D7B430F4832EE79F7E310C /* AntigravityManager */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1CA481D0078009546F72EB71 /* Build configuration list for PBXNativeTarget "AntigravityManager" */;
+			buildPhases = (
+				33E3037CE2993DA0FD62CBAF /* Sources */,
+				DD92B2350063BEF2A5AE8E9C /* Resources */,
+				D4C2C2829FDCBF4D7271BB18 /* Frameworks */,
+				3E64D7D0B26A55E44395EBF8 /* Embed Dependencies */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1B7ED96F89D72F993CCF12AC /* PBXTargetDependency */,
+			);
+			name = AntigravityManager;
+			packageProductDependencies = (
+				ACFD0900B48972622E837CB5 /* AntigravityCore */,
+			);
+			productName = AntigravityManager;
+			productReference = 599C68ED2AE88616730E0502 /* AntigravityManager.app */;
+			productType = "com.apple.product-type.application";
+		};
+		42B5406810D01E96ACDBC8F7 /* MacBridge */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 978A1422387B1380EBDDCD4D /* Build configuration list for PBXNativeTarget "MacBridge" */;
+			buildPhases = (
+				D1FEB58A66F2C3B4C5DBD880 /* Sources */,
+				189089F0C7A652A57DB6048B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MacBridge;
+			packageProductDependencies = (
+			);
+			productName = MacBridge;
+			productReference = 6B19D240EFA8742B86874183 /* MacBridge.bundle */;
+			productType = "com.apple.product-type.bundle";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9E55388F6BC7AE130821EF77 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 6632DF0235AEE2B0B0FC5162 /* Build configuration list for PBXProject "AntigravityManager" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = CD7450A8EBE8EEFCB432B86C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4A4151C5E0EB18C0FDD66411 /* XCLocalSwiftPackageReference "Packages/AntigravityCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8F30A45EA3FD4B82806B55F6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42B5406810D01E96ACDBC8F7 /* MacBridge */,
+				34D7B430F4832EE79F7E310C /* AntigravityManager */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		189089F0C7A652A57DB6048B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6752A73BC888A12122EB377C /* BrandMark@2x.png in Resources */,
+				8CEECD9C9DA19CCE1ECA2E48 /* MenuBarIconTemplate.png in Resources */,
+				C910D6F3E0CEE9FA1B2EDCFC /* MenuBarIconTemplate@2x.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD92B2350063BEF2A5AE8E9C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				27E62DFA44410211A0D1E376 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		33E3037CE2993DA0FD62CBAF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8CD9AE47FFC6DEF9E41358BE /* AccountDetailViewController.swift in Sources */,
+				76240B40C65F0CF95861BD14 /* AccountsViewController.swift in Sources */,
+				88EBE3F0D6FA2852426C6609 /* AddAccountViewController.swift in Sources */,
+				C181C131CDCB39F60DFCAE71 /* AppDelegate.swift in Sources */,
+				7113C5468B8B9231BA679017 /* CatalystBridgeAdapter.swift in Sources */,
+				054BFAF5CC3D22116D357E45 /* DashboardViewController.swift in Sources */,
+				710519CFE32642E6EB32E557 /* MacBridgeProtocol.swift in Sources */,
+				4A3CEC40CCD4BC3D2792FC21 /* RootSplitViewController.swift in Sources */,
+				06B25363ED172703EFE61C84 /* SceneDelegate.swift in Sources */,
+				414F132E81FD94CA6F92BBEA /* SettingsViewController.swift in Sources */,
+				2261CCFD40562B525247EB18 /* TelemetryViewController.swift in Sources */,
+				85EA4D2221B6E755EA87DEEA /* ThemeAndComponents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D1FEB58A66F2C3B4C5DBD880 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B02FF58DA7F4EB5ED63D2107 /* MacBridgePrincipal.swift in Sources */,
+				3E9C54DCF6A74FEC4D0808FF /* MacBridgeProtocol.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1B7ED96F89D72F993CCF12AC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = maccatalyst;
+			target = 42B5406810D01E96ACDBC8F7 /* MacBridge */;
+			targetProxy = 70C794C75FFE458A73D83D9C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1F83F655C1ADACE31C339F74 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MacBridge/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.MacBridge;
+				SDKROOT = macosx;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Release;
+		};
+		846F0846212A5A87302A01C6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/AntigravityManager.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.AntigravityManager;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8B5973DC718DEECD796DCB09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/AntigravityManager.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.AntigravityManager;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8FEB29939A53DA91EEE7CF1B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		A48131C0D1D0272AD086EBB3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AD_HOC_CODE_SIGNING_ALLOWED = YES;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		AB51D4C7F3947BDC731A3396 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MacBridge/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antigravity.swift.MacBridge;
+				SDKROOT = macosx;
+				WRAPPER_EXTENSION = bundle;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1CA481D0078009546F72EB71 /* Build configuration list for PBXNativeTarget "AntigravityManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				846F0846212A5A87302A01C6 /* Debug */,
+				8B5973DC718DEECD796DCB09 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6632DF0235AEE2B0B0FC5162 /* Build configuration list for PBXProject "AntigravityManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8FEB29939A53DA91EEE7CF1B /* Debug */,
+				A48131C0D1D0272AD086EBB3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		978A1422387B1380EBDDCD4D /* Build configuration list for PBXNativeTarget "MacBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB51D4C7F3947BDC731A3396 /* Debug */,
+				1F83F655C1ADACE31C339F74 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		4A4151C5E0EB18C0FDD66411 /* XCLocalSwiftPackageReference "Packages/AntigravityCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AntigravityCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		ACFD0900B48972622E837CB5 /* AntigravityCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AntigravityCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9E55388F6BC7AE130821EF77 /* Project object */;
+}
