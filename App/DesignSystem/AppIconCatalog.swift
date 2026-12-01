@@ -9,18 +9,30 @@ enum AppIconResolver {
     private static var runtimeCache: [String: NSImage] = [:]
 
     static func icon(for host: TargetHost) -> NSImage? {
+        let raw: NSImage?
         switch host {
         case .app:
-            return liveAppIcon(candidates: ["/Applications/Antigravity.app"]) ?? NSImage(named: "HostIconApp")
+            raw = liveAppIcon(candidates: ["/Applications/Antigravity.app"]) ?? NSImage(named: "HostIconApp")
         case .ide:
-            return liveAppIcon(candidates: ["/Applications/Antigravity IDE.app"]) ?? NSImage(named: "HostIconIDE")
+            raw = liveAppIcon(candidates: ["/Applications/Antigravity IDE.app"]) ?? NSImage(named: "HostIconIDE")
         case .plugin:
-            return liveAppIcon(candidates: ["/Applications/Cursor.app", "/Applications/Visual Studio Code.app"]) ?? NSImage(named: "HostIconACP")
+            raw = liveAppIcon(candidates: ["/Applications/Cursor.app", "/Applications/Visual Studio Code.app"]) ?? NSImage(named: "HostIconACP")
         case .agy:
-            return NSImage(named: "HostIconCLI") ?? liveAppIcon(candidates: ["/System/Applications/Utilities/Terminal.app"])
+            raw = NSImage(named: "HostIconCLI") ?? liveAppIcon(candidates: ["/System/Applications/Utilities/Terminal.app"])
         case .all:
-            return NSImage(named: "HostIconApp")
+            raw = NSImage(named: "HostIconApp")
         }
+        return normalizedIcon(raw)
+    }
+
+    private static func normalizedIcon(_ image: NSImage?) -> NSImage? {
+        guard let image else { return nil }
+        if image.size == NSSize(width: 32, height: 32) {
+            return image
+        }
+        let copy = (image.copy() as? NSImage) ?? image
+        copy.size = NSSize(width: 32, height: 32)
+        return copy
     }
 
     private static func liveAppIcon(candidates: [String]) -> NSImage? {
@@ -32,8 +44,9 @@ enum AppIconResolver {
                     return cached
                 }
                 let img = NSWorkspace.shared.icon(forFile: resolved)
-                runtimeCache[resolved] = img
-                return img
+                let normalized = normalizedIcon(img) ?? img
+                runtimeCache[resolved] = normalized
+                return normalized
             }
         }
         return nil

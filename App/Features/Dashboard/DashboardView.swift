@@ -280,6 +280,7 @@ struct DashboardView: View {
                         )
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(.blue)
                     .controlSize(.regular)
                     .disabled(rec == nil || store.switchingHost != nil)
                 }

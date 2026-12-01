@@ -302,7 +302,7 @@ struct LiquidGlassQuickDock: View {
                 .foregroundStyle(canSmartSwitch ? Color.white : Color.secondary)
                 .glassEffect(
                     canSmartSwitch
-                        ? .regular.tint(.accentColor).interactive()
+                        ? .regular.tint(.blue).interactive()
                         : .regular,
                     in: .capsule
                 )

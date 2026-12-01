@@ -127,14 +127,17 @@ private struct WindowQuotaRow: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .foregroundStyle(healthColor ?? .secondary)
-                .frame(width: compact ? 33 : 36, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: compact ? 36 : 40, alignment: .trailing)
 
             Text(AppFormatters.countdown(fromISO: resetISO) ?? "—")
                 .font(.system(size: compact ? 10 : 10.5, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: compact ? 42 : 48, alignment: .trailing)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: compact ? 42 : 48, alignment: .trailing)
         }
     }
 }
