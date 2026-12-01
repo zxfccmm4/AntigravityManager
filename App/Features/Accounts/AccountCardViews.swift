@@ -101,6 +101,7 @@ struct AccountTableRowView: View {
     let account: Account
     let activeHosts: [TargetHost]
     let isSelected: Bool
+    var isFocused: Bool = false
     let narrowMode: Bool
     let onSelect: () -> Void
 
@@ -212,9 +213,9 @@ struct AccountTableRowView: View {
         .frame(height: 54)
         .background(rowBackground)
         .overlay(alignment: .leading) {
-            if isSelected {
+            if isSelected || isFocused {
                 Rectangle()
-                    .fill(AppleTokens.primaryActionFill(colorScheme))
+                    .fill(isSelected ? AppleTokens.primaryActionFill(colorScheme) : AppleTokens.geminiTint)
                     .frame(width: 2.5)
             }
         }
@@ -228,6 +229,7 @@ struct AccountTableRowView: View {
 
     private var rowBackground: Color {
         if isSelected { return AppleTokens.selectedSurface(colorScheme) }
+        if isFocused { return AppleTokens.selectedSurface(colorScheme).opacity(0.72) }
         if isHovered { return AppleTokens.hoverSurface(colorScheme) }
         return Color.clear
     }
@@ -242,6 +244,7 @@ struct AccountGridCardView: View {
     let account: Account
     let activeHosts: [TargetHost]
     let isSelected: Bool
+    var isFocused: Bool = false
     let onOpenDetail: () -> Void
 
     private var isRefreshing: Bool {
@@ -258,7 +261,7 @@ struct AccountGridCardView: View {
             cornerRadius: 12,
             padding: EdgeInsets(top: 14, leading: 15, bottom: 12, trailing: 15),
             interactive: true,
-            isSelected: isSelected
+            isSelected: isSelected || isFocused
         ) {
             VStack(alignment: .leading, spacing: 11) {
                 // Header: Identity + Tier + Refresh

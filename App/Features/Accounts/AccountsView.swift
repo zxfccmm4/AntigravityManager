@@ -30,7 +30,9 @@ struct AccountsView: View {
     @State private var filterScope: FilterScope = .all
     @State private var sortOrder: AccountSortOrder = .quotaDesc
     @State private var displayMode: DisplayMode = .list
+    @State private var focusedAccountId: String?
     @State private var selectedAccountId: String?
+    @FocusState private var isListFocused: Bool
 
     private var filteredAccounts: [Account] {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -52,6 +54,14 @@ struct AccountsView: View {
         return SmartPickEngine.sort(filtered, by: sortOrder, preference: store.config.defaultPoolPreference)
     }
 
+    private var activeKeyboardAccount: Account? {
+        if let id = focusedAccountId ?? selectedAccountId,
+           let acc = filteredAccounts.first(where: { $0.id == id }) {
+            return acc
+        }
+        return nil
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let totalWidth = proxy.size.width
@@ -60,21 +70,50 @@ struct AccountsView: View {
             let isTableNarrow = listWidth < 660
 
             HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    if !store.accounts.isEmpty {
-                        controlsHeaderBar
-                        HairlineDivider()
-                    }
+                ScrollViewReader { scrollProxy in
+                    VStack(spacing: 0) {
+                        if !store.accounts.isEmpty {
+                            controlsHeaderBar
+                            HairlineDivider()
+                        }
 
-                    if filteredAccounts.isEmpty {
-                        emptyStateView
-                    } else if displayMode == .list {
-                        accountTableList(narrow: isTableNarrow)
-                    } else {
-                        accountGridCanvas
+                        if filteredAccounts.isEmpty {
+                            emptyStateView
+                        } else if displayMode == .list {
+                            accountTableList(narrow: isTableNarrow)
+                        } else {
+                            accountGridCanvas
+                        }
+
+                        if !filteredAccounts.isEmpty && listWidth >= 520 {
+                            keyboardShortcutHintBar
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .focusable(true)
+                    .focusEffectDisabled(true)
+                    .focused($isListFocused)
+                    .onKeyPress(.upArrow) {
+                        moveFocus(delta: -1, scrollProxy: scrollProxy)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) {
+                        moveFocus(delta: 1, scrollProxy: scrollProxy)
+                        return .handled
+                    }
+                    .onKeyPress(.space) {
+                        toggleInspectorForFocused()
+                        return .handled
+                    }
+                    .onKeyPress(.return) {
+                        openInspectorForFocused()
+                        return .handled
+                    }
+                    .onKeyPress(.escape) {
+                        handleEscape()
+                        return .handled
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if let selectedId = selectedAccountId {
                     AccountInspectorView(accountId: selectedId) {
@@ -96,17 +135,127 @@ struct AccountsView: View {
                 }
             }
         }
+        .background {
+            keyboardShortcutBridge
+        }
         .navigationTitle("账号")
         .searchable(text: $searchQuery, placement: .toolbar, prompt: "搜索邮箱或标签")
         .onAppear {
             consumePendingDetailNavigation()
+            if focusedAccountId == nil, let first = filteredAccounts.first {
+                focusedAccountId = first.id
+            }
+            isListFocused = true
         }
         .onChange(of: store.selectedAccountDetailId) { _, _ in
             consumePendingDetailNavigation()
         }
+        .onChange(of: filteredAccounts.map(\.id)) { _, ids in
+            if let current = focusedAccountId, !ids.contains(current) {
+                focusedAccountId = ids.first
+            } else if focusedAccountId == nil {
+                focusedAccountId = ids.first
+            }
+        }
         .onDisappear {
             onRequestNarrowSidebarCollapse(false)
         }
+    }
+
+    // MARK: - Hidden Option+Key Shortcut Bridge (Zero Conflict with Global ⌘1–⌘4 Navigation)
+
+    private var keyboardShortcutBridge: some View {
+        Group {
+            Button("") { triggerKeyboardHostSwitch(.app) }
+                .keyboardShortcut("1", modifiers: .option)
+            Button("") { triggerKeyboardHostSwitch(.ide) }
+                .keyboardShortcut("2", modifiers: .option)
+            Button("") { triggerKeyboardHostSwitch(.plugin) }
+                .keyboardShortcut("3", modifiers: .option)
+            Button("") { triggerKeyboardHostSwitch(.agy) }
+                .keyboardShortcut("4", modifiers: .option)
+            Button("") { triggerKeyboardHostSwitch(.all) }
+                .keyboardShortcut("0", modifiers: .option)
+            Button("") { triggerKeyboardRefreshFocused() }
+                .keyboardShortcut("r", modifiers: .option)
+        }
+        .labelsHidden()
+        .frame(width: 0, height: 0)
+        .opacity(0.001)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - Keyboard Actions
+
+    private func moveFocus(delta: Int, scrollProxy: ScrollViewProxy) {
+        let items = filteredAccounts
+        guard !items.isEmpty else { return }
+
+        let nextId: String
+        if let current = focusedAccountId ?? selectedAccountId,
+           let idx = items.firstIndex(where: { $0.id == current }) {
+            let clamped = min(max(idx + delta, 0), items.count - 1)
+            nextId = items[clamped].id
+        } else {
+            nextId = (delta >= 0 ? items.first : items.last)!.id
+        }
+
+        focusedAccountId = nextId
+        if selectedAccountId != nil {
+            selectedAccountId = nextId
+        }
+        withAnimation(.easeOut(duration: 0.14)) {
+            scrollProxy.scrollTo(nextId, anchor: .center)
+        }
+    }
+
+    private func toggleInspectorForFocused() {
+        guard let targetId = focusedAccountId ?? filteredAccounts.first?.id else { return }
+        focusedAccountId = targetId
+        withAnimation(.easeOut(duration: 0.16)) {
+            selectedAccountId = (selectedAccountId == targetId) ? nil : targetId
+        }
+    }
+
+    private func openInspectorForFocused() {
+        guard let targetId = focusedAccountId ?? filteredAccounts.first?.id else { return }
+        focusedAccountId = targetId
+        withAnimation(.easeOut(duration: 0.16)) {
+            selectedAccountId = targetId
+        }
+    }
+
+    private func handleEscape() {
+        if selectedAccountId != nil {
+            closeInspector()
+        } else if !searchQuery.isEmpty || filterScope != .all {
+            searchQuery = ""
+            filterScope = .all
+        }
+    }
+
+    private func triggerKeyboardHostSwitch(_ target: TargetHost) {
+        guard let acc = activeKeyboardAccount else {
+            store.showToast("请先用 ↑↓ 或点击选中一个账号", symbol: "keyboard", tone: .info)
+            return
+        }
+        if let reason = acc.restrictionReason {
+            store.showToast("无法切换：\(reason)", symbol: "exclamationmark.triangle.fill", tone: .warning)
+            return
+        }
+        if target != .all, store.hostStatus(for: target)?.installed != true {
+            store.showToast("未检测到 \(target.fullTitle)，可在「设置」指定路径", symbol: "exclamationmark.circle", tone: .warning)
+            return
+        }
+        guard store.switchingHost == nil else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        Task { await store.switchAccount(id: acc.id, target: target) }
+    }
+
+    private func triggerKeyboardRefreshFocused() {
+        guard let acc = activeKeyboardAccount else { return }
+        guard !store.refreshingAccountIds.contains(acc.id) else { return }
+        Task { await store.refreshQuota(accountId: acc.id) }
     }
 
     // MARK: - Top Filter & View Switcher Bar (Search Stays in Toolbar, Zero Overflow)
@@ -243,7 +392,6 @@ struct AccountsView: View {
 
     private func accountTableList(narrow: Bool) -> some View {
         VStack(spacing: 0) {
-            // Sticky Column Header
             HStack(spacing: 12) {
                 Text("账号与等级 (\(filteredAccounts.count))")
                     .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
@@ -278,13 +426,18 @@ struct AccountsView: View {
                             account: acc,
                             activeHosts: store.activeHosts(for: acc),
                             isSelected: selectedAccountId == acc.id,
+                            isFocused: focusedAccountId == acc.id,
                             narrowMode: narrow,
                             onSelect: {
+                                focusedAccountId = acc.id
+                                isListFocused = true
                                 withAnimation(.easeOut(duration: 0.16)) {
                                     selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
                                 }
                             }
                         )
+                        .id(acc.id)
+
                         HairlineDivider()
                             .padding(.leading, 52)
                     }
@@ -308,17 +461,66 @@ struct AccountsView: View {
                         account: acc,
                         activeHosts: store.activeHosts(for: acc),
                         isSelected: selectedAccountId == acc.id,
+                        isFocused: focusedAccountId == acc.id,
                         onOpenDetail: {
+                            focusedAccountId = acc.id
+                            isListFocused = true
                             withAnimation(.easeOut(duration: 0.16)) {
                                 selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
                             }
                         }
                     )
+                    .id(acc.id)
                 }
             }
             .padding(20)
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+
+    // MARK: - Subtle Linear/Raycast Keyboard Shortcut Hint Strip
+
+    private var keyboardShortcutHintBar: some View {
+        VStack(spacing: 0) {
+            HairlineDivider()
+            HStack(spacing: 12) {
+                keyHint(keys: "↑↓", label: "选择")
+                keyHint(keys: "Space", label: "检查器")
+                keyHint(keys: "⌥1–4", label: "直切 App/IDE/ACP/CLI")
+                keyHint(keys: "⌥0", label: "全部热切")
+                keyHint(keys: "⌥R", label: "刷新")
+                if selectedAccountId != nil {
+                    keyHint(keys: "Esc", label: "收起")
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 26)
+            .background(AppleTokens.canvasBackground(colorScheme))
+        }
+    }
+
+    private func keyHint(keys: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(keys)
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4.5)
+                .padding(.vertical, 1.5)
+                .background(
+                    AppleTokens.elevatedSurface(colorScheme),
+                    in: RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .strokeBorder(AppleTokens.subtleHairline(colorScheme), lineWidth: 0.6)
+                )
+            Text(label)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     // MARK: - Empty States (Always Preserves Filter Bar When Filtered)
@@ -382,11 +584,13 @@ struct AccountsView: View {
             selectedAccountId = nil
         }
         onRequestNarrowSidebarCollapse(false)
+        isListFocused = true
     }
 
     private func consumePendingDetailNavigation() {
         if let pendingId = store.selectedAccountDetailId {
             store.selectedAccountDetailId = nil
+            focusedAccountId = pendingId
             selectedAccountId = pendingId
         }
     }

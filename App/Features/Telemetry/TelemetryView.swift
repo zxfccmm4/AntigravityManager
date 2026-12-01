@@ -83,9 +83,9 @@ struct TelemetryView: View {
 
             Menu {
                 ForEach(TelemetryPosterTheme.allCases) { theme in
-                    Button("导出 \(theme.rawValue) 海报 (1280×720)") {
+                    Button("导出 \(theme.rawValue) 海报 (1280×720@2x)") {
                         if TelemetryReportExporter.copyAndSavePoster(snapshot: snapshot, theme: theme) {
-                            store.showToast("已复制 1280×720 遥测海报到剪贴板", symbol: "photo.fill", tone: .success)
+                            store.showToast("已复制 Retina 遥测海报到剪贴板", symbol: "photo.fill", tone: .success)
                         }
                     }
                 }
