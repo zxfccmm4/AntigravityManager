@@ -251,38 +251,107 @@ final class AntigravityCoreTests: XCTestCase {
 
     private final class MockSystemEnvironment: SystemEnvironmentProtocol {
         struct State: Sendable {
-            var terminatedPIDs: [[Int32]] = []
+            var terminatedPIDs: [(pids: [Int32], force: Bool)] = []
+            var gracefulQuits: [String] = []
+            var forceTerminates: [String] = []
             var launchedApps: [String] = []
             var keychainWrites: [(service: String, account: String)] = []
-            var lsLookupCount = 0
+            var lsPIDs: [Int32] = [1001]
+            var appPIDs: [Int32] = [500]
+            var workspaceRunning: Bool = true
+            var lsPollsAfterKill: Int = 0
+            var lsRespawnAfterPolls: Int? = 2
+            var gracefulQuitSucceeds: Bool = true
+            var forceQuitClearsApp: Bool = true
+            var launchSucceedsOnAttempt: Int = 1
+            var launchObservedRunningAppBeforeLaunch: Bool = false
         }
 
-        private let state = Mutex(State())
+        private let state: Mutex<State>
+
+        init(_ configure: (inout State) -> Void = { _ in }) {
+            var initial = State()
+            configure(&initial)
+            self.state = Mutex(initial)
+        }
 
         func runCommand(_ executable: String, arguments: [String], stdin: String?) async -> ProcessExecutionResult {
             ProcessExecutionResult(exitCode: 0, stdout: "", stderr: "")
         }
 
         func findProcessPIDs(matchingPattern pattern: String) async -> [Int32] {
-            if pattern.contains("language_server") {
-                return state.withLock { st in
-                    st.lsLookupCount += 1
-                    return st.lsLookupCount == 1 ? [1001] : [2002]
+            state.withLock { st in
+                if pattern.contains("language_server") {
+                    if st.lsPIDs.isEmpty, let respawnTarget = st.lsRespawnAfterPolls {
+                        st.lsPollsAfterKill += 1
+                        if st.lsPollsAfterKill >= respawnTarget {
+                            st.lsPIDs = [2002]
+                        }
+                    }
+                    return st.lsPIDs
                 }
+                if pattern.contains("Antigravity") {
+                    return st.appPIDs
+                }
+                return []
             }
-            if pattern == "Antigravity.app" {
-                return [500]
-            }
-            return []
         }
 
         func terminateProcesses(pids: [Int32], force: Bool) async {
-            state.withLock { $0.terminatedPIDs.append(pids) }
+            state.withLock { st in
+                st.terminatedPIDs.append((pids, force))
+                let set = Set(pids)
+                st.lsPIDs.removeAll { set.contains($0) }
+                if force {
+                    st.appPIDs.removeAll { set.contains($0) }
+                    if st.appPIDs.isEmpty {
+                        st.workspaceRunning = false
+                    }
+                }
+            }
+        }
+
+        func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool {
+            state.withLock { st in
+                st.gracefulQuits.append(appName)
+                if st.gracefulQuitSucceeds {
+                    st.appPIDs = []
+                    st.lsPIDs = []
+                    st.workspaceRunning = false
+                }
+                return true
+            }
+        }
+
+        func forceTerminateApplication(appName: String, bundleIdentifier: String?) async {
+            state.withLock { st in
+                st.forceTerminates.append(appName)
+                if st.forceQuitClearsApp {
+                    st.workspaceRunning = false
+                }
+            }
+        }
+
+        func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool {
+            state.withLock { $0.workspaceRunning }
+        }
+
+        func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL? {
+            URL(fileURLWithPath: "/Applications/\(appName).app", isDirectory: true)
         }
 
         func launchApplication(named appName: String) async -> Bool {
-            state.withLock { $0.launchedApps.append(appName) }
-            return true
+            state.withLock { st in
+                if st.workspaceRunning || !st.appPIDs.isEmpty {
+                    st.launchObservedRunningAppBeforeLaunch = true
+                }
+                st.launchedApps.append(appName)
+                if st.launchedApps.count >= st.launchSucceedsOnAttempt {
+                    st.appPIDs = [9001]
+                    st.workspaceRunning = true
+                }
+                return true
+            }
         }
 
         func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool {
@@ -298,7 +367,21 @@ final class AntigravityCoreTests: XCTestCase {
         }
     }
 
-    func testAsyncHotSwitchRestartsOnlyLanguageServerAndWritesState() async throws {
+    private var fastTiming: SwitchTimingConfiguration {
+        SwitchTimingConfiguration(
+            pollIntervalMs: 5,
+            languageServerExitTimeoutMs: 40,
+            languageServerForceKillAfterMs: 25,
+            languageServerRespawnTimeoutMs: 120,
+            gracefulQuitTimeoutMs: 40,
+            forceKillWaitTimeoutMs: 40,
+            postExitSettleMs: 5,
+            launchVerifyTimeoutMs: 30,
+            launchRetryDelayMs: 5
+        )
+    }
+
+    func testAsyncHotSwitchWaitsPastCooldownAndRestartsOnlyLanguageServer() async throws {
         let home = try makeTempDir()
         let storeDir = home.appendingPathComponent(".antigravity_manager_swift", isDirectory: true)
         let appStorage = home.appendingPathComponent("Library/Application Support/Antigravity/User/globalStorage", isDirectory: true)
@@ -312,15 +395,54 @@ final class AntigravityCoreTests: XCTestCase {
         let acc = sampleAccount(id: "hot-1", email: "hot@gmail.com")
         try await store.saveAccount(acc)
 
-        let mockSystem = MockSystemEnvironment()
-        let switcher = HostSwitchService(store: store, system: mockSystem, homeDirectory: home)
+        // Simulate Antigravity 2.x's 2s RESTART_COOLDOWN_MS (several empty polls before new LS appears).
+        let mockSystem = MockSystemEnvironment {
+            $0.lsRespawnAfterPolls = 6
+        }
+        let switcher = HostSwitchService(store: store, system: mockSystem, homeDirectory: home, timing: fastTiming)
         _ = try await switcher.switchAccount(id: acc.id, target: .app, forceRestart: false)
 
         let sysState = mockSystem.snapshot()
-        XCTAssertEqual(sysState.terminatedPIDs, [[1001]])
-        XCTAssertTrue(sysState.launchedApps.isEmpty, "Hot switch should not relaunch full app when language_server respawns")
+        XCTAssertEqual(sysState.terminatedPIDs.map(\.pids), [[1001]])
+        XCTAssertEqual(sysState.terminatedPIDs.map(\.force), [false])
+        XCTAssertTrue(sysState.gracefulQuits.isEmpty, "Hot switch should not quit full app when LS respawns")
+        XCTAssertTrue(sysState.launchedApps.isEmpty, "Hot switch should not relaunch full app when LS respawns")
         XCTAssertEqual(sysState.keychainWrites.first?.service, "gemini")
         XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "hot@gmail.com")
+    }
+
+    func testFallbackCleanRestartEscalatesStubbornAppAndLaunchesOnlyAfterZeroProcesses() async throws {
+        let home = try makeTempDir()
+        let storeDir = home.appendingPathComponent(".antigravity_manager_swift", isDirectory: true)
+        let appStorage = home.appendingPathComponent("Library/Application Support/Antigravity/User/globalStorage", isDirectory: true)
+        try FileManager.default.createDirectory(at: appStorage, withIntermediateDirectories: true)
+
+        let dbURL = appStorage.appendingPathComponent("state.vscdb")
+        let conn = try SQLiteConnection(path: dbURL.path, readOnly: false)
+        try conn.execute("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
+
+        let store = try AccountStore(baseURL: storeDir)
+        let acc = sampleAccount(id: "fallback-1", email: "fallback@gmail.com")
+        try await store.saveAccount(acc)
+
+        // Simulate: LS does NOT respawn (e.g. hit MAX_RESTARTS=3), graceful quit is blocked
+        // (e.g. Confirm Quit dialog), and first launch attempt races so retry brings app up.
+        let mockSystem = MockSystemEnvironment {
+            $0.lsRespawnAfterPolls = nil
+            $0.gracefulQuitSucceeds = false
+            $0.launchSucceedsOnAttempt = 2
+        }
+        let switcher = HostSwitchService(store: store, system: mockSystem, homeDirectory: home, timing: fastTiming)
+        _ = try await switcher.switchAccount(id: acc.id, target: .app, forceRestart: false)
+
+        let sysState = mockSystem.snapshot()
+        XCTAssertEqual(sysState.gracefulQuits, ["Antigravity"])
+        XCTAssertEqual(sysState.forceTerminates, ["Antigravity"])
+        XCTAssertTrue(sysState.terminatedPIDs.contains(where: { $0.force && $0.pids.contains(500) }))
+        XCTAssertFalse(sysState.launchObservedRunningAppBeforeLaunch, "Must never launch while old processes are still alive")
+        XCTAssertEqual(sysState.launchedApps, ["Antigravity", "Antigravity"])
+        XCTAssertTrue(sysState.workspaceRunning)
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "fallback@gmail.com")
     }
 
     func testLocalOAuthCallbackServerCancellation() async throws {

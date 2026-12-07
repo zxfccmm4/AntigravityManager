@@ -34,10 +34,33 @@ public protocol SystemEnvironmentProtocol: Sendable {
     func runCommand(_ executable: String, arguments: [String], stdin: String?) async -> ProcessExecutionResult
     func findProcessPIDs(matchingPattern pattern: String) async -> [Int32]
     func terminateProcesses(pids: [Int32], force: Bool) async
+    func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool
+    func forceTerminateApplication(appName: String, bundleIdentifier: String?) async
+    func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool
+    func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL?
     func launchApplication(named appName: String) async -> Bool
     func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool
     func openFolderInFinder(_ path: String) async
     func openURLInBrowser(_ url: URL) async
+}
+
+public extension SystemEnvironmentProtocol {
+    func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool { false }
+    func forceTerminateApplication(appName: String, bundleIdentifier: String?) async {}
+    func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool { false }
+    func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL? {
+        let fm = FileManager.default
+        let systemPath = "/Applications/\(appName).app"
+        if fm.fileExists(atPath: systemPath) {
+            return URL(fileURLWithPath: systemPath, isDirectory: true)
+        }
+        let userPath = UserEnvironment.homeDirectoryURL
+            .appendingPathComponent("Applications/\(appName).app", isDirectory: true)
+        if fm.fileExists(atPath: userPath.path) {
+            return userPath
+        }
+        return nil
+    }
 }
 
 public struct NoOpSystemEnvironment: SystemEnvironmentProtocol {
@@ -49,6 +72,10 @@ public struct NoOpSystemEnvironment: SystemEnvironmentProtocol {
 
     public func findProcessPIDs(matchingPattern pattern: String) async -> [Int32] { [] }
     public func terminateProcesses(pids: [Int32], force: Bool) async {}
+    public func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool { false }
+    public func forceTerminateApplication(appName: String, bundleIdentifier: String?) async {}
+    public func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool { false }
+    public func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL? { nil }
     public func launchApplication(named appName: String) async -> Bool { false }
     public func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool { true }
     public func openFolderInFinder(_ path: String) async {}

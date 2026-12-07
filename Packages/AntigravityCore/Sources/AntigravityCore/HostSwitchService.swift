@@ -18,23 +18,75 @@ public enum SwitchError: LocalizedError, Sendable {
     }
 }
 
+/// Timing parameters for desktop host hot-switch and clean restart lifecycles.
+/// Production defaults account for Antigravity 2.x's 2000ms `RESTART_COOLDOWN_MS`
+/// on `language_server` respawn and Electron `before-quit` teardown delays.
+public struct SwitchTimingConfiguration: Sendable, Equatable {
+    public var pollIntervalMs: UInt64
+    public var languageServerExitTimeoutMs: UInt64
+    public var languageServerForceKillAfterMs: UInt64
+    public var languageServerRespawnTimeoutMs: UInt64
+    public var gracefulQuitTimeoutMs: UInt64
+    public var forceKillWaitTimeoutMs: UInt64
+    public var postExitSettleMs: UInt64
+    public var launchVerifyTimeoutMs: UInt64
+    public var launchRetryDelayMs: UInt64
+
+    public static let `default` = SwitchTimingConfiguration(
+        pollIntervalMs: 100,
+        languageServerExitTimeoutMs: 2000,
+        languageServerForceKillAfterMs: 1400,
+        languageServerRespawnTimeoutMs: 6000,
+        gracefulQuitTimeoutMs: 3500,
+        forceKillWaitTimeoutMs: 3000,
+        postExitSettleMs: 300,
+        launchVerifyTimeoutMs: 3000,
+        launchRetryDelayMs: 350
+    )
+
+    public init(
+        pollIntervalMs: UInt64 = 100,
+        languageServerExitTimeoutMs: UInt64 = 2000,
+        languageServerForceKillAfterMs: UInt64 = 1400,
+        languageServerRespawnTimeoutMs: UInt64 = 6000,
+        gracefulQuitTimeoutMs: UInt64 = 3500,
+        forceKillWaitTimeoutMs: UInt64 = 3000,
+        postExitSettleMs: UInt64 = 300,
+        launchVerifyTimeoutMs: UInt64 = 3000,
+        launchRetryDelayMs: UInt64 = 350
+    ) {
+        self.pollIntervalMs = max(1, pollIntervalMs)
+        self.languageServerExitTimeoutMs = languageServerExitTimeoutMs
+        self.languageServerForceKillAfterMs = languageServerForceKillAfterMs
+        self.languageServerRespawnTimeoutMs = languageServerRespawnTimeoutMs
+        self.gracefulQuitTimeoutMs = gracefulQuitTimeoutMs
+        self.forceKillWaitTimeoutMs = forceKillWaitTimeoutMs
+        self.postExitSettleMs = postExitSettleMs
+        self.launchVerifyTimeoutMs = launchVerifyTimeoutMs
+        self.launchRetryDelayMs = launchRetryDelayMs
+    }
+}
+
 /// 零代理四宿主无感热切服务（actor 隔离，异步无阻塞等待，杜绝并发切号竞态）。
 public actor HostSwitchService {
     public let store: AccountStore
     public let system: SystemEnvironmentProtocol
     public let oauthClient: OAuthClient
     private let homeDir: URL
+    private let timing: SwitchTimingConfiguration
 
     public init(
         store: AccountStore,
         system: SystemEnvironmentProtocol = MacOSSystemEnvironment(),
         oauthClient: OAuthClient = OAuthClient(),
-        homeDirectory: URL = UserEnvironment.homeDirectoryURL
+        homeDirectory: URL = UserEnvironment.homeDirectoryURL,
+        timing: SwitchTimingConfiguration = .default
     ) {
         self.store = store
         self.system = system
         self.oauthClient = oauthClient
         self.homeDir = homeDirectory
+        self.timing = timing
     }
 
     // MARK: - Host Path Resolution
@@ -155,49 +207,276 @@ public actor HostSwitchService {
             throw SwitchError.hostStorageNotFound(appName)
         }
 
+        let bundleId = host == .app ? "com.google.antigravity" : nil
+        let appPattern = host == .ide ? "Antigravity IDE\\.app/" : "Antigravity\\.app/"
+        let mainProcessPattern = host == .ide
+            ? "Antigravity IDE\\.app/Contents/MacOS/"
+            : "Antigravity\\.app/Contents/MacOS/"
+        let lsPattern = host == .ide
+            ? "Antigravity IDE\\.app/.*language_server"
+            : "Antigravity\\.app/.*language_server"
+
+        let initialPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+        let isWorkspaceRunning = await system.isApplicationRunning(appName: appName, bundleIdentifier: bundleId)
+        let isRunning = !initialPIDs.isEmpty || isWorkspaceRunning
+
+        if isRunning && !forceRestart {
+            try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+
+            let killedPIDs = await system.findProcessPIDs(matchingPattern: lsPattern)
+            if !killedPIDs.isEmpty {
+                let killedSet = Set(killedPIDs)
+                await system.terminateProcesses(pids: killedPIDs, force: false)
+
+                // Wait until the old language_server actually exits (escalating to SIGKILL if stubborn)
+                // so credentials written next cannot be overwritten by an exit flush.
+                await waitForPIDsToExit(
+                    killedSet,
+                    pattern: lsPattern,
+                    timeoutMs: timing.languageServerExitTimeoutMs,
+                    forceKillAfterMs: timing.languageServerForceKillAfterMs
+                )
+
+                // Re-assert credentials during Antigravity's 2000ms RESTART_COOLDOWN_MS window.
+                try? await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+
+                // Poll past Antigravity 2.x's 2000ms RESTART_COOLDOWN_MS + startup latency.
+                let respawned = await waitForLanguageServerRespawn(
+                    excluding: killedSet,
+                    lsPattern: lsPattern,
+                    appPattern: appPattern,
+                    appName: appName,
+                    bundleIdentifier: bundleId,
+                    timeoutMs: timing.languageServerRespawnTimeoutMs
+                )
+                if respawned {
+                    return
+                }
+            }
+
+            // Fallback to a clean, verified full restart if language_server did not respawn
+            // (e.g. host hit MAX_RESTARTS=3 within 60s or language_server wasn't present).
+            try await performCleanDesktopRestart(
+                account: account,
+                storageDir: storageDir,
+                appName: appName,
+                bundleIdentifier: bundleId,
+                appPattern: appPattern,
+                mainProcessPattern: mainProcessPattern
+            )
+        } else if isRunning && forceRestart {
+            try await performCleanDesktopRestart(
+                account: account,
+                storageDir: storageDir,
+                appName: appName,
+                bundleIdentifier: bundleId,
+                appPattern: appPattern,
+                mainProcessPattern: mainProcessPattern
+            )
+        } else {
+            try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+            if await system.installedApplicationURL(named: appName, bundleIdentifier: bundleId) != nil {
+                _ = await launchAndVerifyApplication(
+                    appName: appName,
+                    bundleIdentifier: bundleId,
+                    appPattern: appPattern
+                )
+            }
+        }
+    }
+
+    private func applyAllDesktopCredentials(storageDir: URL, account: Account) async throws {
         try await applyHostCredentials(storageDir: storageDir, account: account)
         try writeCliFileCredentials(account: account)
         _ = await writeSystemKeychain(account: account)
+    }
 
-        let appPattern = host == .ide ? "Antigravity IDE.app" : "Antigravity.app"
-        let runningAppPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
-        let isRunning = !runningAppPIDs.isEmpty
-
-        if isRunning && !forceRestart {
-            let lsPattern = host == .ide ? "Antigravity IDE.*language_server" : "Antigravity.app.*language_server"
-            let killedPIDs = await system.findProcessPIDs(matchingPattern: lsPattern)
-
-            if !killedPIDs.isEmpty {
-                await system.terminateProcesses(pids: killedPIDs, force: false)
-                try? await Task.sleep(for: .milliseconds(120))
-                try? await applyHostCredentials(storageDir: storageDir, account: account)
-
-                let killedSet = Set(killedPIDs)
-                var respawned = false
-                for _ in 0..<15 {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    let current = await system.findProcessPIDs(matchingPattern: lsPattern)
-                    if current.contains(where: { !killedSet.contains($0) }) {
-                        respawned = true
-                        break
-                    }
+    /// Terminates a desktop Electron host cleanly (NSRunningApplication.terminate first,
+    /// escalating to forceTerminate + SIGKILL only if it does not exit in time), waits
+    /// until zero host processes remain so LaunchServices and Electron's SingletonLock
+    /// are completely released, re-injects credentials with zero lock contention, and
+    /// relaunches with startup verification.
+    private func performCleanDesktopRestart(
+        account: Account,
+        storageDir: URL,
+        appName: String,
+        bundleIdentifier: String?,
+        appPattern: String,
+        mainProcessPattern: String
+    ) async throws {
+        let askedGracefully = await system.requestGracefulQuit(appName: appName, bundleIdentifier: bundleIdentifier)
+        if !askedGracefully {
+            let mainPIDs = await system.findProcessPIDs(matchingPattern: mainProcessPattern)
+            if !mainPIDs.isEmpty {
+                await system.terminateProcesses(pids: mainPIDs, force: false)
+            } else {
+                let fallbackPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+                if !fallbackPIDs.isEmpty {
+                    await system.terminateProcesses(pids: fallbackPIDs, force: false)
                 }
-                if respawned { return }
+            }
+        }
+
+        let exitedGracefully = await waitForAllHostProcessesToExit(
+            appName: appName,
+            bundleIdentifier: bundleIdentifier,
+            appPattern: appPattern,
+            timeoutMs: timing.gracefulQuitTimeoutMs
+        )
+
+        if !exitedGracefully {
+            await system.forceTerminateApplication(appName: appName, bundleIdentifier: bundleIdentifier)
+            let stubbornPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+            if !stubbornPIDs.isEmpty {
+                await system.terminateProcesses(pids: stubbornPIDs, force: true)
             }
 
-            // Fallback to full restart if language_server did not respawn cleanly
-            await system.terminateProcesses(pids: runningAppPIDs, force: false)
-            try? await Task.sleep(for: .milliseconds(500))
-            try? await applyHostCredentials(storageDir: storageDir, account: account)
-            _ = await system.launchApplication(named: appName)
-        } else if isRunning && forceRestart {
-            await system.terminateProcesses(pids: runningAppPIDs, force: false)
-            try? await Task.sleep(for: .milliseconds(500))
-            try? await applyHostCredentials(storageDir: storageDir, account: account)
-            _ = await system.launchApplication(named: appName)
-        } else if FileManager.default.fileExists(atPath: "/Applications/\(appName).app") {
-            _ = await system.launchApplication(named: appName)
+            let exitedAfterForce = await waitForAllHostProcessesToExit(
+                appName: appName,
+                bundleIdentifier: bundleIdentifier,
+                appPattern: appPattern,
+                timeoutMs: timing.forceKillWaitTimeoutMs,
+                reapStragglersWithForceKill: true
+            )
+            if !exitedAfterForce {
+                let stragglers = await system.findProcessPIDs(matchingPattern: appPattern)
+                if !stragglers.isEmpty {
+                    await system.terminateProcesses(pids: stragglers, force: true)
+                }
+            }
         }
+
+        // Allow LaunchServices registration & Electron SingletonLock descriptors to clear.
+        if timing.postExitSettleMs > 0 {
+            try? await Task.sleep(for: .milliseconds(timing.postExitSettleMs))
+        }
+
+        try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+
+        _ = await launchAndVerifyApplication(
+            appName: appName,
+            bundleIdentifier: bundleIdentifier,
+            appPattern: appPattern
+        )
+    }
+
+    private func waitForPIDsToExit(
+        _ targetPIDs: Set<Int32>,
+        pattern: String,
+        timeoutMs: UInt64,
+        forceKillAfterMs: UInt64
+    ) async {
+        let step = timing.pollIntervalMs
+        var elapsed: UInt64 = 0
+        var escalated = false
+
+        while elapsed < timeoutMs {
+            let current = await system.findProcessPIDs(matchingPattern: pattern)
+            let remaining = current.filter { targetPIDs.contains($0) }
+            if remaining.isEmpty {
+                return
+            }
+            if !escalated && elapsed >= forceKillAfterMs {
+                escalated = true
+                await system.terminateProcesses(pids: remaining, force: true)
+            }
+            try? await Task.sleep(for: .milliseconds(step))
+            elapsed += step
+        }
+
+        let remaining = (await system.findProcessPIDs(matchingPattern: pattern)).filter { targetPIDs.contains($0) }
+        if !remaining.isEmpty {
+            await system.terminateProcesses(pids: remaining, force: true)
+        }
+    }
+
+    private func waitForLanguageServerRespawn(
+        excluding killedSet: Set<Int32>,
+        lsPattern: String,
+        appPattern: String,
+        appName: String,
+        bundleIdentifier: String?,
+        timeoutMs: UInt64
+    ) async -> Bool {
+        let step = timing.pollIntervalMs
+        var elapsed: UInt64 = 0
+
+        while elapsed < timeoutMs {
+            let currentLS = await system.findProcessPIDs(matchingPattern: lsPattern)
+            if currentLS.contains(where: { !killedSet.contains($0) }) {
+                return true
+            }
+
+            let appPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+            let workspaceRunning = await system.isApplicationRunning(appName: appName, bundleIdentifier: bundleIdentifier)
+            if appPIDs.isEmpty && !workspaceRunning {
+                return false
+            }
+
+            try? await Task.sleep(for: .milliseconds(step))
+            elapsed += step
+        }
+        return false
+    }
+
+    private func waitForAllHostProcessesToExit(
+        appName: String,
+        bundleIdentifier: String?,
+        appPattern: String,
+        timeoutMs: UInt64,
+        reapStragglersWithForceKill: Bool = false
+    ) async -> Bool {
+        let step = timing.pollIntervalMs
+        var elapsed: UInt64 = 0
+
+        while elapsed < timeoutMs {
+            let pids = await system.findProcessPIDs(matchingPattern: appPattern)
+            let running = await system.isApplicationRunning(appName: appName, bundleIdentifier: bundleIdentifier)
+            if pids.isEmpty && !running {
+                return true
+            }
+            if reapStragglersWithForceKill && elapsed > 0 && elapsed % (step * 4) == 0 {
+                if running {
+                    await system.forceTerminateApplication(appName: appName, bundleIdentifier: bundleIdentifier)
+                }
+                if !pids.isEmpty {
+                    await system.terminateProcesses(pids: pids, force: true)
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(step))
+            elapsed += step
+        }
+
+        let finalPIDs = await system.findProcessPIDs(matchingPattern: appPattern)
+        let finalRunning = await system.isApplicationRunning(appName: appName, bundleIdentifier: bundleIdentifier)
+        return finalPIDs.isEmpty && !finalRunning
+    }
+
+    private func launchAndVerifyApplication(
+        appName: String,
+        bundleIdentifier: String?,
+        appPattern: String
+    ) async -> Bool {
+        for attempt in 0..<2 {
+            _ = await system.launchApplication(named: appName)
+
+            let step = timing.pollIntervalMs
+            var elapsed: UInt64 = 0
+            while elapsed < timing.launchVerifyTimeoutMs {
+                let running = await system.isApplicationRunning(appName: appName, bundleIdentifier: bundleIdentifier)
+                let pids = await system.findProcessPIDs(matchingPattern: appPattern)
+                if running || !pids.isEmpty {
+                    return true
+                }
+                try? await Task.sleep(for: .milliseconds(step))
+                elapsed += step
+            }
+
+            if attempt == 0 && timing.launchRetryDelayMs > 0 {
+                try? await Task.sleep(for: .milliseconds(timing.launchRetryDelayMs))
+            }
+        }
+        return false
     }
 
     private func applyHostCredentials(storageDir: URL, account: Account) async throws {
@@ -334,18 +613,26 @@ public actor HostSwitchService {
         let emailMap = Dictionary(accounts.map { ($0.email.lowercased(), $0.id) }, uniquingKeysWith: { first, _ in first })
         let idMap = Dictionary(accounts.map { ($0.id, $0.email) }, uniquingKeysWith: { first, _ in first })
 
-        async let appRunning = !system.findProcessPIDs(matchingPattern: "Antigravity.app").isEmpty
-        async let ideRunning = !system.findProcessPIDs(matchingPattern: "Antigravity IDE.app").isEmpty
+        async let appPIDsRunning = !system.findProcessPIDs(matchingPattern: "Antigravity\\.app/").isEmpty
+        async let appWorkspaceRunning = system.isApplicationRunning(appName: "Antigravity", bundleIdentifier: "com.google.antigravity")
+        async let idePIDsRunning = !system.findProcessPIDs(matchingPattern: "Antigravity IDE\\.app/").isEmpty
+        async let ideWorkspaceRunning = system.isApplicationRunning(appName: "Antigravity IDE", bundleIdentifier: nil)
         async let acpRunning = !system.findProcessPIDs(matchingPattern: "agy_acp_server").isEmpty
-        async let agyRunning = !system.findProcessPIDs(matchingPattern: "agy").isEmpty
+        async let agyRunning = !system.findProcessPIDs(matchingPattern: "(^|/)agy( |$)").isEmpty
+        async let appInstalledURL = system.installedApplicationURL(named: "Antigravity", bundleIdentifier: "com.google.antigravity")
+        async let ideInstalledURL = system.installedApplicationURL(named: "Antigravity IDE", bundleIdentifier: nil)
 
-        let (isAppRunning, isIdeRunning, isAcpRunning, isAgyRunning) = await (appRunning, ideRunning, acpRunning, agyRunning)
+        let (appHasPIDs, appInWorkspace, ideHasPIDs, ideInWorkspace, isAcpRunning, isAgyRunning, resolvedAppURL, resolvedIdeURL) = await (
+            appPIDsRunning, appWorkspaceRunning, idePIDsRunning, ideWorkspaceRunning, acpRunning, agyRunning, appInstalledURL, ideInstalledURL
+        )
+        let isAppRunning = appHasPIDs || appInWorkspace
+        let isIdeRunning = ideHasPIDs || ideInWorkspace
 
         return TargetHost.individualHosts.map { host in
             let dir = resolveStorageDirectory(for: host, config: config)
             switch host {
             case .app:
-                let appExists = fm.fileExists(atPath: "/Applications/Antigravity.app")
+                let appExists = resolvedAppURL != nil
                     || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
                 let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
                 let fallbackEmail = index.currentClassicAccountId.flatMap { idMap[$0] }
@@ -360,7 +647,7 @@ public actor HostSwitchService {
                 )
 
             case .ide:
-                let ideExists = fm.fileExists(atPath: "/Applications/Antigravity IDE.app")
+                let ideExists = resolvedIdeURL != nil
                     || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
                 let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
                 let fallbackEmail = index.currentIdeAccountId.flatMap { idMap[$0] }

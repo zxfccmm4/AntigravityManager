@@ -98,7 +98,92 @@ public struct MacOSSystemEnvironment: SystemEnvironmentProtocol {
         }
     }
 
+    @MainActor
+    private func matchingRunningApplications(appName: String, bundleIdentifier: String?) -> [NSRunningApplication] {
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        let expectedBundleName = "\(appName).app"
+        return NSWorkspace.shared.runningApplications.filter { app in
+            guard !app.isTerminated, app.processIdentifier != selfPid else { return false }
+            if let bundleIdentifier,
+               let id = app.bundleIdentifier,
+               id.caseInsensitiveCompare(bundleIdentifier) == .orderedSame {
+                return true
+            }
+            if let bundleName = app.bundleURL?.lastPathComponent,
+               bundleName.caseInsensitiveCompare(expectedBundleName) == .orderedSame {
+                return true
+            }
+            if let localizedName = app.localizedName,
+               localizedName.caseInsensitiveCompare(appName) == .orderedSame {
+                return true
+            }
+            return false
+        }
+    }
+
+    public func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool {
+        await MainActor.run {
+            let apps = matchingRunningApplications(appName: appName, bundleIdentifier: bundleIdentifier)
+            for app in apps {
+                _ = app.terminate()
+            }
+            return !apps.isEmpty
+        }
+    }
+
+    public func forceTerminateApplication(appName: String, bundleIdentifier: String?) async {
+        await MainActor.run {
+            let apps = matchingRunningApplications(appName: appName, bundleIdentifier: bundleIdentifier)
+            for app in apps {
+                _ = app.forceTerminate()
+            }
+        }
+    }
+
+    public func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool {
+        await MainActor.run {
+            !matchingRunningApplications(appName: appName, bundleIdentifier: bundleIdentifier).isEmpty
+        }
+    }
+
+    public func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL? {
+        let fm = FileManager.default
+        let candidates = [
+            URL(fileURLWithPath: "/Applications/\(appName).app", isDirectory: true),
+            UserEnvironment.homeDirectoryURL.appendingPathComponent("Applications/\(appName).app", isDirectory: true)
+        ]
+        if let found = candidates.first(where: { fm.fileExists(atPath: $0.path) }) {
+            return found
+        }
+        if let bundleIdentifier {
+            return await MainActor.run {
+                NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+            }
+        }
+        return nil
+    }
+
     public func launchApplication(named appName: String) async -> Bool {
+        let knownBundleId = appName == "Antigravity" ? "com.google.antigravity" : nil
+        if let appURL = await installedApplicationURL(named: appName, bundleIdentifier: knownBundleId) {
+            let launchedViaWorkspace: Bool = await withCheckedContinuation { continuation in
+                Task { @MainActor in
+                    let config = NSWorkspace.OpenConfiguration()
+                    config.activates = true
+                    config.createsNewApplicationInstance = false
+                    NSWorkspace.shared.openApplication(at: appURL, configuration: config) { app, error in
+                        continuation.resume(returning: app != nil && error == nil)
+                    }
+                }
+            }
+            if launchedViaWorkspace {
+                return true
+            }
+            let openPathRes = await runCommand("/usr/bin/open", arguments: [appURL.path], stdin: nil)
+            if openPathRes.exitCode == 0 {
+                return true
+            }
+        }
         let res = await runCommand("/usr/bin/open", arguments: ["-a", appName], stdin: nil)
         return res.exitCode == 0
     }

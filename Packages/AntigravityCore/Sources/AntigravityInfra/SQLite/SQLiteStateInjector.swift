@@ -5,7 +5,18 @@ import Foundation
 /// without exposing non-Sendable SQLite handles across concurrency domains.
 public enum SQLiteStateInjector: Sendable {
     public static func injectSQLiteState(dbPath: URL, account: Account) throws {
-        let conn = try SQLiteConnection(path: dbPath.path, readOnly: false, busyTimeoutMs: 2000)
+        let conn = try SQLiteConnection(path: dbPath.path, readOnly: false, busyTimeoutMs: 3000)
+        try conn.execute("BEGIN IMMEDIATE")
+        do {
+            try injectSQLiteStateStatements(conn: conn, account: account)
+            try conn.execute("COMMIT")
+        } catch {
+            try? conn.execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    private static func injectSQLiteStateStatements(conn: SQLiteConnection, account: Account) throws {
 
         let rawExpiry = account.token.expiryTimestamp > 0
             ? account.token.expiryTimestamp
