@@ -3,16 +3,16 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// 原生 macOS 26 菜单栏控制器：
+/// 原生 macOS 26 菜单栏控制器（参考 ClaudeBar 交互与浮窗架构）：
 /// - 状态栏展示模板品牌图标 + 双池微轨仪（Gemini / Claude 实时余量）与 12pt 系统等宽数字
-/// - 左键展开 Apple Control Center 风格 SwiftUI 浮窗（动态高度自适应）
+/// - 左键展开无尖角悬浮毛玻璃面板 `MenuBarPanel`（动态高度自适应，支持 Esc / 点击外部 / 切换空间关闭）
 /// - 右键展示原生 macOS 分组菜单（支持 `NSMenuItem.sectionHeader`、`subtitle` 与单宿主子菜单）
 @MainActor
 final class MenuBarController: NSObject {
     private let store: AppStore
     private let onOpenMainWindow: () -> Void
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private var panel: MenuBarPanel?
     private var isObserving = true
 
     init(store: AppStore, onOpenMainWindow: @escaping () -> Void) {
@@ -48,7 +48,7 @@ final class MenuBarController: NSObject {
         if enabled {
             installStatusItemIfNeeded()
         } else {
-            popover?.performClose(nil)
+            panel?.close()
             if let item = statusItem {
                 NSStatusBar.system.removeStatusItem(item)
                 statusItem = nil
@@ -68,31 +68,33 @@ final class MenuBarController: NSObject {
         }
         statusItem = item
 
-        let popoverView = MenuBarPopoverView(
-            onOpenMain: { [weak self] in
-                self?.popover?.performClose(nil)
-                self?.onOpenMainWindow()
-            },
-            onOpenSettings: { [weak self] in
-                self?.popover?.performClose(nil)
-                self?.store.selectedSection = .settings
-                self?.onOpenMainWindow()
-            },
-            onQuit: { [weak self] in
-                self?.store.stopBackgroundServices()
-                NSApplication.shared.terminate(nil)
-            }
-        )
-        .environment(store)
-
-        let hostingController = NSHostingController(rootView: popoverView)
-        hostingController.sizingOptions = [.preferredContentSize]
-
-        let pop = NSPopover()
-        pop.behavior = .transient
-        pop.animates = true
-        pop.contentViewController = hostingController
-        popover = pop
+        let floatingPanel = MenuBarPanel()
+        floatingPanel.setContent { [weak self] in
+            guard let self else { return AnyView(EmptyView()) }
+            return AnyView(
+                MenuBarPopoverView(
+                    onOpenMain: { [weak self] in
+                        self?.panel?.close()
+                        self?.onOpenMainWindow()
+                    },
+                    onOpenSettings: { [weak self] in
+                        self?.panel?.close()
+                        self?.store.selectedSection = .settings
+                        self?.onOpenMainWindow()
+                    },
+                    onClose: { [weak self] in
+                        self?.panel?.close()
+                    },
+                    onQuit: { [weak self] in
+                        self?.panel?.close()
+                        self?.store.stopBackgroundServices()
+                        NSApplication.shared.terminate(nil)
+                    }
+                )
+                .environment(self.store)
+            )
+        }
+        panel = floatingPanel
     }
 
     // MARK: - Apple-Native Status Item Rendering
@@ -226,24 +228,23 @@ final class MenuBarController: NSObject {
 
     @objc private func handleStatusBarClick(_ sender: AnyObject?) {
         guard let event = NSApp.currentEvent else {
-            togglePopover(sender)
+            togglePanel()
             return
         }
         if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
-            popover?.performClose(nil)
+            panel?.close()
             showQuickContextMenu()
         } else {
-            togglePopover(sender)
+            togglePanel()
         }
     }
 
-    private func togglePopover(_ sender: AnyObject?) {
-        guard let pop = popover, let button = statusItem?.button else { return }
-        if pop.isShown {
-            pop.performClose(sender)
+    private func togglePanel() {
+        guard let panel, let button = statusItem?.button else { return }
+        if panel.isShown {
+            panel.close()
         } else {
-            pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            NSApplication.shared.activate(ignoringOtherApps: true)
+            panel.show(below: button)
         }
     }
 

@@ -11,6 +11,7 @@
 		0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3184B3006487A1AB0753B /* SettingsView.swift */; };
 		188CDE8BEF731EE080F1CA48 /* AboutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D804229250134B2376A31689 /* AboutSettingsView.swift */; };
 		1A77044ACE478F7A5021A25D /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841096C14463754DB1344059 /* ThemeTokens.swift */; };
+		20C1BF0E74D7EABBF52549E0 /* MenuBarPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A65EFB2F99E1C51C2CB7B97 /* MenuBarPanel.swift */; };
 		26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69C813509938B8A0770F4A46 /* MenuBarController.swift */; };
 		27E62DFA44410211A0D1E376 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 703405EC4D3C76D81DC28B8C /* Assets.xcassets */; };
 		2EACBB319F51C0BB0D7AEE5A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4300220DC0E38923AD13EBDD /* AppStore.swift */; };
@@ -23,6 +24,7 @@
 		88BE27C022E6E71490439DF6 /* HourlyTokenChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */; };
 		8CCF782C8976B9E51C32613E /* AddAccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 529921CCA371D27A66D4C23C /* AddAccountSheet.swift */; };
 		928439B78026306BAC8651DB /* AccountCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F67F3C0A8CF408F0F3BC4F6 /* AccountCardViews.swift */; };
+		960DBD08FDF2369FA9BE9C80 /* MenuBarTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9683191B58CC3788273E09D1 /* MenuBarTheme.swift */; };
 		A8B00FDE68C6BB1D34C1EC1E /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D5DB2B91E9FAF5E751DE10 /* GlassComponents.swift */; };
 		B3BE56ED73B46993B01455FB /* AntigravityManagerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */; };
 		CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9D51DEA14AC155E6F8CC1C /* MainWindowView.swift */; };
@@ -51,6 +53,8 @@
 		80228B0A5321B34109C5E43E /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		841096C14463754DB1344059 /* ThemeTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTokens.swift; sourceTree = "<group>"; };
 		8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		9683191B58CC3788273E09D1 /* MenuBarTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarTheme.swift; sourceTree = "<group>"; };
+		9A65EFB2F99E1C51C2CB7B97 /* MenuBarPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPanel.swift; sourceTree = "<group>"; };
 		A0529E7EB0C795DAB2094529 /* AntigravityManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityManagerApp.swift; sourceTree = "<group>"; };
 		ABF04F82BE4DDA7895F2C9F9 /* AppIconCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconCatalog.swift; sourceTree = "<group>"; };
 		AFA71EC2BBEDD98FC5760211 /* MotionComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionComponents.swift; sourceTree = "<group>"; };
@@ -187,7 +191,9 @@
 			isa = PBXGroup;
 			children = (
 				69C813509938B8A0770F4A46 /* MenuBarController.swift */,
+				9A65EFB2F99E1C51C2CB7B97 /* MenuBarPanel.swift */,
 				8B7A38D868A78BE9BB5F9A84 /* MenuBarPopoverView.swift */,
+				9683191B58CC3788273E09D1 /* MenuBarTheme.swift */,
 			);
 			path = MenuBar;
 			sourceTree = "<group>";
@@ -289,7 +295,9 @@
 				3F0DCEAD6117D6336A59DFAD /* MacAppDelegate.swift in Sources */,
 				CB1E7CB7F99CA082C615F085 /* MainWindowView.swift in Sources */,
 				26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */,
+				20C1BF0E74D7EABBF52549E0 /* MenuBarPanel.swift in Sources */,
 				D4EFF6B86E0EF4B6928F712A /* MenuBarPopoverView.swift in Sources */,
+				960DBD08FDF2369FA9BE9C80 /* MenuBarTheme.swift in Sources */,
 				EFE279F6AB654199BC121087 /* MotionComponents.swift in Sources */,
 				E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */,
 				593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */,

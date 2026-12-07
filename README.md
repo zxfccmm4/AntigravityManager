@@ -21,7 +21,7 @@
   - 完整键盘效率支持（见下方快捷键表），在 `960×640` 窄窗展开检查器时自动折叠侧栏并在关闭后恢复。
 - **原生菜单栏控制中心（Menu Bar）**：
   - 状态栏动态渲染 Retina 纯单色模板图标（品牌标记 + Gemini / Claude 上下双微轨 + `12pt` 等宽百分比），自动随壁纸与暗黑模式自适应。
-  - **左键**打开 Apple Control Center 风格动态高度浮窗（支持「切号 / 遥测」双模式与按宿主选择）；**右键**展开原生 `NSMenu`（含 `sectionHeader`、两行 `subtitle` 配额摘要及「按宿主切换」四宿主二级子菜单）。
+  - **左键**打开参考 ClaudeBar 重构的无尖角悬浮毛玻璃面板 `MenuBarPanel`（400pt 宽，自适应深浅色、统一宿主与遥测单行胶囊导航 `⌘0–⌘5`、活跃账号隐私打码与一键热切、2×2 Bento 配额卡、单滚快切列表与 24h 金色遥测图）；**右键**展开原生 `NSMenu`（含 `sectionHeader`、两行 `subtitle` 配额摘要及「按宿主切换」四宿主二级子菜单）。
 - **四宿主零代理无感热切**：原生实现 Protobuf Wire 编解码、SQLite (`state.vscdb`) 事务写入与 macOS Keychain（`security -i` stdin 管道）同步；`HostSwitchService` actor 优先重启 `language_server` 子进程实现不重启 IDE 热切，并保留完整重启选项。
 - **Google OAuth 2.0 多方式接入**：支持 `NWListener` 本地临时端口自动回调登录、手动粘贴回调 URL/授权码、直接导入 Refresh Token，兼容标准个人版与企业 GCP / Vertex 客户端配置。
 - **本地零代理遥测与 Retina 海报导出**：只读解析本地会话日志，提供今日 / 7 天 / 30 天维度、24 小时峰值高亮柱状图、模型/工具/工作区/实时流水四维分析，并内置 4 套主题（浅色精密 / 深邃黑曜 / 石墨灰岩 / 午夜石板）一键导出 `1280×720@2x`（`2560×1440`）Retina PNG 海报。
@@ -86,7 +86,7 @@ AntigravityManager/
 │   │   ├── Accounts/                     # Master-Detail 列表/网格 · 原位检查器 · OAuth 接入 Sheet
 │   │   ├── Telemetry/                    # 24h 峰值柱图 · 四维明细 · 2x Retina 海报导出器
 │   │   ├── Settings/                     # 通用设置 · 系统诊断 (Doctor) · 关于页
-│   │   └── MenuBar/                      # NSStatusItem 复合模板图标 · Control Center 浮窗 · 原生右键菜单
+│   │   └── MenuBar/                      # NSStatusItem 复合模板图标 · 无尖角悬浮面板 MenuBarPanel · Bento 配额卡 · 原生右键菜单
 │   └── Assets.xcassets/                  # AppIcon · 菜单栏模板图标 · 四宿主与模型池 Retina 图标
 └── scripts/
     ├── run.sh                            # 生成工程、编译 Debug 并启动
