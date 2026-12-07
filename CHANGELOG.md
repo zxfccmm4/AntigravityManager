@@ -2,6 +2,15 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.1.0 - 2026-12-07
+
+### Features
+- **ClaudeBar-Inspired Menu Bar Panel**: Replaced `NSPopover` with a borderless floating `MenuBarPanel` (`400pt` wide) featuring adaptive Dark/Light atmospheric gradients, a unified host + telemetry pill strip (`⌘0–⌘5`), an active account banner with persistent email privacy masking and one-click Smart Switch, a 2×2 Bento quota grid (Gemini/Claude 5h & 7d), a single-scroll quick-switch account list, an interactive 24h golden telemetry chart, and inline toast feedback.
+
+### Fixes
+- **Hot-Switch & Desktop Restart Reliability**: Extended `language_server` respawn polling past Antigravity 2.x's `2000ms` cooldown (`6000ms` window) so hot-switching completes via native reload without killing the host app; redesigned fallback/force restarts to gracefully quit via `NSRunningApplication`, escalate stubborn processes with `forceTerminate`/`SIGKILL` until zero processes remain, write `state.vscdb` inside an atomic SQLite transaction, and verify application relaunch.
+- **Process Detection Precision**: Tightened desktop host and `agy` CLI process matching patterns to avoid false positives from helper flags.
+
 ## 2.0.0 - 2026-12-01
 
 ### Breaking Changes

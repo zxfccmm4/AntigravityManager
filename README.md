@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/macOS-26.0%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/Swift-6.2%20Strict%20Concurrency-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
 [![Dependencies](https://img.shields.io/badge/Third--Party%20Deps-0-22C55E)](#架构设计)
-[![Version](https://img.shields.io/badge/Version-2.0.0-2563EB)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-2.1.0-2563EB)](./CHANGELOG.md)
 
 参考开源项目 [`lbjlaq/Antigravity-Manager`](https://github.com/lbjlaq/Antigravity-Manager) 的核心协议与思路，使用 **100% 原生 SwiftUI、AppKit 与 Swift 6 严格并发** 完整重构的 macOS 桌面应用。**零第三方依赖**，直接面向 Apple Silicon / macOS 26 原生构建，遵循 Apple macOS 26 人机界面规范（HIG），提供主窗口工作台与常驻菜单栏控制中心。
 
