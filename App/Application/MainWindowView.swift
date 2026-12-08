@@ -16,6 +16,12 @@ struct MainWindowView: View {
                 .navigationSplitViewColumnWidth(min: 188, ideal: 204, max: 232)
         } detail: {
             VStack(spacing: 0) {
+                if let alert = store.activeLowQuotaAlert {
+                    MainWindowLowQuotaBanner(alert: alert)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    HairlineDivider()
+                }
+
                 ZStack {
                     PrecisionCanvasBackdrop()
 
@@ -28,6 +34,7 @@ struct MainWindowView: View {
 
                 MainStatusFooterBar()
             }
+            .animation(.spring(duration: 0.26, bounce: 0.12), value: store.activeLowQuotaAlert?.id)
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: store.selectedSection) { _, newSection in
@@ -282,6 +289,109 @@ private struct GlobalHostDispatchPopover: View {
         }
         .padding(14)
         .frame(width: 316)
+    }
+}
+
+// MARK: - Main Window Synchronized 5h Low-Quota Alert Banner
+
+private struct MainWindowLowQuotaBanner: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
+
+    let alert: LowQuotaAlertPayload
+
+    var body: some View {
+        let isAuto = alert.autoSwitchEnabled && alert.recommendedCandidate != nil
+        let accent: Color = isAuto ? AppleTokens.critical : AppleTokens.warning
+        let remaining = store.lowQuotaCountdownRemaining
+        let totalSecs = max(1, alert.autoSwitchDelaySeconds)
+        let fraction = remaining.map { Double(max(0, $0)) / Double(totalSecs) } ?? 0
+
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                AppleFeatureBadge(systemImage: "exclamationmark.triangle.fill", tint: accent, size: 30)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("5 小时额度已低于 \(alert.thresholdPercent)%")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        SemanticMicroPill(text: alert.breachSummaryText, color: accent)
+
+                        if alert.isPreview {
+                            SemanticMicroPill(text: "模拟预览", color: .purple)
+                        }
+
+                        if isAuto, let sec = remaining {
+                            Text("\(sec) 秒后自动切换")
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .contentTransition(.numericText())
+                                .foregroundStyle(accent)
+                        }
+                    }
+
+                    if let candidate = alert.recommendedCandidate {
+                        Text("当前账号 \(store.displayEmail(alert.account.email)) 已触及阈值，是否将\(alert.scopeLabel)热切至 \(store.displayEmail(candidate.account.email))（\(candidate.reason)）？")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text("当前账号 \(store.displayEmail(alert.account.email)) 已触及阈值，暂无高于 \(alert.thresholdPercent)% 的备用健康账号。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    if alert.recommendedCandidate != nil {
+                        Button(isAuto ? "取消自动切换" : "暂不切换") {
+                            store.dismissLowQuotaAlert(userCancelled: true)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button {
+                            Task { await store.confirmLowQuotaSwitch(isAutoTriggered: false) }
+                        } label: {
+                            Label("立即切换", systemImage: "bolt.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(store.switchingHost != nil)
+                    } else {
+                        Button("添加账号") {
+                            store.dismissLowQuotaAlert(userCancelled: false)
+                            store.isAddAccountSheetPresented = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+
+                        Button("忽略") {
+                            store.dismissLowQuotaAlert(userCancelled: true)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .background(accent.opacity(colorScheme == .dark ? 0.14 : 0.08))
+
+            if isAuto, remaining != nil {
+                PrecisionProgressBar(
+                    progress: fraction,
+                    tint: accent,
+                    height: 2.5,
+                    animateOnAppear: false
+                )
+            }
+        }
     }
 }
 

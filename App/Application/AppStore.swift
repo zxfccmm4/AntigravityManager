@@ -30,6 +30,9 @@ final class AppStore {
     var selectedAccountDetailId: String?
     var isAddAccountSheetPresented: Bool = false
     private(set) var currentToast: ToastMessage?
+    private(set) var activeLowQuotaAlert: LowQuotaAlertPayload?
+    private(set) var lowQuotaCountdownRemaining: Int?
+    private(set) var lowQuotaPanelPopTrigger: Int = 0
     private var activeHostsCache: [String: [TargetHost]] = [:]
 
     // MARK: - Private Tasks
@@ -37,6 +40,8 @@ final class AppStore {
     @ObservationIgnored private var hasBootstrapped = false
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
+    @ObservationIgnored private var lowQuotaCountdownTask: Task<Void, Never>?
+    @ObservationIgnored private var dismissedLowQuotaFingerprints: Set<String> = []
 
     init(services: AntigravityServices) {
         self.services = services
@@ -219,12 +224,16 @@ final class AppStore {
 
         if config.startupRefresh && !accounts.isEmpty {
             Task { await refreshAllQuotas() }
+        } else {
+            evaluateLowQuotaAlert(popMenuBar: true)
         }
     }
 
     func stopBackgroundServices() {
         pollingTask?.cancel()
         pollingTask = nil
+        lowQuotaCountdownTask?.cancel()
+        lowQuotaCountdownTask = nil
     }
 
     private func restartPollingLoop() {
@@ -272,6 +281,7 @@ final class AppStore {
     // MARK: - Config
 
     func updateConfig(_ mutate: (inout AppConfig) -> Void) {
+        let previous = config
         var next = config
         mutate(&next)
         config = next
@@ -282,6 +292,211 @@ final class AppStore {
             } catch {
                 showToast("保存配置失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
             }
+        }
+
+        if !next.lowQuotaAlertEnabled {
+            if activeLowQuotaAlert?.isPreview == false {
+                clearLowQuotaAlertState()
+            }
+        } else if previous.lowQuotaAlertEnabled != next.lowQuotaAlertEnabled
+            || previous.autoSwitchThresholdPercent != next.autoSwitchThresholdPercent {
+            evaluateLowQuotaAlert(popMenuBar: true)
+        }
+    }
+
+    // MARK: - 5h Low-Quota Alert & Auto-Switch Guard
+
+    func evaluateLowQuotaAlert(popMenuBar: Bool = true) {
+        let threshold = config.autoSwitchThresholdPercent
+        let recoveredIds = LowQuotaMonitor.recoveredAccountIds(accounts: accounts, thresholdPercent: threshold)
+        if !recoveredIds.isEmpty {
+            dismissedLowQuotaFingerprints = dismissedLowQuotaFingerprints.filter { fp in
+                guard let accountId = fp.split(separator: "|", maxSplits: 1).first.map(String.init) else {
+                    return true
+                }
+                return !recoveredIds.contains(accountId)
+            }
+        }
+
+        guard config.lowQuotaAlertEnabled else {
+            if activeLowQuotaAlert?.isPreview == false {
+                clearLowQuotaAlertState()
+            }
+            return
+        }
+
+        guard switchingHost == nil else { return }
+
+        let nextAlert = LowQuotaMonitor.evaluate(
+            accounts: accounts,
+            hostStatuses: hostStatuses,
+            config: config,
+            dismissedFingerprints: dismissedLowQuotaFingerprints
+        )
+
+        guard let nextAlert else {
+            if activeLowQuotaAlert?.isPreview == false {
+                clearLowQuotaAlertState()
+            }
+            return
+        }
+
+        // Already displaying this exact breach window; avoid resetting countdown or re-popping.
+        if let existing = activeLowQuotaAlert, !existing.isPreview, existing.fingerprint == nextAlert.fingerprint {
+            return
+        }
+
+        presentLowQuotaAlert(nextAlert, popMenuBar: popMenuBar)
+    }
+
+    func confirmLowQuotaSwitch(isAutoTriggered: Bool = false) async {
+        guard let alert = activeLowQuotaAlert else { return }
+        clearLowQuotaAlertState()
+
+        if alert.isPreview {
+            if let candidate = alert.recommendedCandidate {
+                let targetEmail = displayEmail(candidate.account.email)
+                let msg = isAutoTriggered
+                    ? "模拟演示：倒计时结束，实际触发时将自动热切至 \(targetEmail)"
+                    : "模拟演示：已确认切号流程，目标 \(targetEmail)（未改动真实宿主）"
+                showToast(msg, symbol: "bolt.circle.fill", tone: .info)
+            } else {
+                showToast("模拟演示：弹窗流程正常（当前无备用健康账号）", symbol: "checkmark.circle.fill", tone: .info)
+            }
+            return
+        }
+
+        guard let candidate = alert.recommendedCandidate else {
+            showToast(SwitchError.noHealthyAccountAvailable.localizedDescription, symbol: "exclamationmark.triangle.fill", tone: .warning)
+            return
+        }
+
+        if alert.switchTarget == .all || alert.affectedHosts.count <= 1 {
+            await switchAccount(id: candidate.account.id, target: alert.switchTarget)
+        } else {
+            for host in alert.affectedHosts {
+                await switchAccount(id: candidate.account.id, target: host)
+            }
+        }
+
+        if isAutoTriggered {
+            showToast(
+                "5h 额度低于 \(alert.thresholdPercent)%，已自动热切至 \(displayEmail(candidate.account.email))",
+                symbol: "bolt.fill",
+                tone: .success
+            )
+        }
+    }
+
+    func dismissLowQuotaAlert(userCancelled: Bool = true) {
+        guard let alert = activeLowQuotaAlert else { return }
+        clearLowQuotaAlertState()
+
+        if !alert.isPreview {
+            dismissedLowQuotaFingerprints.insert(alert.fingerprint)
+        }
+
+        if userCancelled && alert.autoSwitchEnabled && alert.recommendedCandidate != nil {
+            showToast("已取消本次自动切号，当前 5h 重置窗口内不再重复提醒", symbol: "bell.slash.fill", tone: .info)
+        }
+    }
+
+    func triggerLowQuotaPreviewAlert() {
+        let threshold = max(1, min(config.autoSwitchThresholdPercent, 50))
+        let simulatedPct = Double(max(0, threshold - 1))
+
+        let previewAccount = primaryActiveAccount ?? Account(
+            id: "preview-active",
+            email: "demo.primary@gmail.com",
+            name: "Demo Primary",
+            token: TokenInfo(accessToken: "", refreshToken: "")
+        )
+
+        let candidate: SmartPickRecommendation? = {
+            if let real = LowQuotaMonitor.pickReplacementCandidate(
+                from: accounts,
+                excludingAccountId: previewAccount.id,
+                breaches: [LowQuotaBreach(pool: .claude5h, currentPercent: simulatedPct, resetTimeISO: nil)],
+                thresholdPercent: threshold,
+                config: config
+            ) {
+                return real
+            }
+            let standby = Account(
+                id: "preview-standby",
+                email: "demo.standby@gmail.com",
+                name: "Standby Pro",
+                token: TokenInfo(accessToken: "", refreshToken: "")
+            )
+            return SmartPickRecommendation(account: standby, effectiveScore: 96, reason: "剩余配额最高（96%）")
+        }()
+
+        let previewAlert = LowQuotaAlertPayload(
+            fingerprint: "preview-\(UUID().uuidString)",
+            account: previewAccount,
+            affectedHosts: TargetHost.individualHosts,
+            switchTarget: .all,
+            breaches: [
+                LowQuotaBreach(
+                    pool: .claude5h,
+                    currentPercent: simulatedPct,
+                    resetTimeISO: ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600 * 3))
+                )
+            ],
+            thresholdPercent: threshold,
+            recommendedCandidate: candidate,
+            autoSwitchEnabled: config.autoSwitchOnDepleted,
+            autoSwitchDelaySeconds: config.lowQuotaAutoSwitchDelaySeconds,
+            isPreview: true
+        )
+
+        presentLowQuotaAlert(previewAlert, popMenuBar: true)
+    }
+
+    private func presentLowQuotaAlert(_ alert: LowQuotaAlertPayload, popMenuBar: Bool) {
+        lowQuotaCountdownTask?.cancel()
+        lowQuotaCountdownTask = nil
+
+        withAnimation(.spring(duration: 0.28, bounce: 0.14)) {
+            activeLowQuotaAlert = alert
+            lowQuotaCountdownRemaining = (alert.autoSwitchEnabled && alert.recommendedCandidate != nil)
+                ? alert.autoSwitchDelaySeconds
+                : nil
+        }
+
+        if popMenuBar {
+            lowQuotaPanelPopTrigger += 1
+        }
+
+        if alert.autoSwitchEnabled, alert.recommendedCandidate != nil {
+            let alertId = alert.id
+            let totalSeconds = max(3, alert.autoSwitchDelaySeconds)
+            lowQuotaCountdownTask = Task { [weak self] in
+                var remaining = totalSeconds
+                while remaining > 0 {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled, let self, self.activeLowQuotaAlert?.id == alertId else {
+                        return
+                    }
+                    remaining -= 1
+                    withAnimation(.linear(duration: 0.2)) {
+                        self.lowQuotaCountdownRemaining = remaining
+                    }
+                }
+                guard !Task.isCancelled, let self, self.activeLowQuotaAlert?.id == alertId else {
+                    return
+                }
+                await self.confirmLowQuotaSwitch(isAutoTriggered: true)
+            }
+        }
+    }
+
+    private func clearLowQuotaAlertState() {
+        lowQuotaCountdownTask?.cancel()
+        lowQuotaCountdownTask = nil
+        withAnimation(.easeOut(duration: 0.18)) {
+            activeLowQuotaAlert = nil
+            lowQuotaCountdownRemaining = nil
         }
     }
 
@@ -380,6 +595,7 @@ final class AppStore {
             } else {
                 showToast("已刷新 \(displayEmail(outcome.account.email)) 配额")
             }
+            evaluateLowQuotaAlert(popMenuBar: true)
         } catch {
             showToast("刷新失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
         }
@@ -399,6 +615,7 @@ final class AppStore {
         await reloadLocalState()
         await refreshTodayTelemetry()
         showToast("配额刷新完成（\(summary.succeeded)/\(summary.total)）")
+        evaluateLowQuotaAlert(popMenuBar: true)
     }
 
     func probeBan(accountId: String) async {
@@ -427,6 +644,9 @@ final class AppStore {
         do {
             let acc = try await services.switchService.switchAccount(id: id, target: target, forceRestart: forceRestart)
             await reloadLocalState()
+            if activeLowQuotaAlert?.isPreview == false {
+                evaluateLowQuotaAlert(popMenuBar: false)
+            }
             showToast("已将 \(target.fullTitle) 切换至 \(displayEmail(acc.email))", symbol: "bolt.fill", tone: .success)
         } catch {
             showToast("切号失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)

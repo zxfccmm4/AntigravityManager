@@ -505,5 +505,68 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertEqual(decoded.defaultPoolPreference, .claude)
         XCTAssertTrue(decoded.forceRestartOnSwitch)
         XCTAssertFalse(decoded.maskAccountInfo)
+        XCTAssertTrue(decoded.lowQuotaAlertEnabled)
+        XCTAssertEqual(decoded.autoSwitchThresholdPercent, 10)
+        XCTAssertEqual(decoded.lowQuotaAutoSwitchDelaySeconds, 8)
+    }
+
+    func testLowQuotaMonitorDetectsFiveHourBreachPicksHealthyReplacementAndDeduplicates() {
+        let depleted = sampleAccount(id: "acc-low", email: "low@gmail.com", gemini: 85, claude: 1.5, tier: "PRO")
+        let alsoClaudeLow = sampleAccount(id: "acc-also-low", email: "alsolow@gmail.com", gemini: 95, claude: 1.0, tier: "ULTRA")
+        let healthy = sampleAccount(id: "acc-good", email: "good@gmail.com", gemini: 70, claude: 88, tier: "PRO")
+
+        let hostStatuses: [HostActiveStatus] = [
+            HostActiveStatus(host: .app, installed: true, running: true, activeEmail: depleted.email, matchedAccountId: depleted.id, storagePath: "/tmp/app"),
+            HostActiveStatus(host: .ide, installed: true, running: false, activeEmail: depleted.email, matchedAccountId: depleted.id, storagePath: "/tmp/ide")
+        ]
+
+        var cfg = AppConfig(
+            lowQuotaAlertEnabled: true,
+            autoSwitchOnDepleted: true,
+            autoSwitchThresholdPercent: 2,
+            lowQuotaAutoSwitchDelaySeconds: 8
+        )
+
+        // Claude 5h = 1.5% < 2% must trigger and pick `acc-good` (NOT `acc-also-low` whose Claude 5h is 1%).
+        let alert = LowQuotaMonitor.evaluate(
+            accounts: [depleted, alsoClaudeLow, healthy],
+            hostStatuses: hostStatuses,
+            config: cfg
+        )
+        XCTAssertNotNil(alert)
+        XCTAssertEqual(alert?.account.id, "acc-low")
+        XCTAssertEqual(alert?.breaches.map(\.pool), [.claude5h])
+        XCTAssertEqual(alert?.switchTarget, .all)
+        XCTAssertEqual(alert?.recommendedCandidate?.account.id, "acc-good")
+        XCTAssertEqual(alert?.autoSwitchEnabled, true)
+
+        // Dismissed fingerprint suppresses repeated alerts for the same reset window.
+        let suppressed = LowQuotaMonitor.evaluate(
+            accounts: [depleted, alsoClaudeLow, healthy],
+            hostStatuses: hostStatuses,
+            config: cfg,
+            dismissedFingerprints: [alert!.fingerprint]
+        )
+        XCTAssertNil(suppressed)
+
+        // Raising threshold to 5% produces a new fingerprint and alerts again.
+        cfg.autoSwitchThresholdPercent = 5
+        let retriggered = LowQuotaMonitor.evaluate(
+            accounts: [depleted, alsoClaudeLow, healthy],
+            hostStatuses: hostStatuses,
+            config: cfg,
+            dismissedFingerprints: [alert!.fingerprint]
+        )
+        XCTAssertNotNil(retriggered)
+
+        // Turning off lowQuotaAlertEnabled disables evaluation completely.
+        cfg.lowQuotaAlertEnabled = false
+        XCTAssertNil(
+            LowQuotaMonitor.evaluate(
+                accounts: [depleted, alsoClaudeLow, healthy],
+                hostStatuses: hostStatuses,
+                config: cfg
+            )
+        )
     }
 }

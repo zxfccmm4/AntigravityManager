@@ -113,6 +113,13 @@ struct MenuBarPopoverView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 12)
 
+                if let alert = store.activeLowQuotaAlert {
+                    lowQuotaAlertBannerCard(alert)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 pillStrip
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
@@ -154,6 +161,7 @@ struct MenuBarPopoverView: View {
                 .allowsHitTesting(false)
         )
         .background(keyboardShortcuts)
+        .animation(.spring(duration: 0.24, bounce: 0.12), value: store.activeLowQuotaAlert?.id)
         .preferredColorScheme(store.preferredColorScheme)
     }
 
@@ -229,6 +237,178 @@ struct MenuBarPopoverView: View {
             return "AI 账号与配额总控"
         }
         return "\(store.healthyAccountCount)/\(store.accounts.count) 账号可用 · \(store.runningHostsCount) 宿主运行"
+    }
+
+    // MARK: - Band 1.5: 5h Low-Quota Alert & Auto-Switch Prompt Card
+
+    private func lowQuotaAlertBannerCard(_ alert: LowQuotaAlertPayload) -> some View {
+        let isAuto = alert.autoSwitchEnabled && alert.recommendedCandidate != nil
+        let remaining = store.lowQuotaCountdownRemaining
+        let totalSecs = max(1, alert.autoSwitchDelaySeconds)
+        let countdownFraction = remaining.map { Double(max(0, $0)) / Double(totalSecs) } ?? 0
+        let accentColor = isAuto ? palette.statusCritical : palette.statusWarning
+        let isSwitching = store.switchingHost != nil
+
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                ClaudeBarPulsingDot(color: accentColor, isPulsing: true)
+
+                VStack(alignment: .leading, spacing: 1.5) {
+                    HStack(spacing: 5) {
+                        Text("5 小时额度已达界限")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+
+                        if alert.isPreview {
+                            Text("预览")
+                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.purpleVibrant)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(palette.purpleVibrant.opacity(0.16), in: Capsule())
+                        }
+                    }
+
+                    Text("\(store.displayEmail(alert.account.email)) · \(alert.breachSummaryText)（低于 \(alert.thresholdPercent)%）")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: 4)
+
+                if isAuto, let sec = remaining {
+                    Text("\(sec)s 后切换")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(accentColor, in: Capsule())
+                        .fixedSize()
+                } else {
+                    Text("请确认")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(accentColor.opacity(0.16), in: Capsule())
+                        .fixedSize()
+                }
+            }
+
+            if let candidate = alert.recommendedCandidate {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.swap")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(palette.coralAccent)
+                    Text("是否热切\(alert.scopeLabel)至 \(store.displayEmail(candidate.account.email))？（\(candidate.reason)）")
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(2)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.controlFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            } else {
+                Text("当前暂无高于 \(alert.thresholdPercent)% 阈值的备用健康账号，可先添加新账号或稍后重试。")
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if isAuto, remaining != nil {
+                ClaudeBarGradientBar(
+                    fraction: countdownFraction,
+                    gradient: LinearGradient(
+                        colors: [palette.statusWarning, palette.statusCritical, palette.pinkHot],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    height: 4.5
+                )
+            }
+
+            HStack(spacing: 8) {
+                if alert.recommendedCandidate != nil {
+                    Button {
+                        Task { await store.confirmLowQuotaSwitch(isAutoTriggered: false) }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(isSwitching ? "切换中…" : "立即切换账号")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6.5)
+                        .background(Capsule().fill(palette.accentGradient))
+                        .shadow(color: palette.pinkHot.opacity(0.28), radius: 5, y: 2)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isSwitching)
+
+                    Button {
+                        store.dismissLowQuotaAlert(userCancelled: true)
+                    } label: {
+                        Text(isAuto ? "取消自动切换" : "暂不切换")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6.5)
+                            .background(Capsule().fill(palette.controlFill))
+                            .overlay(Capsule().stroke(palette.controlBorder, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        store.dismissLowQuotaAlert(userCancelled: false)
+                        store.isAddAccountSheetPresented = true
+                        onOpenMain()
+                    } label: {
+                        Label("添加备用账号", systemImage: "person.badge.plus")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.5)
+                            .background(Capsule().fill(palette.accentGradient))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        store.dismissLowQuotaAlert(userCancelled: true)
+                    } label: {
+                        Text("知道了")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6.5)
+                            .background(Capsule().fill(palette.controlFill))
+                            .overlay(Capsule().stroke(palette.controlBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(11)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(palette.cardGradient)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(accentColor.opacity(palette.isDark ? 0.14 : 0.08))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(accentColor.opacity(palette.isDark ? 0.55 : 0.42), lineWidth: 1.1)
+        )
+        .shadow(color: accentColor.opacity(0.18), radius: 8, y: 2)
     }
 
     // MARK: - Band 2: Unified Host & Telemetry Pill Strip

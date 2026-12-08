@@ -123,8 +123,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
     public var refreshConcurrency: Int
     public var defaultStrategy: SwitchStrategy
     public var defaultPoolPreference: ModelPoolPreference
+    public var lowQuotaAlertEnabled: Bool
     public var autoSwitchOnDepleted: Bool
     public var autoSwitchThresholdPercent: Int
+    public var lowQuotaAutoSwitchDelaySeconds: Int
     public var menuBarEnabled: Bool
     public var forceRestartOnSwitch: Bool
     public var maskAccountInfo: Bool
@@ -138,8 +140,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         case refreshConcurrency = "refresh_concurrency"
         case defaultStrategy = "default_strategy"
         case defaultPoolPreference = "default_pool_preference"
+        case lowQuotaAlertEnabled = "low_quota_alert_enabled"
         case autoSwitchOnDepleted = "auto_switch_on_depleted"
         case autoSwitchThresholdPercent = "auto_switch_threshold_percent"
+        case lowQuotaAutoSwitchDelaySeconds = "low_quota_auto_switch_delay_seconds"
         case menuBarEnabled = "menu_bar_enabled"
         case forceRestartOnSwitch = "force_restart_on_switch"
         case maskAccountInfo = "mask_account_info"
@@ -154,8 +158,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         refreshConcurrency: Int = 5,
         defaultStrategy: SwitchStrategy = .maxQuota,
         defaultPoolPreference: ModelPoolPreference = .balanced,
+        lowQuotaAlertEnabled: Bool = true,
         autoSwitchOnDepleted: Bool = false,
-        autoSwitchThresholdPercent: Int = 5,
+        autoSwitchThresholdPercent: Int = 2,
+        lowQuotaAutoSwitchDelaySeconds: Int = 8,
         menuBarEnabled: Bool = true,
         forceRestartOnSwitch: Bool = false,
         maskAccountInfo: Bool = false,
@@ -168,8 +174,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         self.refreshConcurrency = max(1, min(refreshConcurrency, 10))
         self.defaultStrategy = defaultStrategy
         self.defaultPoolPreference = defaultPoolPreference
+        self.lowQuotaAlertEnabled = lowQuotaAlertEnabled
         self.autoSwitchOnDepleted = autoSwitchOnDepleted
-        self.autoSwitchThresholdPercent = max(0, min(autoSwitchThresholdPercent, 50))
+        self.autoSwitchThresholdPercent = max(1, min(autoSwitchThresholdPercent, 50))
+        self.lowQuotaAutoSwitchDelaySeconds = max(3, min(lowQuotaAutoSwitchDelaySeconds, 60))
         self.menuBarEnabled = menuBarEnabled
         self.forceRestartOnSwitch = forceRestartOnSwitch
         self.maskAccountInfo = maskAccountInfo
@@ -185,8 +193,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         let refreshConcurrency = try c.decodeIfPresent(Int.self, forKey: .refreshConcurrency) ?? 5
         let defaultStrategy = try c.decodeIfPresent(SwitchStrategy.self, forKey: .defaultStrategy) ?? .maxQuota
         let defaultPoolPreference = try c.decodeIfPresent(ModelPoolPreference.self, forKey: .defaultPoolPreference) ?? .balanced
+        let lowQuotaAlertEnabled = try c.decodeIfPresent(Bool.self, forKey: .lowQuotaAlertEnabled) ?? true
         let autoSwitchOnDepleted = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchOnDepleted) ?? false
-        let autoSwitchThresholdPercent = try c.decodeIfPresent(Int.self, forKey: .autoSwitchThresholdPercent) ?? 5
+        let autoSwitchThresholdPercent = try c.decodeIfPresent(Int.self, forKey: .autoSwitchThresholdPercent) ?? 2
+        let lowQuotaAutoSwitchDelaySeconds = try c.decodeIfPresent(Int.self, forKey: .lowQuotaAutoSwitchDelaySeconds) ?? 8
         let menuBarEnabled = try c.decodeIfPresent(Bool.self, forKey: .menuBarEnabled) ?? true
         let forceRestartOnSwitch = try c.decodeIfPresent(Bool.self, forKey: .forceRestartOnSwitch) ?? false
         let maskAccountInfo = try c.decodeIfPresent(Bool.self, forKey: .maskAccountInfo) ?? false
@@ -200,8 +210,10 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
             refreshConcurrency: refreshConcurrency,
             defaultStrategy: defaultStrategy,
             defaultPoolPreference: defaultPoolPreference,
+            lowQuotaAlertEnabled: lowQuotaAlertEnabled,
             autoSwitchOnDepleted: autoSwitchOnDepleted,
             autoSwitchThresholdPercent: autoSwitchThresholdPercent,
+            lowQuotaAutoSwitchDelaySeconds: lowQuotaAutoSwitchDelaySeconds,
             menuBarEnabled: menuBarEnabled,
             forceRestartOnSwitch: forceRestartOnSwitch,
             maskAccountInfo: maskAccountInfo,

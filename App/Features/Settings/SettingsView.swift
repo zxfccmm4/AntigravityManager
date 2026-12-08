@@ -153,11 +153,14 @@ struct SettingsView: View {
                 quotaAndSwitchSection
                     .staggeredEntrance(index: 1)
 
-                hostPathsSection
+                lowQuotaGuardSection
                     .staggeredEntrance(index: 2)
 
-                storageAndBackupSection
+                hostPathsSection
                     .staggeredEntrance(index: 3)
+
+                storageAndBackupSection
+                    .staggeredEntrance(index: 4)
             }
             .padding(.horizontal, 24)
             .padding(.top, 18)
@@ -361,6 +364,160 @@ struct SettingsView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    private var lowQuotaGuardSection: some View {
+        let alertEnabled = store.config.lowQuotaAlertEnabled
+        let autoEnabled = store.config.autoSwitchOnDepleted
+        let threshold = store.config.autoSwitchThresholdPercent
+        let quickThresholds = [2, 5, 10, 15, 20]
+
+        return SettingsGroupedSection(
+            title: "5 小时低配额预警与自动切换",
+            footer: "任一 5h 额度（Gemini 5h 或 Claude 5h）低于阈值时，将自动弹出菜单栏提示到达界限并询问是否切换；开启自动切换后若在倒计时内未取消将自动热切至最佳备用账号。"
+        ) {
+            settingsControlRow(
+                icon: "bell.badge.fill",
+                tint: .orange,
+                title: "5 小时低配额自动弹出菜单栏提醒",
+                subtitle: "监控当前活跃账号的 Gemini 5h 与 Claude 5h 剩余额度"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.lowQuotaAlertEnabled },
+                    set: { val in store.updateConfig { $0.lowQuotaAlertEnabled = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            insetRowDivider
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    AppleFeatureBadge(systemImage: "gauge.with.dots.needle.0percent", tint: .red, size: 30)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("5 小时预警阈值")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Text("当任一项 5h 额度低于此百分比时触发菜单栏提示（可自定义 1%–50%）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 10)
+
+                    HStack(spacing: 6) {
+                        Text("\(threshold)%")
+                            .font(.callout.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(threshold <= 5 ? AppleTokens.critical : Color.primary)
+                            .contentTransition(.numericText())
+                            .frame(minWidth: 38, alignment: .trailing)
+
+                        Stepper(
+                            "",
+                            value: Binding(
+                                get: { store.config.autoSwitchThresholdPercent },
+                                set: { val in store.updateConfig { $0.autoSwitchThresholdPercent = max(1, min(val, 50)) } }
+                            ),
+                            in: 1...50,
+                            step: 1
+                        )
+                        .labelsHidden()
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    Text("快捷设定")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    ForEach(quickThresholds, id: \.self) { preset in
+                        let isSelected = threshold == preset
+                        Button {
+                            store.updateConfig { $0.autoSwitchThresholdPercent = preset }
+                        } label: {
+                            Text("\(preset)%")
+                                .font(.caption2.weight(isSelected ? .semibold : .medium).monospacedDigit())
+                                .foregroundStyle(isSelected ? .white : .secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    isSelected ? Color.accentColor : AppleTokens.elevatedSurface,
+                                    in: Capsule()
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
+                .padding(.leading, 42)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .disabled(!alertEnabled)
+            .opacity(alertEnabled ? 1.0 : 0.55)
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "bolt.badge.clock.fill",
+                tint: .pink,
+                title: "到达界限后先提示并自动切换",
+                subtitle: autoEnabled
+                    ? "先弹出菜单栏提示到达界限并倒计时询问，未取消则自动热切"
+                    : "关闭时仅弹出菜单栏询问是否切换，等待您手动点击确认"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.autoSwitchOnDepleted },
+                    set: { val in store.updateConfig { $0.autoSwitchOnDepleted = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(!alertEnabled)
+            }
+            .opacity(alertEnabled ? 1.0 : 0.55)
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "hourglass",
+                tint: .indigo,
+                title: "自动切换确认倒计时",
+                subtitle: "提示弹窗停留等待您确认或取消自动切换的时长"
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.lowQuotaAutoSwitchDelaySeconds },
+                    set: { val in store.updateConfig { $0.lowQuotaAutoSwitchDelaySeconds = val } }
+                )) {
+                    ForEach([5, 8, 10, 15, 30], id: \.self) { secs in
+                        Text("\(secs) 秒").tag(secs)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 100)
+                .disabled(!(alertEnabled && autoEnabled))
+            }
+            .opacity((alertEnabled && autoEnabled) ? 1.0 : 0.50)
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "sparkles.rectangle.stack.fill",
+                tint: .blue,
+                title: "预览菜单栏预警弹窗",
+                subtitle: "按当前阈值与模式模拟触发一次菜单栏弹出提示（不会改动真实宿主）"
+            ) {
+                Button("立即测试") {
+                    store.triggerLowQuotaPreviewAlert()
+                }
+                .buttonStyle(.bordered)
                 .controlSize(.small)
             }
         }

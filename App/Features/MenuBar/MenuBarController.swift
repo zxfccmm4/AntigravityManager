@@ -14,6 +14,7 @@ final class MenuBarController: NSObject {
     private var statusItem: NSStatusItem?
     private var panel: MenuBarPanel?
     private var isObserving = true
+    private var lastObservedPopTrigger = 0
 
     init(store: AppStore, onOpenMainWindow: @escaping () -> Void) {
         self.store = store
@@ -32,6 +33,9 @@ final class MenuBarController: NSObject {
             _ = store.accounts
             _ = store.hostStatuses
             _ = store.lastRefreshDate
+            _ = store.activeLowQuotaAlert
+            _ = store.lowQuotaCountdownRemaining
+            _ = store.lowQuotaPanelPopTrigger
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isObserving else { return }
@@ -43,6 +47,29 @@ final class MenuBarController: NSObject {
     private func syncFromStore() {
         setMenuBarEnabled(store.config.menuBarEnabled)
         updateStatusBarButton()
+
+        if store.lowQuotaPanelPopTrigger != lastObservedPopTrigger {
+            lastObservedPopTrigger = store.lowQuotaPanelPopTrigger
+            if store.activeLowQuotaAlert != nil {
+                presentPanelForLowQuotaAlert()
+            }
+        }
+    }
+
+    private func presentPanelForLowQuotaAlert() {
+        if store.config.menuBarEnabled {
+            installStatusItemIfNeeded()
+            if let panel, let button = statusItem?.button {
+                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                if panel.isShown {
+                    panel.bringToFront(suppressAutoCloseDuration: 0.45)
+                } else {
+                    panel.show(below: button, suppressAutoCloseDuration: 0.45)
+                }
+                return
+            }
+        }
+        onOpenMainWindow()
     }
 
     private func setMenuBarEnabled(_ enabled: Bool) {
@@ -113,6 +140,14 @@ final class MenuBarController: NSObject {
         if let switching = store.switchingHost {
             button.image = symbolTemplateImage("bolt.fill", pointSize: 13)
             button.attributedTitle = makeMenuBarAttributedTitle(" \(switching.displayName)")
+        } else if let alert = store.activeLowQuotaAlert {
+            button.image = symbolTemplateImage("exclamationmark.triangle.fill", pointSize: 13)
+            if let sec = store.lowQuotaCountdownRemaining, alert.autoSwitchEnabled, alert.recommendedCandidate != nil {
+                button.attributedTitle = makeMenuBarAttributedTitle(" \(sec)s")
+            } else {
+                let minPct = Int((alert.breaches.map(\.currentPercent).min() ?? 0).rounded())
+                button.attributedTitle = makeMenuBarAttributedTitle(" \(minPct)%!")
+            }
         } else if store.isRefreshingAll {
             button.image = symbolTemplateImage("arrow.trianglehead.2.clockwise", pointSize: 13)
             button.attributedTitle = makeMenuBarAttributedTitle("")

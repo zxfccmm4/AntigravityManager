@@ -13,6 +13,7 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
     private weak var anchorView: NSView?
     private var spaceObserver: NSObjectProtocol?
     private var outsideClickMonitor: Any?
+    private var suppressAutoCloseUntil: Date?
 
     init() {
         super.init(
@@ -46,9 +47,12 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
 
     var isShown: Bool { isVisible }
 
-    func show(below anchor: NSView?) {
+    func show(below anchor: NSView?, suppressAutoCloseDuration: TimeInterval = 0) {
         guard let contentBuilder else { return }
         self.anchorView = anchor
+        self.suppressAutoCloseUntil = suppressAutoCloseDuration > 0
+            ? Date().addingTimeInterval(suppressAutoCloseDuration)
+            : nil
 
         let hosting = NSHostingView(rootView: contentBuilder())
         hosting.sizingOptions = [.intrinsicContentSize, .minSize, .maxSize]
@@ -63,19 +67,31 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         makeKeyAndOrderFront(nil)
 
-        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.close()
+        if spaceObserver == nil {
+            spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.close()
+                }
             }
         }
         startOutsideClickMonitor()
     }
 
+    func bringToFront(suppressAutoCloseDuration: TimeInterval = 0) {
+        if suppressAutoCloseDuration > 0 {
+            suppressAutoCloseUntil = Date().addingTimeInterval(suppressAutoCloseDuration)
+        }
+        place()
+        NSApp.activate(ignoringOtherApps: true)
+        makeKeyAndOrderFront(nil)
+    }
+
     override func close() {
+        suppressAutoCloseUntil = nil
         stopOutsideClickMonitor()
         if let spaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
@@ -86,6 +102,9 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
     }
 
     private func closeUnlessClickIsOnAnchor(_ event: NSEvent) {
+        if let until = suppressAutoCloseUntil, Date() < until {
+            return
+        }
         if let anchorWindow = anchorView?.window, event.window === anchorWindow {
             return
         }
@@ -113,6 +132,9 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
     // MARK: - NSWindowDelegate
 
     func windowDidResignKey(_ notification: Notification) {
+        if let until = suppressAutoCloseUntil, Date() < until {
+            return
+        }
         if let event = NSApp.currentEvent,
            event.type == .leftMouseDown || event.type == .rightMouseDown {
             closeUnlessClickIsOnAnchor(event)
