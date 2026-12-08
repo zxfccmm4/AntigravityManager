@@ -26,12 +26,13 @@ public struct AccountBanInfo: Equatable, Hashable, Sendable {
         let banCodes = [
             "tos_violation", "terms_of_service_violation", "policy_violation",
             "abuse_detected", "account_suspended", "account_banned",
-            "user_disabled", "account_disabled"
+            "user_disabled", "account_disabled", "consumer_suspended"
         ]
         let banPhrases = [
             "violation of terms of service", "violation of the terms of service",
             "service has been disabled in this account", "account has been suspended",
-            "account is suspended", "account has been disabled"
+            "account is suspended", "account has been disabled",
+            "access has been revoked", "submit an appeal"
         ]
 
         let matchedCode = banCodes.first(where: { lower.contains($0) })
@@ -67,6 +68,9 @@ public struct AccountBanInfo: Equatable, Hashable, Sendable {
 
 public enum BanProbeOutcome: Equatable, Hashable, Sendable {
     case banned(AccountBanInfo)
+    case validationRequired(url: String?, message: String)
+    case forbidden(code: String, message: String)
+    case unauthorized
     case notBanned
     case unknown
 }
@@ -74,6 +78,7 @@ public enum BanProbeOutcome: Equatable, Hashable, Sendable {
 public enum QuotaFetchResult: Sendable {
     case success(QuotaSummary)
     case unauthorized
+    case banned(AccountBanInfo)
     case needDisable(reason: String, isForbidden: Bool, validationURL: String?)
     case transientError(String)
 }
@@ -85,10 +90,50 @@ public enum QuotaParser: Sendable {
         if (200..<300).contains(status) {
             return body.contains("\"candidates\"") ? .notBanned : .unknown
         }
-        if let info = AccountBanInfo.classifyUpstream(status: status, body: body) {
-            return .banned(info)
+        // Rate limit / quota exhaustion is evaluated after account auth & TOS checks,
+        // so HTTP 429 confirms the account is NOT banned.
+        if status == 429 {
+            return .notBanned
+        }
+        if status == 401 {
+            return .unauthorized
+        }
+        if status == 403 {
+            if let info = AccountBanInfo.classifyUpstream(status: status, body: body) {
+                return .banned(info)
+            }
+            let lower = body.lowercased()
+            if lower.contains("validation_required") || lower.contains("validation_url")
+                || lower.contains("verify your account") || lower.contains("further action is required") {
+                return .validationRequired(
+                    url: extractFirstURL(from: body),
+                    message: "账号需要人机验证 (403)"
+                )
+            }
+            if body.contains("UNSUPPORTED_LOCATION") {
+                return .forbidden(code: "UNSUPPORTED_LOCATION", message: "当前地区不支持 Gemini Code Assist (403)")
+            }
+            if body.contains("SUBSCRIPTION_REQUIRED") {
+                return .forbidden(code: "SUBSCRIPTION_REQUIRED", message: "账号缺少有效订阅或计费权限 (403)")
+            }
+            if lower.contains("permission_denied") {
+                let msg = extractErrorMessage(from: body) ?? "Google 账号拒绝访问 (403)"
+                return .forbidden(code: "PERMISSION_DENIED", message: msg)
+            }
         }
         return .unknown
+    }
+
+    public static func extractErrorMessage(from body: String) -> String? {
+        guard let data = body.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        let errObj = (root["error"] as? [String: Any]) ?? root
+        if let msg = errObj["message"] as? String, !msg.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return msg.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return nil
     }
 
     public static func mergeQuotaResponses(summaryJSON: [String: Any]?, modelsJSON: [String: Any]?) -> QuotaSummary {

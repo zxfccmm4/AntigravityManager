@@ -289,13 +289,15 @@ struct DualTrackPoolView: View {
     let tint: Color
     let snapshot: DualPoolWindowSnapshot
     var compact: Bool = false
+    var displayWindow: QuotaDisplayWindow = .fiveHour
 
     var body: some View {
         let fivePct = snapshot.fiveHourPercent
         let weekPct = snapshot.weeklyPercent
-        let effPct = snapshot.effectivePercent
-        let fiveColor = AppleTokens.poolBarColor(percent: fivePct, poolTint: tint)
-        let weekColor = AppleTokens.poolBarColor(percent: weekPct, poolTint: tint.opacity(0.55))
+        let headlinePct = snapshot.percent(for: displayWindow)
+        let emphasizeWeekly = displayWindow == .weekly
+        let fiveColor = AppleTokens.poolBarColor(percent: fivePct, poolTint: emphasizeWeekly ? tint.opacity(0.55) : tint)
+        let weekColor = AppleTokens.poolBarColor(percent: weekPct, poolTint: emphasizeWeekly ? tint : tint.opacity(0.55))
 
         VStack(alignment: .leading, spacing: compact ? 6 : 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -307,12 +309,12 @@ struct DualTrackPoolView: View {
 
                 Spacer(minLength: 4)
 
-                if let eff = effPct {
-                    Text(AppFormatters.quotaPercent(eff))
+                if let headline = headlinePct {
+                    Text(AppFormatters.quotaPercent(headline))
                         .font(compact ? .subheadline.weight(.semibold) : .headline)
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                        .foregroundStyle(AppleTokens.quotaTextColor(for: eff))
+                        .foregroundStyle(AppleTokens.quotaTextColor(for: headline))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 } else {
@@ -327,7 +329,8 @@ struct DualTrackPoolView: View {
                 percent: fivePct,
                 resetISO: snapshot.fiveHourResetTime,
                 barColor: fiveColor,
-                barHeight: compact ? 4 : 5
+                barHeight: emphasizeWeekly ? (compact ? 3 : 3.5) : (compact ? 4 : 5),
+                highlighted: displayWindow == .fiveHour
             )
 
             trackRow(
@@ -335,7 +338,8 @@ struct DualTrackPoolView: View {
                 percent: weekPct,
                 resetISO: snapshot.weeklyResetTime,
                 barColor: weekColor,
-                barHeight: compact ? 3 : 3.5
+                barHeight: emphasizeWeekly ? (compact ? 4 : 5) : (compact ? 3 : 3.5),
+                highlighted: displayWindow == .weekly
             )
         }
     }
@@ -345,12 +349,13 @@ struct DualTrackPoolView: View {
         percent: Double?,
         resetISO: String?,
         barColor: Color,
-        barHeight: CGFloat
+        barHeight: CGFloat,
+        highlighted: Bool = false
     ) -> some View {
         HStack(spacing: 8) {
             Text(tag)
-                .font(.caption2.weight(.medium).monospaced())
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(highlighted ? .bold : .medium).monospaced())
+                .foregroundStyle(highlighted ? .primary : .secondary)
                 .frame(width: 18, alignment: .leading)
 
             PrecisionProgressBar(
@@ -384,23 +389,31 @@ struct TabularDualTrackCell: View {
     let snapshot: DualPoolWindowSnapshot
     let tint: Color
     var narrow: Bool = false
+    var displayWindow: QuotaDisplayWindow = .fiveHour
 
     var body: some View {
         let fivePct = snapshot.fiveHourPercent
         let weekPct = snapshot.weeklyPercent
-        let fiveColor = AppleTokens.poolBarColor(percent: fivePct, poolTint: tint)
-        let weekColor = AppleTokens.poolBarColor(percent: weekPct, poolTint: tint.opacity(0.45))
+        let primaryWeekly = displayWindow == .weekly
+        let primaryPct = primaryWeekly ? (weekPct ?? fivePct) : (fivePct ?? weekPct)
+        let primaryReset = primaryWeekly
+            ? (weekPct != nil ? snapshot.weeklyResetTime : snapshot.fiveHourResetTime)
+            : (fivePct != nil ? snapshot.fiveHourResetTime : snapshot.weeklyResetTime)
+        let secondaryTag = primaryWeekly ? "5h" : "7d"
+        let secondaryPct = primaryWeekly ? fivePct : weekPct
+        let primaryColor = AppleTokens.poolBarColor(percent: primaryPct, poolTint: tint)
+        let secondaryColor = AppleTokens.poolBarColor(percent: secondaryPct, poolTint: tint.opacity(0.45))
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(AppFormatters.quotaPercent(fivePct))
+                Text(AppFormatters.quotaPercent(primaryPct))
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(AppleTokens.quotaTextColor(for: fivePct))
+                    .foregroundStyle(AppleTokens.quotaTextColor(for: primaryPct))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
-                if !narrow, let cd = AppFormatters.countdown(fromISO: snapshot.fiveHourResetTime, remainingPercent: fivePct) {
+                if !narrow, let cd = AppFormatters.countdown(fromISO: primaryReset, remainingPercent: primaryPct) {
                     Text(cd)
                         .font(.caption2)
                         .monospacedDigit()
@@ -410,7 +423,7 @@ struct TabularDualTrackCell: View {
 
                 Spacer(minLength: 2)
 
-                Text("7d \(AppFormatters.quotaPercent(weekPct))")
+                Text("\(secondaryTag) \(AppFormatters.quotaPercent(secondaryPct))")
                     .font(.caption2.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -419,9 +432,9 @@ struct TabularDualTrackCell: View {
             }
 
             VStack(spacing: 2) {
-                PrecisionProgressBar(progress: (fivePct ?? 0) / 100.0, tint: fiveColor, height: 3.5)
+                PrecisionProgressBar(progress: (primaryPct ?? 0) / 100.0, tint: primaryColor, height: 3.5)
                 if !narrow {
-                    PrecisionProgressBar(progress: (weekPct ?? 0) / 100.0, tint: weekColor, height: 2)
+                    PrecisionProgressBar(progress: (secondaryPct ?? 0) / 100.0, tint: secondaryColor, height: 2)
                 }
             }
         }

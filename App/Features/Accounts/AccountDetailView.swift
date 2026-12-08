@@ -176,13 +176,56 @@ struct AccountInspectorView: View {
             }
 
             if let reason = acc.restrictionReason {
-                Label(reason, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(AppleTokens.critical)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppleTokens.critical.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 6) {
+                        Image(systemName: acc.banned ? "exclamationmark.shield.fill" : "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppleTokens.critical)
+                        Text(acc.restrictionBadgeText ?? "账号受限")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppleTokens.critical)
+                        if let code = acc.bannedCode, !code.isEmpty {
+                            Text(code)
+                                .font(.caption2.weight(.semibold).monospaced())
+                                .foregroundStyle(AppleTokens.critical.opacity(0.9))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(AppleTokens.critical.opacity(0.14), in: Capsule())
+                        }
+                        Spacer()
+                    }
+
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(AppleTokens.critical.opacity(0.95))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if let appeal = acc.banAppealUrl, let url = URL(string: appeal) {
+                        Button {
+                            store.openURLInBrowser(url)
+                        } label: {
+                            Label("提交官方申诉", systemImage: "arrow.up.right.square")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AppleTokens.critical)
+                        .controlSize(.small)
+                    } else if let val = acc.validationUrl, let url = URL(string: val) {
+                        Button {
+                            store.openURLInBrowser(url)
+                        } label: {
+                            Label("前往验证账号", systemImage: "arrow.up.right.square")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AppleTokens.warning)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppleTokens.critical.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
             DualTrackPoolView(
@@ -190,7 +233,8 @@ struct AccountInspectorView: View {
                 poolName: "Gemini",
                 tint: AppleTokens.geminiTint,
                 snapshot: gSnap,
-                compact: true
+                compact: true,
+                displayWindow: store.config.quotaDisplayWindow
             )
 
             DualTrackPoolView(
@@ -198,7 +242,8 @@ struct AccountInspectorView: View {
                 poolName: "Claude",
                 tint: AppleTokens.claudeTint,
                 snapshot: cSnap,
-                compact: true
+                compact: true,
+                displayWindow: store.config.quotaDisplayWindow
             )
         }
     }
@@ -435,7 +480,15 @@ struct AccountInspectorView: View {
 
     private func maintenanceSection(_ acc: Account) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            inspectorLabel("诊断与维护")
+            HStack {
+                inspectorLabel("诊断与维护")
+                Spacer()
+                if let checkedAt = acc.banCheckedAt {
+                    Text("检测 \(AppFormatters.relativeDate(timestamp: checkedAt))")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
 
             inspectorActionRow(symbol: "shield.lefthalf.filled", title: "运行数据面封禁探针") {
                 Task { await store.probeBan(accountId: acc.id) }

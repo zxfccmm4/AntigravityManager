@@ -198,6 +198,32 @@ public actor AccountStore {
         try saveIndex(index)
     }
 
+    /// Saves multiple updated accounts atomically while flushing `accounts.json` only once,
+    /// avoiding N serialized index rewrites + fsyncs during batch quota refreshes.
+    public func saveAccountsBatch(_ accounts: [Account]) throws {
+        guard !accounts.isEmpty else { return }
+        var index = loadIndex()
+        var indexPosById: [String: Int] = [:]
+        for (idx, item) in index.accounts.enumerated() {
+            indexPosById[item.id] = idx
+        }
+
+        for account in accounts {
+            let url = try accountFileURL(for: account.id)
+            let data = try encoder.encode(account)
+            try Self.atomicWriteSecure(data, to: url)
+
+            let summary = AccountSummary(from: account)
+            if let existingIdx = indexPosById[account.id] {
+                index.accounts[existingIdx] = summary
+            } else {
+                indexPosById[account.id] = index.accounts.count
+                index.accounts.append(summary)
+            }
+        }
+        try saveIndex(index)
+    }
+
     public func upsertAccountByEmail(_ account: Account) throws -> Account {
         var index = loadIndex()
         let normalizedEmail = account.email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

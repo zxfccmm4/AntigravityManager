@@ -102,9 +102,20 @@ public final class OAuthClient: Sendable {
         "https://www.googleapis.com/auth/cloud-platform"
     ]
 
+    public static func isPermanentRevocationError(status: Int, body: String) -> Bool {
+        guard status == 400 || status == 401 else { return false }
+        let lower = body.lowercased()
+        return lower.contains("invalid_grant")
+            || lower.contains("unauthorized_client")
+            || lower.contains("invalid_client")
+            || lower.contains("account_disabled")
+            || lower.contains("user_disabled")
+            || lower.contains("deleted_client")
+    }
+
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = AntigravityURLSession.shared) {
         self.session = session
     }
 
@@ -152,7 +163,7 @@ public final class OAuthClient: Sendable {
         guard let url = URL(string: Self.tokenURL) else { throw OAuthError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 20
+        req.timeoutInterval = 10
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.httpBody = formEncoded([
             ("client_id", profile.clientId),
@@ -195,7 +206,7 @@ public final class OAuthClient: Sendable {
         guard let url = URL(string: Self.tokenURL) else { throw OAuthError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 20
+        req.timeoutInterval = 10
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         req.httpBody = formEncoded([
             ("client_id", profile.clientId),

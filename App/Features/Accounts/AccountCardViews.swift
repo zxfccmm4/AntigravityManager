@@ -144,10 +144,10 @@ struct AccountTableRowView: View {
                                 .foregroundStyle(.tertiary)
                         }
 
-                        if account.isRestricted {
+                        if let badge = account.restrictionBadgeText {
                             SemanticMicroPill(
-                                text: account.banned ? "已封禁" : "受限",
-                                color: AppleTokens.critical
+                                text: badge,
+                                color: account.validationBlocked && !account.banned ? AppleTokens.warning : AppleTokens.critical
                             )
                         }
                     }
@@ -155,7 +155,7 @@ struct AccountTableRowView: View {
                     if let reason = account.restrictionReason {
                         Text(reason)
                             .font(.caption)
-                            .foregroundStyle(AppleTokens.critical.opacity(0.9))
+                            .foregroundStyle((account.validationBlocked && !account.banned ? AppleTokens.warning : AppleTokens.critical).opacity(0.9))
                             .lineLimit(1)
                     } else if account.displayTitle != account.email {
                         Text(shownEmail)
@@ -177,19 +177,49 @@ struct AccountTableRowView: View {
             TabularDualTrackCell(
                 snapshot: gSnap,
                 tint: AppleTokens.geminiTint,
-                narrow: narrowMode
+                narrow: narrowMode,
+                displayWindow: store.config.quotaDisplayWindow
             )
+            .opacity(account.isRestricted ? 0.35 : 1.0)
+            .saturation(account.isRestricted ? 0.2 : 1.0)
             .frame(width: narrowMode ? 96 : 138)
 
             TabularDualTrackCell(
                 snapshot: cSnap,
                 tint: AppleTokens.claudeTint,
-                narrow: narrowMode
+                narrow: narrowMode,
+                displayWindow: store.config.quotaDisplayWindow
             )
+            .opacity(account.isRestricted ? 0.35 : 1.0)
+            .saturation(account.isRestricted ? 0.2 : 1.0)
             .frame(width: narrowMode ? 96 : 138)
 
             HStack(spacing: 4) {
-                InlineHostRelayStrip(account: account, activeHosts: activeHosts)
+                if account.isRestricted {
+                    if let urlStr = account.banAppealUrl ?? account.validationUrl,
+                       let url = URL(string: urlStr) {
+                        Button(account.banned ? "申诉" : "验证") {
+                            store.openURLInBrowser(url)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(account.banned ? AppleTokens.critical : AppleTokens.warning)
+                        .controlSize(.mini)
+                    }
+
+                    Button {
+                        Task { await store.probeBan(accountId: account.id) }
+                    } label: {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isHovered ? 1.0 : 0.65)
+                    .help("重新运行封禁探针")
+                } else {
+                    InlineHostRelayStrip(account: account, activeHosts: activeHosts)
+                }
 
                 Button {
                     Task { await store.refreshQuota(accountId: account.id) }
@@ -283,6 +313,13 @@ struct AccountGridCardView: View {
 
                             TierPillBadge(tier: account.tier)
 
+                            if let badge = account.restrictionBadgeText {
+                                SemanticMicroPill(
+                                    text: badge,
+                                    color: account.validationBlocked && !account.banned ? AppleTokens.warning : AppleTokens.critical
+                                )
+                            }
+
                             if account.priority != 50 {
                                 Text("P\(account.priority)")
                                     .font(.caption2.monospaced())
@@ -326,7 +363,8 @@ struct AccountGridCardView: View {
                         poolName: "Gemini",
                         tint: AppleTokens.geminiTint,
                         snapshot: gSnap,
-                        compact: true
+                        compact: true,
+                        displayWindow: store.config.quotaDisplayWindow
                     )
 
                     DualTrackPoolView(
@@ -334,18 +372,21 @@ struct AccountGridCardView: View {
                         poolName: "Claude",
                         tint: AppleTokens.claudeTint,
                         snapshot: cSnap,
-                        compact: true
+                        compact: true,
+                        displayWindow: store.config.quotaDisplayWindow
                     )
                 }
+                .opacity(account.isRestricted ? 0.38 : 1.0)
+                .saturation(account.isRestricted ? 0.2 : 1.0)
 
                 HairlineDivider()
 
                 HStack(spacing: 8) {
                     if let reason = account.restrictionReason {
-                        SemanticMicroPill(
-                            text: account.banned ? "已封禁" : reason,
-                            color: AppleTokens.critical
-                        )
+                        Text(reason)
+                            .font(.caption2)
+                            .foregroundStyle((account.validationBlocked && !account.banned ? AppleTokens.warning : AppleTokens.critical).opacity(0.9))
+                            .lineLimit(1)
                     } else if !account.tags.isEmpty {
                         HStack(spacing: 4) {
                             ForEach(account.tags.prefix(2), id: \.self) { tag in
@@ -374,7 +415,26 @@ struct AccountGridCardView: View {
 
                     Spacer(minLength: 4)
 
-                    InlineHostRelayStrip(account: account, activeHosts: activeHosts)
+                    if account.isRestricted {
+                        HStack(spacing: 5) {
+                            if let urlStr = account.banAppealUrl ?? account.validationUrl,
+                               let url = URL(string: urlStr) {
+                                Button(account.banned ? "申诉" : "验证") {
+                                    store.openURLInBrowser(url)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(account.banned ? AppleTokens.critical : AppleTokens.warning)
+                                .controlSize(.mini)
+                            }
+                            Button("复检") {
+                                Task { await store.probeBan(accountId: account.id) }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    } else {
+                        InlineHostRelayStrip(account: account, activeHosts: activeHosts)
+                    }
                 }
             }
         }

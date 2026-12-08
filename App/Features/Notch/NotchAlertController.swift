@@ -522,7 +522,7 @@ private struct NotchDynamicIslandHostView: View {
                         Text("当前账号")
                             .font(.system(size: 9.5, weight: .medium, design: .rounded))
                             .foregroundStyle(.white.opacity(0.48))
-                        Text(store.displayEmail(alert.account.email))
+                        Text(store.menuBarDisplayEmail(alert.account.email))
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.88))
                             .lineLimit(1)
@@ -547,7 +547,7 @@ private struct NotchDynamicIslandHostView: View {
                                     .padding(.vertical, 1)
                                     .background(Color.white.opacity(0.14), in: Capsule())
                             }
-                            Text(store.displayEmail(candidate.account.email))
+                            Text(store.menuBarDisplayEmail(candidate.account.email))
                                 .font(.system(size: 11.5, weight: .bold, design: .rounded))
                                 .foregroundStyle(Color(red: 0.42, green: 0.94, blue: 0.68))
                                 .lineLimit(1)

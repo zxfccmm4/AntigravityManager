@@ -100,12 +100,16 @@ enum AppFormatters {
         return "\(Int(clamped.rounded()))%"
     }
 
+    static func parseISO(_ isoString: String?) -> Date? {
+        guard let isoString, !isoString.isEmpty else { return nil }
+        return isoFrac.date(from: isoString) ?? isoPlain.date(from: isoString)
+    }
+
     static func countdown(fromISO isoString: String?, remainingPercent: Double? = nil) -> String? {
         if let remainingPercent, remainingPercent >= 99.95 {
             return "满额"
         }
-        guard let isoString, !isoString.isEmpty else { return nil }
-        guard let target = isoFrac.date(from: isoString) ?? isoPlain.date(from: isoString) else {
+        guard let target = parseISO(isoString) else {
             return nil
         }
         let secs = Int(target.timeIntervalSinceNow)
@@ -121,11 +125,20 @@ enum AppFormatters {
     static func relativeDate(timestamp: Int64) -> String {
         guard timestamp > 0 else { return "从未" }
         let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
-        return relativeFormatter.localizedString(for: date, relativeTo: Date())
+        return formatRelativePast(date)
     }
 
     static func relativeDate(date: Date?) -> String {
         guard let date else { return "尚未同步" }
-        return relativeFormatter.localizedString(for: date, relativeTo: Date())
+        return formatRelativePast(date)
+    }
+
+    private static func formatRelativePast(_ date: Date) -> String {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(date)
+        if elapsed < 5 {
+            return "刚刚"
+        }
+        return relativeFormatter.localizedString(for: date, relativeTo: now)
     }
 }

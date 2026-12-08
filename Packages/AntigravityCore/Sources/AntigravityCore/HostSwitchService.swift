@@ -7,6 +7,7 @@ public enum SwitchError: LocalizedError, Sendable {
     case keychainWriteFailed(String)
     case databaseInjectionFailed(String)
     case noHealthyAccountAvailable
+    case accountRestricted(email: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -14,6 +15,7 @@ public enum SwitchError: LocalizedError, Sendable {
         case .keychainWriteFailed(let msg): return "写入 macOS Keychain 失败: \(msg)"
         case .databaseInjectionFailed(let msg): return "写入 state.vscdb 失败: \(msg)"
         case .noHealthyAccountAvailable: return "没有可用的健康账号可供智能切换"
+        case .accountRestricted(let email, let reason): return "账号 \(email) 无法切换：\(reason)"
         }
     }
 }
@@ -72,6 +74,7 @@ public actor HostSwitchService {
     public let store: AccountStore
     public let system: SystemEnvironmentProtocol
     public let oauthClient: OAuthClient
+    public let quotaClient: QuotaClient?
     private let homeDir: URL
     private let timing: SwitchTimingConfiguration
 
@@ -79,12 +82,14 @@ public actor HostSwitchService {
         store: AccountStore,
         system: SystemEnvironmentProtocol = MacOSSystemEnvironment(),
         oauthClient: OAuthClient = OAuthClient(),
+        quotaClient: QuotaClient? = nil,
         homeDirectory: URL = UserEnvironment.homeDirectoryURL,
         timing: SwitchTimingConfiguration = .default
     ) {
         self.store = store
         self.system = system
         self.oauthClient = oauthClient
+        self.quotaClient = quotaClient
         self.homeDir = homeDirectory
         self.timing = timing
     }
@@ -133,15 +138,112 @@ public actor HostSwitchService {
 
     // MARK: - Unified Switching
 
-    public func switchAccount(id: String, target: TargetHost, forceRestart: Bool? = nil) async throws -> Account {
+    public func switchAccount(
+        id: String,
+        target: TargetHost,
+        forceRestart: Bool? = nil,
+        verifyHealth: Bool = true
+    ) async throws -> Account {
         var acc = try await store.loadAccount(id: id)
+        let now = Int64(Date().timeIntervalSince1970)
+
+        if acc.isRestricted {
+            throw SwitchError.accountRestricted(
+                email: acc.email,
+                reason: acc.restrictionReason ?? "账号已封禁或受限"
+            )
+        }
+
+        let profile = OAuthClientProfile.from(key: acc.token.oauthClientKey)
+        var didRefreshToken = false
         if acc.token.isExpiredOrExpiringSoon {
-            let profile = OAuthClientProfile.from(key: acc.token.oauthClientKey)
-            if let refreshed = try? await oauthClient.refreshAccessToken(refreshToken: acc.token.refreshToken, profile: profile) {
+            do {
+                let refreshed = try await oauthClient.refreshAccessToken(
+                    refreshToken: acc.token.refreshToken,
+                    profile: profile
+                )
                 acc.token.accessToken = refreshed.accessToken
                 acc.token.expiryTimestamp = refreshed.expiryTimestamp
                 if let idt = refreshed.idToken { acc.token.idToken = idt }
+                didRefreshToken = true
                 try? await store.saveAccount(acc)
+            } catch let OAuthError.httpError(status, body) where OAuthClient.isPermanentRevocationError(status: status, body: body) {
+                acc.disabled = true
+                acc.disabledReason = "OAuth 凭据已失效或被撤销 (HTTP \(status))"
+                acc.disabledAt = acc.disabledAt ?? now
+                try? await store.saveAccount(acc)
+                throw SwitchError.accountRestricted(
+                    email: acc.email,
+                    reason: acc.restrictionReason ?? "OAuth 凭据已失效"
+                )
+            } catch {
+                // Transient network error while refreshing token: proceed with existing token if non-empty.
+            }
+        }
+
+        // Pre-switch data-plane ban guard: if account hasn't been ban-checked within 10 minutes,
+        // probe before mutating host credentials so banned accounts are blocked immediately.
+        if verifyHealth, let quotaClient, !acc.token.accessToken.isEmpty {
+            let needsPreSwitchProbe = acc.banCheckedAt == nil || (now - (acc.banCheckedAt ?? 0)) > 600
+            if needsPreSwitchProbe {
+                let models = acc.quota?.models.map(\.name) ?? []
+                var outcome = await quotaClient.probeAccountBan(
+                    accessToken: acc.token.accessToken,
+                    projectId: acc.token.projectId,
+                    availableModels: models,
+                    timeout: 6
+                )
+                if outcome == .unauthorized && !didRefreshToken {
+                    do {
+                        let refreshed = try await oauthClient.refreshAccessToken(
+                            refreshToken: acc.token.refreshToken,
+                            profile: profile
+                        )
+                        acc.token.accessToken = refreshed.accessToken
+                        acc.token.expiryTimestamp = refreshed.expiryTimestamp
+                        if let idt = refreshed.idToken { acc.token.idToken = idt }
+                        didRefreshToken = true
+                        outcome = await quotaClient.probeAccountBan(
+                            accessToken: acc.token.accessToken,
+                            projectId: acc.token.projectId,
+                            availableModels: models,
+                            timeout: 6
+                        )
+                    } catch let OAuthError.httpError(status, body) where OAuthClient.isPermanentRevocationError(status: status, body: body) {
+                        acc.disabled = true
+                        acc.disabledReason = "OAuth 凭据已失效或被撤销 (HTTP \(status))"
+                        acc.disabledAt = acc.disabledAt ?? now
+                        try? await store.saveAccount(acc)
+                        throw SwitchError.accountRestricted(
+                            email: acc.email,
+                            reason: acc.restrictionReason ?? "OAuth 凭据已失效"
+                        )
+                    } catch {
+                        outcome = .unknown
+                    }
+                }
+
+                if outcome == .unauthorized {
+                    acc.disabled = true
+                    acc.disabledReason = "Token 已过期或被撤销 (401)"
+                    acc.disabledAt = acc.disabledAt ?? now
+                    try? await store.saveAccount(acc)
+                    throw SwitchError.accountRestricted(
+                        email: acc.email,
+                        reason: acc.restrictionReason ?? "Token 已失效 (401)"
+                    )
+                }
+
+                if outcome != .unknown {
+                    QuotaService.applyBanProbeOutcome(outcome, to: &acc, now: now)
+                    try? await store.saveAccount(acc)
+                    if acc.isRestricted {
+                        throw SwitchError.accountRestricted(
+                            email: acc.email,
+                            reason: acc.restrictionReason ?? "账号已被上游封禁或受限"
+                        )
+                    }
+                }
             }
         }
 

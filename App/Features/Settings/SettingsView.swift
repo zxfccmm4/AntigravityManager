@@ -235,7 +235,7 @@ struct SettingsView: View {
                 icon: "menubar.rectangle",
                 tint: .blue,
                 title: "macOS 菜单栏常驻控制中心",
-                subtitle: "状态栏显示双池微轨与余量，左键悬浮面板、右键分层切号"
+                subtitle: "状态栏实时监控双池余量，左键悬浮面板、右键分层切号"
             ) {
                 Toggle("", isOn: Binding(
                     get: { store.config.menuBarEnabled },
@@ -245,7 +245,147 @@ struct SettingsView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
             }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "clock.badge.checkmark",
+                tint: .teal,
+                title: "余量显示周期",
+                subtitle: store.config.quotaDisplayWindow.subtitle
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.quotaDisplayWindow },
+                    set: { val in store.updateConfig { $0.quotaDisplayWindow = val } }
+                )) {
+                    ForEach(QuotaDisplayWindow.allCases) { window in
+                        Text(window.shortTag).tag(window)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 190)
+            }
+
+            if store.config.menuBarEnabled {
+                insetRowDivider
+                menuBarIconStylePickerRow
+            }
         }
+    }
+
+    private var menuBarIconStylePickerRow: some View {
+        let active = store.primaryActiveAccount
+        let window = store.config.quotaDisplayWindow
+        let gPct = active?.quota?.dualPoolSnapshot(for: .gemini).percent(for: window) ?? 68
+        let cPct = active?.quota?.dualPoolSnapshot(for: .claude).percent(for: window) ?? 92
+        let currentStyle = store.config.menuBarIconStyle
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
+                AppleFeatureBadge(systemImage: "sparkles.rectangle.stack", tint: .indigo, size: 30)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("菜单栏图标样式")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text("点击立即切换顶部状态栏展示风格，亦可右键菜单栏图标随时更换")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 8)
+
+                SemanticMicroPill(text: currentStyle.displayName, color: Color.accentColor)
+            }
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 152, maximum: 220), spacing: 9)],
+                spacing: 9
+            ) {
+                ForEach(MenuBarIconStyle.allCases) { style in
+                    let isSelected = style == currentStyle
+                    let rendered = MenuBarStatusIconRenderer.render(
+                        style: style,
+                        geminiPercent: gPct,
+                        claudePercent: cPct,
+                        hasAccounts: true
+                    )
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                            store.updateConfig { $0.menuBarIconStyle = style }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 7) {
+                            // Live Simulated macOS Menu Bar Pill Preview
+                            HStack(spacing: 0) {
+                                HStack(spacing: 0) {
+                                    if let nsImg = rendered.image {
+                                        Image(nsImage: nsImg)
+                                            .renderingMode(nsImg.isTemplate ? .template : .original)
+                                            .foregroundStyle(.primary)
+                                    }
+                                    if !rendered.title.isEmpty {
+                                        Text(rendered.title)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .monospacedDigit()
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 9)
+                                .frame(height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(colorScheme == .dark ? Color.black.opacity(0.45) : Color.black.opacity(0.06))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(AppleTokens.subtleHairline, lineWidth: 0.6)
+                                )
+
+                                Spacer(minLength: 4)
+
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
+
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text(style.displayName)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(style.subtitle)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? AppleTokens.selectedSurface : AppleTokens.elevatedSurface.opacity(0.65))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? Color.accentColor.opacity(0.8) : AppleTokens.hairline,
+                                    lineWidth: isSelected ? 1.4 : 0.75
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 
     private var quotaAndSwitchSection: some View {

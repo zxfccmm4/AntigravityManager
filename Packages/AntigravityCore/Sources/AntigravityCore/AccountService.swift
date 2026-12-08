@@ -62,19 +62,40 @@ public struct AccountService: Sendable {
         let projectMeta = await quotaClient.fetchProjectAndTier(accessToken: token.accessToken)
         token.projectId = projectMeta.projectId
 
-        let quotaRes = await quotaClient.fetchQuotaSafe(accessToken: token.accessToken, projectId: token.projectId)
+        async let quotaReq = quotaClient.fetchQuotaSafe(accessToken: token.accessToken, projectId: token.projectId)
+        async let banReq = quotaClient.probeAccountBan(accessToken: token.accessToken, projectId: token.projectId)
+        let (quotaRes, banOutcome) = await (quotaReq, banReq)
+
         var quotaSummary: QuotaSummary?
         var disabled = false
         var disabledReason: String?
+        var banned = false
+        var bannedCode: String?
+        var bannedReason: String?
+        var banAppealUrl: String?
+        var validationBlocked = false
+        var validationUrl: String?
+        let now = Int64(Date().timeIntervalSince1970)
 
         switch quotaRes {
         case .success(var summary):
             if summary.subscriptionTier == nil { summary.subscriptionTier = projectMeta.tier }
             if summary.rawTier == nil { summary.rawTier = projectMeta.rawTier }
             quotaSummary = summary
-        case .needDisable(let reason, let isForbidden, _):
-            disabled = true
-            disabledReason = reason
+        case .banned(let info):
+            banned = true
+            bannedCode = info.code
+            bannedReason = info.message
+            banAppealUrl = info.appealURL
+            quotaSummary = QuotaSummary(subscriptionTier: projectMeta.tier, rawTier: projectMeta.rawTier)
+        case .needDisable(let reason, let isForbidden, let valURL):
+            if let valURL {
+                validationBlocked = true
+                validationUrl = valURL
+            } else {
+                disabled = true
+                disabledReason = reason
+            }
             quotaSummary = QuotaSummary(
                 subscriptionTier: projectMeta.tier,
                 rawTier: projectMeta.rawTier,
@@ -90,7 +111,7 @@ public struct AccountService: Sendable {
         }
 
         let cleanedTags = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        let newAccount = Account(
+        var newAccount = Account(
             email: userInfo.email,
             name: userInfo.displayName,
             priority: 50,
@@ -100,8 +121,16 @@ public struct AccountService: Sendable {
             tags: cleanedTags,
             disabled: disabled,
             disabledReason: disabledReason,
-            disabledAt: disabled ? Int64(Date().timeIntervalSince1970) : nil
+            disabledAt: disabled ? now : nil,
+            banned: banned,
+            bannedReason: bannedReason,
+            bannedAt: banned ? now : nil,
+            bannedCode: bannedCode,
+            validationBlocked: validationBlocked,
+            validationUrl: validationUrl,
+            banAppealUrl: banAppealUrl
         )
+        QuotaService.applyBanProbeOutcome(banOutcome, to: &newAccount, now: now)
 
         return try await store.upsertAccountByEmail(newAccount)
     }
@@ -130,6 +159,8 @@ public struct AccountService: Sendable {
         acc.bannedReason = nil
         acc.bannedCode = nil
         acc.bannedAt = nil
+        acc.banAppealUrl = nil
+        acc.banCheckedAt = nil
         if var q = acc.quota {
             q.isForbidden = false
             q.forbiddenReason = nil

@@ -31,11 +31,12 @@ struct AccountsView: View {
     @State private var displayMode: DisplayMode = .list
     @State private var focusedAccountId: String?
     @State private var selectedAccountId: String?
+    @State private var isRestrictedSectionExpanded: Bool = true
     @FocusState private var isListFocused: Bool
 
-    private var filteredAccounts: [Account] {
+    private var matchedAccounts: [Account] {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let filtered = store.accounts.filter { acc in
+        return store.accounts.filter { acc in
             if !q.isEmpty {
                 let hit = acc.email.lowercased().contains(q)
                     || (acc.name ?? "").lowercased().contains(q)
@@ -50,7 +51,39 @@ struct AccountsView: View {
             case .restricted: return acc.isRestricted
             }
         }
-        return SmartPickEngine.sort(filtered, by: sortOrder, preference: store.config.defaultPoolPreference)
+    }
+
+    private var healthyFilteredAccounts: [Account] {
+        guard filterScope != .restricted else { return [] }
+        return SmartPickEngine.sort(
+            matchedAccounts.filter { !$0.isRestricted },
+            by: sortOrder,
+            preference: store.config.defaultPoolPreference
+        )
+    }
+
+    private var restrictedFilteredAccounts: [Account] {
+        matchedAccounts
+            .filter(\.isRestricted)
+            .sorted { lhs, rhs in
+                if lhs.banned != rhs.banned { return lhs.banned && !rhs.banned }
+                if lhs.validationBlocked != rhs.validationBlocked { return lhs.validationBlocked && !rhs.validationBlocked }
+                return lhs.email.lowercased() < rhs.email.lowercased()
+            }
+    }
+
+    private var filteredAccounts: [Account] {
+        if filterScope == .restricted {
+            return restrictedFilteredAccounts
+        }
+        if isRestrictedSectionExpanded {
+            return healthyFilteredAccounts + restrictedFilteredAccounts
+        }
+        return healthyFilteredAccounts
+    }
+
+    private var totalMatchedCount: Int {
+        healthyFilteredAccounts.count + restrictedFilteredAccounts.count
     }
 
     private var activeKeyboardAccount: Account? {
@@ -76,7 +109,7 @@ struct AccountsView: View {
                             HairlineDivider()
                         }
 
-                        if filteredAccounts.isEmpty {
+                        if totalMatchedCount == 0 {
                             emptyStateView
                         } else if displayMode == .list {
                             accountTableList(narrow: isTableNarrow)
@@ -84,7 +117,7 @@ struct AccountsView: View {
                             accountGridCanvas
                         }
 
-                        if !filteredAccounts.isEmpty && listWidth >= 520 {
+                        if totalMatchedCount > 0 && listWidth >= 520 {
                             keyboardShortcutHintBar
                         }
                     }
@@ -260,15 +293,20 @@ struct AccountsView: View {
     // MARK: - Top Native Filter & View Switcher Bar
 
     private var controlsHeaderBar: some View {
-        HStack(spacing: 10) {
+        let restrictedCount = store.restrictedAccountsSorted.count
+        return HStack(spacing: 10) {
             Picker("", selection: $filterScope) {
                 ForEach(FilterScope.allCases) { scope in
-                    Text(scope.rawValue).tag(scope)
+                    if scope == .restricted && restrictedCount > 0 {
+                        Text("受限 \(restrictedCount)").tag(scope)
+                    } else {
+                        Text(scope.rawValue).tag(scope)
+                    }
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 344)
 
             Spacer(minLength: 6)
 
@@ -328,6 +366,13 @@ struct AccountsView: View {
                     Label("刷新全部配额", systemImage: "arrow.clockwise")
                 }
 
+                Button {
+                    Task { await store.probeAllBans() }
+                } label: {
+                    Label(store.isProbingAllBans ? "正在检测封禁…" : "批量检测封禁状态", systemImage: "shield.lefthalf.filled")
+                }
+                .disabled(store.isProbingAllBans || store.isRefreshingAll)
+
                 Divider()
 
                 Button {
@@ -344,6 +389,7 @@ struct AccountsView: View {
             } label: {
                 Image(systemName: "ellipsis")
             }
+            .menuIndicator(.hidden)
             .buttonStyle(.bordered)
             .controlSize(.small)
             .fixedSize()
@@ -357,9 +403,21 @@ struct AccountsView: View {
     // MARK: - Master-Detail Table List View
 
     private func accountTableList(narrow: Bool) -> some View {
-        VStack(spacing: 0) {
+        let healthy = healthyFilteredAccounts
+        let restricted = restrictedFilteredAccounts
+        let headerTitle: String = {
+            if filterScope == .restricted {
+                return "异常 / 受限账号 (\(restricted.count))"
+            }
+            if !restricted.isEmpty {
+                return "可用账号 (\(healthy.count)) · 异常 \(restricted.count)"
+            }
+            return "账号与等级 (\(healthy.count))"
+        }()
+
+        return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("账号与等级 (\(filteredAccounts.count))")
+                Text(headerTitle)
                     .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 4) {
@@ -387,7 +445,7 @@ struct AccountsView: View {
 
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(filteredAccounts) { acc in
+                    ForEach(healthy) { acc in
                         AccountTableRowView(
                             account: acc,
                             activeHosts: store.activeHosts(for: acc),
@@ -407,6 +465,46 @@ struct AccountsView: View {
                         HairlineDivider()
                             .padding(.leading, 52)
                     }
+
+                    if !restricted.isEmpty {
+                        if filterScope != .restricted {
+                            if !healthy.isEmpty {
+                                Color.clear
+                                    .frame(height: 14)
+                                    .background(AppleTokens.canvasBackground)
+                                HairlineDivider()
+                            }
+
+                            restrictedGroupHeaderBar(count: restricted.count, padded: false)
+                            HairlineDivider()
+                        }
+
+                        if filterScope == .restricted || isRestrictedSectionExpanded {
+                            VStack(spacing: 0) {
+                                ForEach(restricted) { acc in
+                                    AccountTableRowView(
+                                        account: acc,
+                                        activeHosts: store.activeHosts(for: acc),
+                                        isSelected: selectedAccountId == acc.id,
+                                        isFocused: focusedAccountId == acc.id,
+                                        narrowMode: narrow,
+                                        onSelect: {
+                                            focusedAccountId = acc.id
+                                            isListFocused = true
+                                            withAnimation(.easeOut(duration: 0.16)) {
+                                                selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
+                                            }
+                                        }
+                                    )
+                                    .id(acc.id)
+
+                                    HairlineDivider()
+                                        .padding(.leading, 52)
+                                }
+                            }
+                            .background(AppleTokens.critical.opacity(0.03))
+                        }
+                    }
                 }
                 .background(AppleTokens.surfaceBackground)
             }
@@ -417,31 +515,141 @@ struct AccountsView: View {
     // MARK: - Clean Native Grid Mode
 
     private var accountGridCanvas: some View {
-        ScrollView {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 320, maximum: 460), spacing: 12)],
-                spacing: 12
-            ) {
-                ForEach(filteredAccounts) { acc in
-                    AccountGridCardView(
-                        account: acc,
-                        activeHosts: store.activeHosts(for: acc),
-                        isSelected: selectedAccountId == acc.id,
-                        isFocused: focusedAccountId == acc.id,
-                        onOpenDetail: {
-                            focusedAccountId = acc.id
-                            isListFocused = true
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
+        let healthy = healthyFilteredAccounts
+        let restricted = restrictedFilteredAccounts
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if !healthy.isEmpty {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 320, maximum: 460), spacing: 12)],
+                        spacing: 12
+                    ) {
+                        ForEach(healthy) { acc in
+                            AccountGridCardView(
+                                account: acc,
+                                activeHosts: store.activeHosts(for: acc),
+                                isSelected: selectedAccountId == acc.id,
+                                isFocused: focusedAccountId == acc.id,
+                                onOpenDetail: {
+                                    focusedAccountId = acc.id
+                                    isListFocused = true
+                                    withAnimation(.easeOut(duration: 0.16)) {
+                                        selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
+                                    }
+                                }
+                            )
+                            .id(acc.id)
+                        }
+                    }
+                }
+
+                if !restricted.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if filterScope != .restricted {
+                            if !healthy.isEmpty {
+                                HairlineDivider()
+                            }
+                            restrictedGroupHeaderBar(count: restricted.count, padded: true)
+                        }
+
+                        if filterScope == .restricted || isRestrictedSectionExpanded {
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: 320, maximum: 460), spacing: 12)],
+                                spacing: 12
+                            ) {
+                                ForEach(restricted) { acc in
+                                    AccountGridCardView(
+                                        account: acc,
+                                        activeHosts: store.activeHosts(for: acc),
+                                        isSelected: selectedAccountId == acc.id,
+                                        isFocused: focusedAccountId == acc.id,
+                                        onOpenDetail: {
+                                            focusedAccountId = acc.id
+                                            isListFocused = true
+                                            withAnimation(.easeOut(duration: 0.16)) {
+                                                selectedAccountId = (selectedAccountId == acc.id) ? nil : acc.id
+                                            }
+                                        }
+                                    )
+                                    .id(acc.id)
+                                }
                             }
                         }
-                    )
-                    .id(acc.id)
+                    }
                 }
             }
             .padding(18)
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+
+    private func restrictedGroupHeaderBar(count: Int, padded: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    isRestrictedSectionExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: isRestrictedSectionExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppleTokens.critical)
+
+                    Text("异常 / 受限账号")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+
+                    SemanticMicroPill(text: "\(count)", color: AppleTokens.critical)
+
+                    Text("已自动隔离，不参与切号与推荐")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Spacer(minLength: 8)
+
+            Button {
+                Task { await store.probeAllBans() }
+            } label: {
+                HStack(spacing: 4) {
+                    if store.isProbingAllBans {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    Text(store.isProbingAllBans ? "检测中…" : "重新检测")
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+            .disabled(store.isProbingAllBans || store.isRefreshingAll)
+        }
+        .padding(.horizontal, padded ? 12 : 14)
+        .padding(.vertical, padded ? 8 : 7)
+        .background(
+            padded
+                ? AnyShapeStyle(AppleTokens.critical.opacity(0.06))
+                : AnyShapeStyle(AppleTokens.critical.opacity(0.055))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: padded ? 9 : 0, style: .continuous))
+        .overlay {
+            if padded {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(AppleTokens.critical.opacity(0.2), lineWidth: 0.75)
+            }
+        }
     }
 
     // MARK: - Subtle Keyboard Shortcut Hint Strip

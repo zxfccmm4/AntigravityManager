@@ -371,6 +371,33 @@ public struct DualPoolWindowSnapshot: Equatable, Hashable, Sendable {
         case (nil, nil): return nil
         }
     }
+
+    public func percent(for window: QuotaDisplayWindow) -> Double? {
+        switch window {
+        case .fiveHour:
+            return fiveHourPercent ?? weeklyPercent
+        case .weekly:
+            return weeklyPercent ?? fiveHourPercent
+        case .bottleneck:
+            return effectivePercent
+        }
+    }
+
+    public func resetTime(for window: QuotaDisplayWindow) -> String? {
+        switch window {
+        case .fiveHour:
+            return fiveHourPercent != nil ? fiveHourResetTime : weeklyResetTime
+        case .weekly:
+            return weeklyPercent != nil ? weeklyResetTime : fiveHourResetTime
+        case .bottleneck:
+            switch (fiveHourPercent, weeklyPercent) {
+            case let (a?, b?): return a <= b ? fiveHourResetTime : weeklyResetTime
+            case (_?, nil): return fiveHourResetTime
+            case (nil, _?): return weeklyResetTime
+            case (nil, nil): return nil
+            }
+        }
+    }
 }
 
 public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
@@ -482,6 +509,14 @@ public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
             weeklyPercent: nil,
             weeklyResetTime: nil
         )
+    }
+
+    public func geminiPercentage(for window: QuotaDisplayWindow) -> Double? {
+        dualPoolSnapshot(for: .gemini).percent(for: window)
+    }
+
+    public func claudePercentage(for window: QuotaDisplayWindow) -> Double? {
+        dualPoolSnapshot(for: .claude).percent(for: window)
     }
 
     public var effectiveGeminiPercentage: Double? {
@@ -636,6 +671,7 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var validationBlockedUntil: Int64?
     public var validationUrl: String?
     public var banAppealUrl: String?
+    public var banCheckedAt: Int64?
     public var createdAt: Int64
     public var lastUsed: Int64
 
@@ -659,6 +695,7 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
         case validationBlockedUntil = "validation_blocked_until"
         case validationUrl = "validation_url"
         case banAppealUrl = "ban_appeal_url"
+        case banCheckedAt = "ban_checked_at"
         case createdAt = "created_at"
         case lastUsed = "last_used"
     }
@@ -683,6 +720,7 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
         validationBlockedUntil: Int64? = nil,
         validationUrl: String? = nil,
         banAppealUrl: String? = nil,
+        banCheckedAt: Int64? = nil,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970),
         lastUsed: Int64 = 0
     ) {
@@ -705,6 +743,7 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
         self.validationBlockedUntil = validationBlockedUntil
         self.validationUrl = validationUrl
         self.banAppealUrl = banAppealUrl
+        self.banCheckedAt = banCheckedAt
         self.createdAt = createdAt
         self.lastUsed = lastUsed
     }
@@ -730,6 +769,7 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
         validationBlockedUntil = try c.decodeIfPresent(Int64.self, forKey: .validationBlockedUntil)
         validationUrl = try c.decodeIfPresent(String.self, forKey: .validationUrl)
         banAppealUrl = try c.decodeIfPresent(String.self, forKey: .banAppealUrl)
+        banCheckedAt = try c.decodeIfPresent(Int64.self, forKey: .banCheckedAt)
         createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? Int64(Date().timeIntervalSince1970)
         lastUsed = try c.decodeIfPresent(Int64.self, forKey: .lastUsed) ?? 0
     }
@@ -738,18 +778,32 @@ public struct Account: Codable, Equatable, Hashable, Identifiable, Sendable {
         disabled || banned || validationBlocked || (quota?.isForbidden == true)
     }
 
+    public var restrictionBadgeText: String? {
+        if banned { return "已封禁" }
+        if validationBlocked { return "需验证" }
+        if quota?.isForbidden == true { return "拒绝访问" }
+        if disabled { return "已禁用" }
+        return nil
+    }
+
     public var restrictionReason: String? {
         if banned {
-            return bannedReason ?? "Banned (TOS Violation)"
+            if let reason = bannedReason?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
+                return reason
+            }
+            if let code = bannedCode, !code.isEmpty {
+                return "账号已被封禁 (\(code))"
+            }
+            return "账号已被封禁 (TOS_VIOLATION)"
         }
         if quota?.isForbidden == true {
             return quota?.forbiddenReason ?? "Forbidden (403)"
         }
         if validationBlocked {
-            return "Validation Required"
+            return "账号需要人机验证 (403)"
         }
         if disabled {
-            return disabledReason ?? "Disabled"
+            return disabledReason ?? "账号已禁用"
         }
         return nil
     }

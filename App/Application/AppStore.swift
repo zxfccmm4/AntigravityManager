@@ -16,6 +16,7 @@ final class AppStore {
     private(set) var config: AppConfig = AppConfig()
     private(set) var todayTelemetry: TelemetrySnapshot = .empty(range: .today)
     private(set) var isRefreshingAll: Bool = false
+    private(set) var isProbingAllBans: Bool = false
     private(set) var refreshingAccountIds: Set<String> = []
     private(set) var switchingHost: TargetHost?
     private(set) var lastRefreshDate: Date?
@@ -60,14 +61,30 @@ final class AppStore {
         accounts.filter { !$0.isRestricted }.count
     }
 
+    var bannedAccountCount: Int {
+        accounts.filter(\.banned).count
+    }
+
+    var restrictedAccountsSorted: [Account] {
+        accounts
+            .filter(\.isRestricted)
+            .sorted { lhs, rhs in
+                if lhs.banned != rhs.banned { return lhs.banned && !rhs.banned }
+                if lhs.validationBlocked != rhs.validationBlocked { return lhs.validationBlocked && !rhs.validationBlocked }
+                return lhs.email.lowercased() < rhs.email.lowercased()
+            }
+    }
+
     var avgGeminiPercentage: Double {
-        let vals = accounts.compactMap { $0.isRestricted ? nil : $0.quota?.effectiveGeminiPercentage }
+        let window = config.quotaDisplayWindow
+        let vals = accounts.compactMap { $0.isRestricted ? nil : $0.quota?.geminiPercentage(for: window) }
         guard !vals.isEmpty else { return 0 }
         return vals.reduce(0, +) / Double(vals.count)
     }
 
     var avgClaudePercentage: Double {
-        let vals = accounts.compactMap { $0.isRestricted ? nil : $0.quota?.effectiveClaudePercentage }
+        let window = config.quotaDisplayWindow
+        let vals = accounts.compactMap { $0.isRestricted ? nil : $0.quota?.claudePercentage(for: window) }
         guard !vals.isEmpty else { return 0 }
         return vals.reduce(0, +) / Double(vals.count)
     }
@@ -182,6 +199,14 @@ final class AppStore {
         email.map { AccountPrivacyMask.maskEmail($0, masked: config.maskAccountInfo) }
     }
 
+    func menuBarDisplayEmail(_ email: String) -> String {
+        AccountPrivacyMask.compactMenuBarEmail(email, masked: config.maskAccountInfo)
+    }
+
+    func menuBarDisplayEmail(_ email: String?) -> String? {
+        email.map { AccountPrivacyMask.compactMenuBarEmail($0, masked: config.maskAccountInfo) }
+    }
+
     func displayTitle(for account: Account) -> String {
         AccountPrivacyMask.maskDisplayTitle(for: account, masked: config.maskAccountInfo)
     }
@@ -222,7 +247,6 @@ final class AppStore {
             updateConfig { $0.maskAccountInfo = true }
         }
         await reloadLocalState()
-        await refreshTodayTelemetry()
         restartPollingLoop()
 
         if config.startupRefresh && !accounts.isEmpty {
@@ -230,6 +254,7 @@ final class AppStore {
         } else {
             evaluateLowQuotaAlert(popMenuBar: true)
         }
+        Task { await refreshTodayTelemetry() }
     }
 
     func stopBackgroundServices() {
@@ -327,17 +352,50 @@ final class AppStore {
 
         guard !targetIds.isEmpty else { return }
 
-        var anyRefreshed = false
-        for id in targetIds {
-            guard !Task.isCancelled, !refreshingAccountIds.contains(id) else { continue }
-            if (try? await services.quotaService.refreshQuota(accountId: id)) != nil {
-                anyRefreshed = true
+        let boundIdSet = Set(distinctBoundAccountIds)
+        let pendingIds = targetIds.filter { !refreshingAccountIds.contains($0) }
+        guard !pendingIds.isEmpty else { return }
+
+        let quotaService = services.quotaService
+        var outcomes: [QuotaRefreshOutcome] = []
+        await withTaskGroup(of: QuotaRefreshOutcome?.self) { group in
+            for id in pendingIds {
+                group.addTask {
+                    try? await quotaService.refreshQuota(
+                        accountId: id,
+                        banCheckPolicy: .ifStale(maxAgeSeconds: 180),
+                        includeModels: false,
+                        persist: true
+                    )
+                }
+            }
+            for await outcome in group {
+                if let outcome {
+                    outcomes.append(outcome)
+                }
             }
         }
 
-        if anyRefreshed {
+        if !outcomes.isEmpty {
             lastRefreshDate = Date()
             await reloadLocalState()
+
+            if let newlyBannedActive = outcomes.first(where: { $0.newlyBanned && boundIdSet.contains($0.account.id) }) {
+                let label = menuBarDisplayEmail(newlyBannedActive.account.email)
+                let msg = "当前活跃账号 \(label) 已被上游封禁，请立即热切"
+                showToast(msg, symbol: "exclamationmark.shield.fill", tone: .error)
+                if config.notchAlertEnabled {
+                    showNotchFeedback(msg, symbol: "exclamationmark.shield.fill", tone: .error)
+                }
+            } else if let newlyRestrictedActive = outcomes.first(where: { $0.newlyRestricted && boundIdSet.contains($0.account.id) }) {
+                let label = menuBarDisplayEmail(newlyRestrictedActive.account.email)
+                let msg = "当前活跃账号 \(label) 受限不可用，请切换账号"
+                showToast(msg, symbol: "exclamationmark.triangle.fill", tone: .warning)
+                if config.notchAlertEnabled {
+                    showNotchFeedback(msg, symbol: "exclamationmark.triangle.fill", tone: .warning)
+                }
+            }
+
             evaluateLowQuotaAlert(popMenuBar: true)
         }
     }
@@ -701,10 +759,21 @@ final class AppStore {
         defer { refreshingAccountIds.remove(accountId) }
 
         do {
-            let outcome = try await services.quotaService.refreshQuota(accountId: accountId)
+            let outcome = try await services.quotaService.refreshQuota(
+                accountId: accountId,
+                banCheckPolicy: .always,
+                includeModels: true,
+                persist: true
+            )
             lastRefreshDate = Date()
+            applyUpdatedAccountInMemory(outcome.account)
             await reloadLocalState()
-            if let warning = outcome.transientWarning {
+            if outcome.account.banned {
+                let code = outcome.account.bannedCode ?? "TOS_VIOLATION"
+                showToast("\(displayEmail(outcome.account.email)) 检测到上游封禁（\(code)），已禁止切换", symbol: "exclamationmark.shield.fill", tone: .error)
+            } else if outcome.account.validationBlocked {
+                showToast("\(displayEmail(outcome.account.email)) 需要人机验证，暂不可切换", symbol: "exclamationmark.triangle.fill", tone: .warning)
+            } else if let warning = outcome.transientWarning {
                 showToast(warning, symbol: "exclamationmark.triangle.fill", tone: .warning)
             } else {
                 showToast("已刷新 \(displayEmail(outcome.account.email)) 配额")
@@ -715,21 +784,56 @@ final class AppStore {
         }
     }
 
+    private func applyUpdatedAccountInMemory(_ updated: Account) {
+        if let idx = accounts.firstIndex(where: { $0.id == updated.id }) {
+            accounts[idx] = updated
+        }
+    }
+
     func refreshAllQuotas(silent: Bool = false) async {
         guard !isRefreshingAll else { return }
         isRefreshingAll = true
         defer { isRefreshingAll = false }
 
         let targetIds = accounts.map(\.id)
+        let effectiveConcurrency = max(config.refreshConcurrency, 12)
+        let banPolicy: BanCheckPolicy = silent ? .ifStale(maxAgeSeconds: 600) : .always
+
         let summary = await services.quotaService.refreshAllQuotas(
             accountIds: targetIds,
-            maxConcurrency: config.refreshConcurrency
-        )
+            maxConcurrency: effectiveConcurrency,
+            banCheckPolicy: banPolicy
+        ) { [weak self] updated in
+            await MainActor.run {
+                self?.applyUpdatedAccountInMemory(updated)
+            }
+        }
+
         lastRefreshDate = Date()
-        await reloadLocalState()
-        await refreshTodayTelemetry()
-        if !silent {
-            showToast("配额刷新完成（\(summary.succeeded)/\(summary.total)）")
+        let detectedHosts = await services.switchService.detectActiveHosts(accounts: accounts, config: config)
+        hostStatuses = detectedHosts
+        rebuildActiveHostsCache()
+        storageFootprintBytes = await services.accountService.storageFootprintBytes()
+        Task { [weak self] in
+            await self?.refreshTodayTelemetry()
+        }
+
+        let boundIds = Set(distinctBoundAccountIds)
+        if !summary.newlyBannedAccounts.isEmpty {
+            let activeBanned = summary.newlyBannedAccounts.first(where: { boundIds.contains($0.id) })
+            let msg = "检测到 \(summary.newlyBannedAccounts.count) 个账号已被上游封禁，已自动隔离禁止切换"
+            if !silent || activeBanned != nil {
+                showToast(msg, symbol: "exclamationmark.shield.fill", tone: .error)
+            }
+            if activeBanned != nil && config.notchAlertEnabled {
+                showNotchFeedback("当前账号已被封禁，请立即切号", symbol: "exclamationmark.shield.fill", tone: .error)
+            }
+        } else if !silent {
+            if bannedAccountCount > 0 {
+                showToast("配额刷新完成（\(summary.succeeded)/\(summary.total) · \(bannedAccountCount) 个已封禁）")
+            } else {
+                showToast("配额刷新完成（\(summary.succeeded)/\(summary.total)）")
+            }
         }
         evaluateLowQuotaAlert(popMenuBar: true)
     }
@@ -737,10 +841,17 @@ final class AppStore {
     func probeBan(accountId: String) async {
         do {
             let (acc, outcome) = try await services.quotaService.probeBan(accountId: accountId)
+            applyUpdatedAccountInMemory(acc)
             await reloadLocalState()
             switch outcome {
             case .banned(let info):
-                showToast("\(displayEmail(acc.email)) 检测到上游封禁（\(info.code)）", symbol: "exclamationmark.shield.fill", tone: .error)
+                showToast("\(displayEmail(acc.email)) 检测到上游封禁（\(info.code)），已禁止切换", symbol: "exclamationmark.shield.fill", tone: .error)
+            case .validationRequired(_, let message):
+                showToast("\(displayEmail(acc.email)) \(message)", symbol: "exclamationmark.triangle.fill", tone: .warning)
+            case .forbidden(let code, _):
+                showToast("\(displayEmail(acc.email)) 访问受限（\(code)），已禁止切换", symbol: "exclamationmark.shield.fill", tone: .error)
+            case .unauthorized:
+                showToast("\(displayEmail(acc.email)) 凭据已失效 (401)，已禁用", symbol: "key.slash.fill", tone: .error)
             case .notBanned:
                 showToast("\(displayEmail(acc.email)) 数据面探针正常，未被封禁", symbol: "checkmark.shield.fill", tone: .success)
             case .unknown:
@@ -751,6 +862,29 @@ final class AppStore {
         }
     }
 
+    func probeAllBans() async {
+        guard !isProbingAllBans && !isRefreshingAll else { return }
+        isProbingAllBans = true
+        defer { isProbingAllBans = false }
+
+        let targetIds = accounts.map(\.id)
+        let summary = await services.quotaService.probeAllBans(
+            accountIds: targetIds,
+            maxConcurrency: max(config.refreshConcurrency, 12)
+        ) { [weak self] updated in
+            await MainActor.run {
+                self?.applyUpdatedAccountInMemory(updated)
+            }
+        }
+        await reloadLocalState()
+
+        if bannedAccountCount > 0 {
+            showToast("封禁检测完成（\(summary.succeeded)/\(summary.total)），共发现 \(bannedAccountCount) 个已封禁账号", symbol: "exclamationmark.shield.fill", tone: .warning)
+        } else {
+            showToast("封禁检测完成（\(summary.succeeded)/\(summary.total)），全部账号正常", symbol: "checkmark.shield.fill", tone: .success)
+        }
+    }
+
     // MARK: - Host Switching & Fingerprints
 
     func switchAccount(id: String, target: TargetHost, forceRestart: Bool? = nil) async {
@@ -758,23 +892,86 @@ final class AppStore {
         defer { switchingHost = nil }
 
         do {
-            let acc = try await services.switchService.switchAccount(id: id, target: target, forceRestart: forceRestart)
+            let acc = try await services.switchService.switchAccount(
+                id: id,
+                target: target,
+                forceRestart: forceRestart,
+                verifyHealth: true
+            )
             await reloadLocalState()
             if activeLowQuotaAlert?.isPreview == false {
                 evaluateLowQuotaAlert(popMenuBar: false)
             }
             showToast("已将 \(target.fullTitle) 切换至 \(displayEmail(acc.email))", symbol: "bolt.fill", tone: .success)
+        } catch let SwitchError.accountRestricted(email, reason) {
+            await reloadLocalState()
+            showToast("无法切换 \(displayEmail(email))：\(reason)", symbol: "exclamationmark.shield.fill", tone: .error)
         } catch {
             showToast("切号失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
         }
     }
 
     func smartSwitch(target: TargetHost = .all) async {
-        guard let rec = recommendation else {
-            showToast(SwitchError.noHealthyAccountAvailable.localizedDescription, symbol: "exclamationmark.triangle.fill", tone: .warning)
-            return
+        guard switchingHost == nil else { return }
+        switchingHost = target
+        defer { switchingHost = nil }
+
+        var excludedIds = Set(accounts.count > 1 ? hostStatuses.compactMap(\.matchedAccountId) : [])
+        var skippedRestrictedCount = 0
+
+        for _ in 0..<max(1, accounts.count) {
+            let nextCandidate = SmartPickEngine.pickBest(
+                from: accounts,
+                filter: AccountSelectionFilter(
+                    strategy: config.defaultStrategy,
+                    preferPool: config.defaultPoolPreference,
+                    healthyOnly: true,
+                    excludeAccountIds: excludedIds
+                )
+            ) ?? SmartPickEngine.pickBest(
+                from: accounts,
+                filter: AccountSelectionFilter(
+                    strategy: config.defaultStrategy,
+                    preferPool: config.defaultPoolPreference,
+                    healthyOnly: true,
+                    excludeAccountIds: excludedIds.subtracting(Set(hostStatuses.compactMap(\.matchedAccountId)))
+                )
+            )
+
+            guard let rec = nextCandidate else {
+                showToast(SwitchError.noHealthyAccountAvailable.localizedDescription, symbol: "exclamationmark.triangle.fill", tone: .warning)
+                return
+            }
+
+            do {
+                let acc = try await services.switchService.switchAccount(
+                    id: rec.account.id,
+                    target: target,
+                    forceRestart: nil,
+                    verifyHealth: true
+                )
+                await reloadLocalState()
+                if activeLowQuotaAlert?.isPreview == false {
+                    evaluateLowQuotaAlert(popMenuBar: false)
+                }
+                if skippedRestrictedCount > 0 {
+                    showToast("已跳过 \(skippedRestrictedCount) 个封禁/受限账号，切换至 \(displayEmail(acc.email))", symbol: "bolt.fill", tone: .success)
+                } else {
+                    showToast("已将 \(target.fullTitle) 切换至 \(displayEmail(acc.email))", symbol: "bolt.fill", tone: .success)
+                }
+                return
+            } catch SwitchError.accountRestricted {
+                skippedRestrictedCount += 1
+                excludedIds.insert(rec.account.id)
+                await reloadLocalState()
+                continue
+            } catch {
+                showToast("切号失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
+                return
+            }
         }
-        await switchAccount(id: rec.account.id, target: target)
+
+        showToast(SwitchError.noHealthyAccountAvailable.localizedDescription, symbol: "exclamationmark.triangle.fill", tone: .warning)
     }
 
     func loadDeviceHistory(accountId: String) async -> [DeviceProfileSnapshot] {

@@ -142,8 +142,9 @@ private struct ToolbarLiveStatusButton: View {
     var body: some View {
         let isRunning = store.runningHostsCount > 0
         let active = store.primaryActiveAccount
-        let gPct = active?.quota?.effectiveGeminiPercentage
-        let cPct = active?.quota?.effectiveClaudePercentage
+        let window = store.config.quotaDisplayWindow
+        let gPct = active?.quota?.geminiPercentage(for: window)
+        let cPct = active?.quota?.claudePercentage(for: window)
 
         Button {
             isPresented.toggle()
@@ -194,7 +195,7 @@ private struct ToolbarLiveStatusButton: View {
             .padding(.horizontal, 4)
             .frame(maxWidth: 290)
         }
-        .help("查看本地四宿主绑定实况或快捷调度")
+        .help("查看本地四宿主绑定实况或快捷调度（当前显示周期：\(window.displayName)）")
     }
 
     private func fmt(_ val: Double?) -> String {

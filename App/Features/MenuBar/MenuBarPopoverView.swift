@@ -89,11 +89,12 @@ struct MenuBarPopoverView: View {
             return ("未绑定", palette.statusWarning, false)
         }
         if acc.isRestricted {
-            return ("受限", palette.statusCritical, false)
+            return (acc.restrictionBadgeText ?? "受限", palette.statusCritical, false)
         }
-        let gEff = acc.quota?.dualPoolSnapshot(for: .gemini).effectivePercent
-        let cEff = acc.quota?.dualPoolSnapshot(for: .claude).effectivePercent
-        let levels = [QuotaHealthLevel(percent: gEff), QuotaHealthLevel(percent: cEff)].filter { $0 != .unknown }
+        let window = store.config.quotaDisplayWindow
+        let gVal = acc.quota?.dualPoolSnapshot(for: .gemini).percent(for: window)
+        let cVal = acc.quota?.dualPoolSnapshot(for: .claude).percent(for: window)
+        let levels = [QuotaHealthLevel(percent: gVal), QuotaHealthLevel(percent: cVal)].filter { $0 != .unknown }
         let worst = QuotaHealthLevel.worst(levels)
         return (worst.badgeText, palette.statusColor(for: worst), false)
     }
@@ -236,6 +237,9 @@ struct MenuBarPopoverView: View {
         if store.accounts.isEmpty {
             return "AI 账号与配额总控"
         }
+        if store.bannedAccountCount > 0 {
+            return "\(store.healthyAccountCount)/\(store.accounts.count) 可用 · \(store.bannedAccountCount) 封禁 · \(store.runningHostsCount) 运行"
+        }
         return "\(store.healthyAccountCount)/\(store.accounts.count) 账号可用 · \(store.runningHostsCount) 宿主运行"
     }
 
@@ -269,7 +273,7 @@ struct MenuBarPopoverView: View {
                         }
                     }
 
-                    Text("\(store.displayEmail(alert.account.email)) · \(alert.breachSummaryText)（低于 \(alert.thresholdPercent)%）")
+                    Text("\(store.menuBarDisplayEmail(alert.account.email)) · \(alert.breachSummaryText)（低于 \(alert.thresholdPercent)%）")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(2)
@@ -303,7 +307,7 @@ struct MenuBarPopoverView: View {
                     Image(systemName: "arrow.triangle.swap")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(palette.coralAccent)
-                    Text("是否热切\(alert.scopeLabel)至 \(store.displayEmail(candidate.account.email))？（\(candidate.reason)）")
+                    Text("是否热切\(alert.scopeLabel)至 \(store.menuBarDisplayEmail(candidate.account.email))？（\(candidate.reason)）")
                         .font(.system(size: 10.5, weight: .medium, design: .rounded))
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(2)
@@ -580,21 +584,31 @@ struct MenuBarPopoverView: View {
                     }
 
                     if let account {
-                        Text(account.tier.rawValue)
-                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.white)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(
-                                Capsule().fill(tierBadgeColor(account.tier))
-                            )
-                            .fixedSize()
+                        if let badge = account.restrictionBadgeText {
+                            Text(badge)
+                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.5)
+                                .background(Capsule().fill(palette.statusCritical))
+                                .fixedSize()
+                        } else {
+                            Text(account.tier.rawValue)
+                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    Capsule().fill(tierBadgeColor(account.tier))
+                                )
+                                .fixedSize()
+                        }
                     }
                 }
 
                 Text(activeCardSubtitle(account: account, targetHost: targetHost))
                     .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.textSecondary)
+                    .foregroundStyle(account?.isRestricted == true ? palette.statusCritical : palette.textSecondary)
                     .lineLimit(1)
             }
 
@@ -643,6 +657,13 @@ struct MenuBarPopoverView: View {
             cornerRadius: 14,
             padding: EdgeInsets(top: 10, leading: 11, bottom: 10, trailing: 11)
         )
+        .overlay {
+            if account?.isRestricted == true {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(palette.statusCritical.opacity(0.55), lineWidth: 1.1)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func activeCardSubtitle(account: Account?, targetHost: TargetHost) -> String {
@@ -664,7 +685,7 @@ struct MenuBarPopoverView: View {
 
     private func smartSwitchTooltip(targetHost: TargetHost) -> String {
         if let rec = store.recommendation {
-            return "一键智能热切 \(targetHost.fullTitle) → \(store.displayEmail(rec.account.email))（\(rec.reason)）"
+            return "一键智能热切 \(targetHost.fullTitle) → \(store.menuBarDisplayEmail(rec.account.email))（\(rec.reason)）"
         }
         return "暂无可切换的健康账号"
     }
@@ -685,6 +706,7 @@ struct MenuBarPopoverView: View {
         var items: [QuotaBentoItem] = [
             QuotaBentoItem(
                 id: "gemini-5h",
+                index: 0,
                 title: "GEMINI · 5H",
                 icon: "bolt.fill",
                 percent: gSnap.fiveHourPercent,
@@ -696,6 +718,7 @@ struct MenuBarPopoverView: View {
             items.append(
                 QuotaBentoItem(
                     id: "gemini-7d",
+                    index: 1,
                     title: "GEMINI · 7D",
                     icon: "calendar.badge.clock",
                     percent: gSnap.weeklyPercent,
@@ -707,6 +730,7 @@ struct MenuBarPopoverView: View {
         items.append(
             QuotaBentoItem(
                 id: "claude-5h",
+                index: items.count,
                 title: "CLAUDE · 5H",
                 icon: "sparkles",
                 percent: cSnap.fiveHourPercent,
@@ -718,6 +742,7 @@ struct MenuBarPopoverView: View {
             items.append(
                 QuotaBentoItem(
                     id: "claude-7d",
+                    index: items.count,
                     title: "CLAUDE · 7D",
                     icon: "calendar.badge.clock",
                     percent: cSnap.weeklyPercent,
@@ -756,57 +781,116 @@ struct MenuBarPopoverView: View {
 
     private func quickSwitchAccountsSection(targetHost: TargetHost, activeAccount: Account?) -> some View {
         let healthy = store.healthyAccountsSorted
+        let restricted = store.restrictedAccountsSorted
 
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text("切换账号 · \(targetHost.displayName)")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(palette.textSecondary)
-                    .tracking(0.3)
+        return VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("切换账号 · \(targetHost.displayName)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textSecondary)
+                        .tracking(0.3)
 
-                Spacer()
+                    Spacer()
 
-                Text(healthy.isEmpty ? "暂无可用" : "\(healthy.count) 个可用 · 点击即切")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.textTertiary)
-            }
-            .padding(.horizontal, 3)
+                    Text(healthy.isEmpty ? "暂无可用" : "\(healthy.count) 个可用 · 点击即切")
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                .padding(.horizontal, 3)
 
-            if healthy.isEmpty {
-                Text("暂无健康可用账号")
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .claudeBarCard(cornerRadius: 14, padding: EdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12))
-            } else {
-                VStack(spacing: 2) {
-                    ForEach(Array(healthy.enumerated()), id: \.element.id) { index, acc in
-                        let isBoundForTarget: Bool = {
-                            if targetHost == .all {
-                                return !store.isSplitHostBound && acc.id == activeAccount?.id
+                if healthy.isEmpty {
+                    Text("暂无健康可用账号")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .claudeBarCard(cornerRadius: 14, padding: EdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12))
+                } else {
+                    VStack(spacing: 2) {
+                        ForEach(Array(healthy.enumerated()), id: \.element.id) { index, acc in
+                            let isBoundForTarget: Bool = {
+                                if targetHost == .all {
+                                    return !store.isSplitHostBound && acc.id == activeAccount?.id
+                                }
+                                return store.account(forHost: targetHost)?.id == acc.id
+                            }()
+
+                            ClaudeBarAccountRow(
+                                account: acc,
+                                boundHosts: store.activeHosts(for: acc),
+                                isActive: isBoundForTarget,
+                                masked: hideAccountEmail,
+                                disabled: store.switchingHost != nil,
+                                displayWindow: store.config.quotaDisplayWindow
+                            ) {
+                                Task { await store.switchAccount(id: acc.id, target: targetHost) }
                             }
-                            return store.account(forHost: targetHost)?.id == acc.id
-                        }()
 
-                        ClaudeBarAccountRow(
-                            account: acc,
-                            boundHosts: store.activeHosts(for: acc),
-                            isActive: isBoundForTarget,
-                            masked: hideAccountEmail,
-                            disabled: store.switchingHost != nil
-                        ) {
-                            Task { await store.switchAccount(id: acc.id, target: targetHost) }
-                        }
-
-                        if index < healthy.count - 1 {
-                            Rectangle()
-                                .fill(palette.dividerColor)
-                                .frame(height: 0.75)
-                                .padding(.horizontal, 10)
+                            if index < healthy.count - 1 {
+                                Rectangle()
+                                    .fill(palette.dividerColor)
+                                    .frame(height: 0.75)
+                                    .padding(.horizontal, 10)
+                            }
                         }
                     }
+                    .claudeBarCard(cornerRadius: 14, padding: EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
                 }
-                .claudeBarCard(cornerRadius: 14, padding: EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
+            }
+
+            if !restricted.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        HStack(spacing: 4) {
+                            Image(systemName: "exclamationmark.shield.fill")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(palette.statusCritical)
+                            Text("已封禁 / 受限（\(restricted.count)）")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.statusCritical)
+                                .tracking(0.3)
+                        }
+                        Spacer()
+                        Text("不可切换")
+                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                    .padding(.horizontal, 3)
+
+                    VStack(spacing: 2) {
+                        ForEach(Array(restricted.enumerated()), id: \.element.id) { index, acc in
+                            ClaudeBarRestrictedAccountRow(
+                                account: acc,
+                                masked: hideAccountEmail,
+                                onTapBlocked: {
+                                    let badge = acc.restrictionBadgeText ?? "受限"
+                                    let detail = acc.bannedCode ?? acc.restrictionReason ?? "账号异常"
+                                    store.showToast(
+                                        "\(store.menuBarDisplayEmail(acc.email)) \(badge)（\(detail)），无法切换",
+                                        symbol: "exclamationmark.shield.fill",
+                                        tone: .error
+                                    )
+                                },
+                                onOpenActionURL: { url in
+                                    store.openURLInBrowser(url)
+                                }
+                            )
+
+                            if index < restricted.count - 1 {
+                                Rectangle()
+                                    .fill(palette.dividerColor)
+                                    .frame(height: 0.75)
+                                    .padding(.horizontal, 10)
+                            }
+                        }
+                    }
+                    .claudeBarCard(cornerRadius: 14, padding: EdgeInsets(top: 5, leading: 6, bottom: 5, trailing: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(palette.statusCritical.opacity(0.28), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    )
+                }
             }
         }
     }
@@ -842,12 +926,16 @@ struct MenuBarPopoverView: View {
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(AppFormatters.compactCount(t.totalTokens))
-                            .font(.system(size: 24, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        ClaudeBarAnimatedCompactCountText(
+                            targetCount: t.totalTokens,
+                            delay: 0.02,
+                            font: .system(size: 24, weight: .heavy, design: .rounded),
+                            color: palette.textPrimary,
+                            glowColor: palette.goldenChart.opacity(palette.isDark ? 0.25 : 0.08),
+                            glowRadius: 5
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         Spacer(minLength: 2)
                         Text("总消耗")
                             .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -856,7 +944,9 @@ struct MenuBarPopoverView: View {
 
                     ClaudeBarGradientBar(
                         fraction: t.totalTokens > 0 ? min(1.0, max(0.12, Double(t.totalOutputTokens + t.totalInputTokens) / Double(max(1, t.totalTokens)))) : 0,
-                        gradient: LinearGradient(colors: [palette.goldenChart, palette.coralAccent], startPoint: .leading, endPoint: .trailing)
+                        gradient: LinearGradient(colors: [palette.goldenChart, palette.coralAccent], startPoint: .leading, endPoint: .trailing),
+                        glowColor: palette.goldenChart,
+                        entranceDelay: 0.04
                     )
 
                     Text("输入 \(AppFormatters.compactCount(t.totalInputTokens)) · 输出 \(AppFormatters.compactCount(t.totalOutputTokens))")
@@ -881,10 +971,14 @@ struct MenuBarPopoverView: View {
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(String(format: "%.0f", t.cacheHitRate))
-                            .font(.system(size: 24, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.textPrimary)
+                        ClaudeBarAnimatedIntegerText(
+                            target: t.cacheHitRate,
+                            delay: 0.06,
+                            font: .system(size: 24, weight: .heavy, design: .rounded),
+                            color: palette.textPrimary,
+                            glowColor: palette.statusHealthy.opacity(palette.isDark ? 0.25 : 0.08),
+                            glowRadius: 5
+                        )
                         Text("%")
                             .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(palette.textTertiary)
@@ -896,7 +990,9 @@ struct MenuBarPopoverView: View {
 
                     ClaudeBarGradientBar(
                         fraction: t.cacheHitRate / 100.0,
-                        gradient: palette.progressGradient(for: cacheLevel)
+                        gradient: palette.progressGradient(for: cacheLevel),
+                        glowColor: palette.statusColor(for: cacheLevel),
+                        entranceDelay: 0.08
                     )
 
                     Text("节省 \(AppFormatters.compactCount(t.totalCacheTokens)) Tokens")
@@ -925,10 +1021,14 @@ struct MenuBarPopoverView: View {
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.0f", t.avgTps))
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.textPrimary)
+                    ClaudeBarAnimatedIntegerText(
+                        target: t.avgTps,
+                        delay: 0.10,
+                        font: .system(size: 24, weight: .heavy, design: .rounded),
+                        color: palette.textPrimary,
+                        glowColor: palette.pinkHot.opacity(palette.isDark ? 0.28 : 0.08),
+                        glowRadius: 5
+                    )
                     Text("tok/s")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(palette.textTertiary)
@@ -940,7 +1040,9 @@ struct MenuBarPopoverView: View {
 
                 ClaudeBarGradientBar(
                     fraction: min(1.0, t.avgTps / 120.0),
-                    gradient: LinearGradient(colors: [palette.purpleVibrant, palette.pinkHot], startPoint: .leading, endPoint: .trailing)
+                    gradient: LinearGradient(colors: [palette.purpleVibrant, palette.pinkHot], startPoint: .leading, endPoint: .trailing),
+                    glowColor: palette.pinkHot,
+                    entranceDelay: 0.12
                 )
 
                 Text(telemetryEfficiencyFootnote(t))
@@ -1000,7 +1102,9 @@ struct MenuBarPopoverView: View {
                                     gradient: isClaude
                                         ? palette.accentGradient
                                         : LinearGradient(colors: [palette.purpleVibrant, palette.statusHealthy], startPoint: .leading, endPoint: .trailing),
-                                    height: 4.5
+                                    glowColor: isClaude ? palette.coralAccent : palette.statusHealthy,
+                                    height: 4.5,
+                                    entranceDelay: 0.12
                                 )
                             }
                         }
@@ -1051,7 +1155,7 @@ struct MenuBarPopoverView: View {
     // MARK: - Band 5: ClaudeBar Floating Action Bar
 
     private var actionBar: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 7) {
             ClaudeBarActionButton(
                 icon: "macwindow",
                 label: "主窗口",
@@ -1071,6 +1175,83 @@ struct MenuBarPopoverView: View {
             .help("刷新全部账号配额与今日遥测 (⌘R)")
 
             Spacer(minLength: 4)
+
+            Menu {
+                Section("余量显示周期") {
+                    ForEach(QuotaDisplayWindow.allCases) { window in
+                        Button {
+                            store.updateConfig { $0.quotaDisplayWindow = window }
+                        } label: {
+                            if window == store.config.quotaDisplayWindow {
+                                Label(window.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(window.displayName)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(store.config.quotaDisplayWindow.shortTag)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textPrimary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 32)
+                .background(Capsule().fill(palette.controlFill))
+                .overlay(Capsule().stroke(palette.controlBorder, lineWidth: 1))
+                .shadow(color: palette.cardShadow.opacity(0.65), radius: 3, y: 2)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("切换余量显示周期（当前：\(store.config.quotaDisplayWindow.displayName)）")
+
+            Menu {
+                Section("余量显示周期") {
+                    ForEach(QuotaDisplayWindow.allCases) { window in
+                        Button {
+                            store.updateConfig { $0.quotaDisplayWindow = window }
+                        } label: {
+                            if window == store.config.quotaDisplayWindow {
+                                Label(window.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(window.displayName)
+                            }
+                        }
+                    }
+                }
+
+                Section("菜单栏图标样式") {
+                    ForEach(MenuBarIconStyle.allCases) { style in
+                        Button {
+                            store.updateConfig { $0.menuBarIconStyle = style }
+                        } label: {
+                            if style == store.config.menuBarIconStyle {
+                                Label(style.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(style.displayName)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "menubar.rectangle")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(palette.controlFill))
+                    .overlay(Circle().stroke(palette.controlBorder, lineWidth: 1))
+                    .shadow(color: palette.cardShadow.opacity(0.65), radius: 3, y: 2)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("切换菜单栏图标样式（当前：\(store.config.menuBarIconStyle.displayName)）")
 
             ClaudeBarIconButton(
                 icon: "gearshape.fill",
@@ -1176,6 +1357,7 @@ private struct ClaudeBarNavPill<Icon: View>: View {
 
 private struct QuotaBentoItem: Identifiable {
     let id: String
+    let index: Int
     let title: String
     let icon: String
     let percent: Double?
@@ -1185,12 +1367,16 @@ private struct QuotaBentoItem: Identifiable {
 private struct BentoQuotaStatCard: View {
     let item: QuotaBentoItem
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
 
     var body: some View {
         let palette = MenuBarPalette(colorScheme: colorScheme)
         let level = QuotaHealthLevel(percent: item.percent)
         let statusColor = palette.statusColor(for: level)
         let countdown = AppFormatters.countdown(fromISO: item.resetISO, remainingPercent: item.percent)
+        let staggerDelay = Double(item.index) * 0.045
+        let isLow = level == .critical || level == .depleted
 
         VStack(alignment: .leading, spacing: 7) {
             // Top Row: Icon + Uppercase Label + Colored Status Badge
@@ -1198,6 +1384,8 @@ private struct BentoQuotaStatCard: View {
                 Image(systemName: item.icon)
                     .font(.system(size: 9.5, weight: .bold))
                     .foregroundStyle(statusColor)
+                    .scaleEffect(isHovered && !reduceMotion ? 1.15 : 1.0)
+                    .animation(.spring(duration: 0.25, bounce: 0.35), value: isHovered)
 
                 Text(item.title)
                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
@@ -1210,19 +1398,28 @@ private struct BentoQuotaStatCard: View {
                 ClaudeBarStatusBadge(text: level.badgeText, color: statusColor)
             }
 
-            // Hero Numeral Row
+            // Hero Numeral Row with Rolling Counter & Subtle Ambient Aura
             HStack(alignment: .firstTextBaseline, spacing: 1) {
                 if let pct = item.percent {
-                    let formatted = AppFormatters.quotaPercent(pct).replacingOccurrences(of: "%", with: "")
-                    Text(formatted)
-                        .font(.system(size: 26, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(palette.textPrimary)
+                    ClaudeBarAnimatedPercentText(
+                        target: pct,
+                        delay: staggerDelay,
+                        font: .system(size: 26, weight: .heavy, design: .rounded),
+                        color: palette.textPrimary,
+                        glowColor: statusColor.opacity(
+                            palette.isDark
+                                ? (isHovered ? 0.45 : 0.22)
+                                : (isHovered ? 0.22 : 0.08)
+                        ),
+                        glowRadius: isHovered ? 7 : 4
+                    )
+                    .scaleEffect(isHovered && !reduceMotion ? 1.035 : 1.0, anchor: .leading)
+                    .animation(.spring(duration: 0.22, bounce: 0.25), value: isHovered)
 
                     Text("%")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(palette.textTertiary)
+                        .foregroundStyle(isHovered ? statusColor : palette.textTertiary)
+                        .animation(.easeOut(duration: 0.16), value: isHovered)
                 } else {
                     Text("—")
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
@@ -1237,24 +1434,44 @@ private struct BentoQuotaStatCard: View {
                     .fixedSize()
             }
 
-            // Signature Gradient Progress Bar
+            // Signature Animated Gradient Progress Bar with Shimmer & Glow
             ClaudeBarGradientBar(
                 fraction: (item.percent ?? 0) / 100.0,
-                gradient: palette.progressGradient(for: level)
+                gradient: palette.progressGradient(for: level),
+                glowColor: statusColor,
+                height: 6,
+                entranceDelay: staggerDelay,
+                shimmerEnabled: true,
+                isBoosted: isHovered,
+                isPulsingLow: isLow
             )
 
             // Reset Countdown Footer
             HStack(spacing: 4) {
                 Image(systemName: countdown == "满额" ? "checkmark.circle.fill" : "clock.fill")
                     .font(.system(size: 8.5))
+                    .foregroundStyle(countdown == "满额" ? palette.statusHealthy.opacity(0.85) : palette.textTertiary)
                 Text(countdown.map { $0 == "满额" ? "当前满额" : "\($0) 后重置" } ?? "暂无重置时间")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
             .foregroundStyle(palette.textTertiary)
         }
+        .background(alignment: .topLeading) {
+            if palette.isDark && item.percent != nil {
+                Circle()
+                    .fill(statusColor.opacity(isHovered ? 0.18 : 0.08))
+                    .frame(width: 72, height: 72)
+                    .blur(radius: 22)
+                    .offset(x: -10, y: 4)
+                    .allowsHitTesting(false)
+                    .animation(.easeOut(duration: 0.22), value: isHovered)
+            }
+        }
         .claudeBarCard(interactive: true)
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -1266,6 +1483,7 @@ private struct ClaudeBarAccountRow: View {
     let isActive: Bool
     let masked: Bool
     let disabled: Bool
+    let displayWindow: QuotaDisplayWindow
     let onSelect: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -1275,8 +1493,8 @@ private struct ClaudeBarAccountRow: View {
         let palette = MenuBarPalette(colorScheme: colorScheme)
         let gs = account.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
         let cs = account.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
-        let gEff = gs.effectivePercent
-        let cEff = cs.effectivePercent
+        let gDisplayed = gs.percent(for: displayWindow)
+        let cDisplayed = cs.percent(for: displayWindow)
         let initial = account.email.first.map { String($0).uppercased() } ?? "A"
 
         Button(action: onSelect) {
@@ -1334,8 +1552,8 @@ private struct ClaudeBarAccountRow: View {
                 Spacer(minLength: 4)
 
                 HStack(spacing: 6) {
-                    quotaMicroChip(tag: "G", percent: gEff, palette: palette)
-                    quotaMicroChip(tag: "C", percent: cEff, palette: palette)
+                    quotaMicroChip(tag: "G", percent: gDisplayed, palette: palette)
+                    quotaMicroChip(tag: "C", percent: cDisplayed, palette: palette)
 
                     if isHovered && !disabled {
                         Image(systemName: "bolt.fill")
@@ -1366,23 +1584,131 @@ private struct ClaudeBarAccountRow: View {
     private func quotaMicroChip(tag: String, percent: Double?, palette: MenuBarPalette) -> some View {
         let level = QuotaHealthLevel(percent: percent)
         let color = palette.statusColor(for: level)
-        return HStack(spacing: 3) {
-            Circle()
-                .fill(color)
-                .frame(width: 5, height: 5)
-            Text("\(tag) \(fmt(percent))")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(percent == nil ? palette.textTertiary : palette.textPrimary)
-                .fixedSize()
+        let frac = min(max((percent ?? 0) / 100.0, 0), 1)
+        return VStack(spacing: 2) {
+            HStack(spacing: 3) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 4.5, height: 4.5)
+                    .shadow(color: color.opacity(0.6), radius: 2)
+                Text("\(tag) \(fmt(percent))")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(percent == nil ? palette.textTertiary : palette.textPrimary)
+                    .fixedSize()
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(palette.progressTrack)
+                    if frac > 0.01 {
+                        Capsule()
+                            .fill(color)
+                            .frame(width: max(2.5, geo.size.width * frac))
+                    }
+                }
+            }
+            .frame(height: 1.8)
+            .animation(.spring(duration: 0.45, bounce: 0.1), value: frac)
         }
-        .padding(.horizontal, 5.5)
-        .padding(.vertical, 2.5)
-        .background(palette.controlFill, in: Capsule())
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(palette.controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
     private func fmt(_ val: Double?) -> String {
         AppFormatters.quotaPercent(val)
+    }
+}
+
+// MARK: - Restricted / Banned Account Row (Non-Switchable Monitor Indicator)
+
+private struct ClaudeBarRestrictedAccountRow: View {
+    let account: Account
+    let masked: Bool
+    let onTapBlocked: () -> Void
+    let onOpenActionURL: (URL) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var actionLink: (label: String, url: URL)? {
+        if let appeal = account.banAppealUrl, let url = URL(string: appeal) {
+            return ("申诉", url)
+        }
+        if let val = account.validationUrl, let url = URL(string: val) {
+            return ("验证", url)
+        }
+        return nil
+    }
+
+    var body: some View {
+        let palette = MenuBarPalette(colorScheme: colorScheme)
+        let badge = account.restrictionBadgeText ?? "受限"
+        let displayName = MenuBarEmailMask.format(account.email, masked: masked)
+        let reasonText = account.bannedCode ?? account.restrictionReason ?? "无法切换"
+
+        HStack(spacing: 9) {
+            Button(action: onTapBlocked) {
+                HStack(spacing: 9) {
+                    ZStack {
+                        Circle()
+                            .fill(palette.statusCritical.opacity(0.16))
+                            .frame(width: 24, height: 24)
+                        Image(systemName: account.banned ? "exclamationmark.shield.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(palette.statusCritical)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(displayName)
+                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+
+                            Text(badge)
+                                .font(.system(size: 8, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(palette.statusCritical.opacity(0.9), in: Capsule())
+                                .fixedSize()
+                        }
+
+                        Text(reasonText)
+                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .foregroundStyle(palette.statusCritical.opacity(0.85))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if let link = actionLink {
+                Button {
+                    onOpenActionURL(link.url)
+                } label: {
+                    Text(link.label)
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.statusCritical)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(palette.statusCritical.opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("在浏览器中打开：\(link.url.absoluteString)")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .help("\(displayName)\n状态：\(badge)\n原因：\(account.restrictionReason ?? "账号受限，无法切换")")
     }
 }
 

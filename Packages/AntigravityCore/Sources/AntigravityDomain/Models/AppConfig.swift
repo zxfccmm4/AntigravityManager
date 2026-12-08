@@ -89,6 +89,74 @@ public enum AppThemeMode: String, Codable, CaseIterable, Identifiable, Hashable,
     }
 }
 
+public enum QuotaDisplayWindow: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case fiveHour = "5h"
+    case weekly = "7d"
+    case bottleneck = "bottleneck"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .fiveHour: return "5h 窗口"
+        case .weekly: return "7d 窗口"
+        case .bottleneck: return "最低值"
+        }
+    }
+
+    public var shortTag: String {
+        switch self {
+        case .fiveHour: return "5h"
+        case .weekly: return "7d"
+        case .bottleneck: return "最低"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .fiveHour: return "优先展示 5 小时周期余量（无数据时回退 7d）"
+        case .weekly: return "优先展示 7 天周期余量（无数据时回退 5h）"
+        case .bottleneck: return "取 5h 与 7d 中较低值作为瓶颈余量"
+        }
+    }
+}
+
+public enum MenuBarIconStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case dualBars = "dual-bars"
+    case dualRings = "dual-rings"
+    case batteryCapsule = "battery-capsule"
+    case dualPercent = "dual-percent"
+    case colorSpectrum = "color-spectrum"
+    case ringOnly = "ring-only"
+    case minimalIcon = "minimal-icon"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .dualBars: return "经典双轨"
+        case .dualRings: return "双环仪表"
+        case .batteryCapsule: return "电量胶囊"
+        case .dualPercent: return "双池数字"
+        case .colorSpectrum: return "彩色双轨"
+        case .ringOnly: return "极简圆环"
+        case .minimalIcon: return "纯图标"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .dualBars: return "品牌图标 + 双池微轨 + 最低余量"
+        case .dualRings: return "Gemini / Claude 双进度圆环 + 余量"
+        case .batteryCapsule: return "双层胶囊电量槽 + 余量数字"
+        case .dualPercent: return "直接展示 G / C 双池百分比"
+        case .colorSpectrum: return "蓝/橙语义配色双轨，低额自动变色"
+        case .ringOnly: return "紧凑单圆环进度，无文字省空间"
+        case .minimalIcon: return "仅显示极简品牌模板图标"
+        }
+    }
+}
+
 public struct CustomHostPaths: Codable, Equatable, Hashable, Sendable {
     public var appStorageDir: String?
     public var ideStorageDir: String?
@@ -129,6 +197,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
     public var autoSwitchThresholdPercent: Int
     public var lowQuotaAutoSwitchDelaySeconds: Int
     public var menuBarEnabled: Bool
+    public var menuBarIconStyle: MenuBarIconStyle
+    public var quotaDisplayWindow: QuotaDisplayWindow
     public var forceRestartOnSwitch: Bool
     public var maskAccountInfo: Bool
     public var customPaths: CustomHostPaths
@@ -147,6 +217,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         case autoSwitchThresholdPercent = "auto_switch_threshold_percent"
         case lowQuotaAutoSwitchDelaySeconds = "low_quota_auto_switch_delay_seconds"
         case menuBarEnabled = "menu_bar_enabled"
+        case menuBarIconStyle = "menu_bar_icon_style"
+        case quotaDisplayWindow = "quota_display_window"
         case forceRestartOnSwitch = "force_restart_on_switch"
         case maskAccountInfo = "mask_account_info"
         case customPaths = "custom_paths"
@@ -157,7 +229,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         quotaPollingEnabled: Bool = true,
         quotaPollingIntervalMinutes: Int = 10,
         startupRefresh: Bool = true,
-        refreshConcurrency: Int = 5,
+        refreshConcurrency: Int = 12,
         defaultStrategy: SwitchStrategy = .maxQuota,
         defaultPoolPreference: ModelPoolPreference = .balanced,
         lowQuotaAlertEnabled: Bool = true,
@@ -166,6 +238,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         autoSwitchThresholdPercent: Int = 2,
         lowQuotaAutoSwitchDelaySeconds: Int = 8,
         menuBarEnabled: Bool = true,
+        menuBarIconStyle: MenuBarIconStyle = .dualBars,
+        quotaDisplayWindow: QuotaDisplayWindow = .fiveHour,
         forceRestartOnSwitch: Bool = false,
         maskAccountInfo: Bool = false,
         customPaths: CustomHostPaths = CustomHostPaths()
@@ -174,7 +248,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         self.quotaPollingEnabled = quotaPollingEnabled
         self.quotaPollingIntervalMinutes = max(1, min(quotaPollingIntervalMinutes, 120))
         self.startupRefresh = startupRefresh
-        self.refreshConcurrency = max(1, min(refreshConcurrency, 10))
+        self.refreshConcurrency = max(1, min(refreshConcurrency, 20))
         self.defaultStrategy = defaultStrategy
         self.defaultPoolPreference = defaultPoolPreference
         self.lowQuotaAlertEnabled = lowQuotaAlertEnabled
@@ -183,6 +257,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         self.autoSwitchThresholdPercent = max(1, min(autoSwitchThresholdPercent, 50))
         self.lowQuotaAutoSwitchDelaySeconds = max(3, min(lowQuotaAutoSwitchDelaySeconds, 60))
         self.menuBarEnabled = menuBarEnabled
+        self.menuBarIconStyle = menuBarIconStyle
+        self.quotaDisplayWindow = quotaDisplayWindow
         self.forceRestartOnSwitch = forceRestartOnSwitch
         self.maskAccountInfo = maskAccountInfo
         self.customPaths = customPaths
@@ -194,7 +270,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         let quotaPollingEnabled = try c.decodeIfPresent(Bool.self, forKey: .quotaPollingEnabled) ?? true
         let quotaPollingIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .quotaPollingIntervalMinutes) ?? 10
         let startupRefresh = try c.decodeIfPresent(Bool.self, forKey: .startupRefresh) ?? true
-        let refreshConcurrency = try c.decodeIfPresent(Int.self, forKey: .refreshConcurrency) ?? 5
+        let refreshConcurrency = try c.decodeIfPresent(Int.self, forKey: .refreshConcurrency) ?? 12
         let defaultStrategy = try c.decodeIfPresent(SwitchStrategy.self, forKey: .defaultStrategy) ?? .maxQuota
         let defaultPoolPreference = try c.decodeIfPresent(ModelPoolPreference.self, forKey: .defaultPoolPreference) ?? .balanced
         let lowQuotaAlertEnabled = try c.decodeIfPresent(Bool.self, forKey: .lowQuotaAlertEnabled) ?? true
@@ -203,6 +279,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         let autoSwitchThresholdPercent = try c.decodeIfPresent(Int.self, forKey: .autoSwitchThresholdPercent) ?? 2
         let lowQuotaAutoSwitchDelaySeconds = try c.decodeIfPresent(Int.self, forKey: .lowQuotaAutoSwitchDelaySeconds) ?? 8
         let menuBarEnabled = try c.decodeIfPresent(Bool.self, forKey: .menuBarEnabled) ?? true
+        let menuBarIconStyle = try c.decodeIfPresent(MenuBarIconStyle.self, forKey: .menuBarIconStyle) ?? .dualBars
+        let quotaDisplayWindow = try c.decodeIfPresent(QuotaDisplayWindow.self, forKey: .quotaDisplayWindow) ?? .fiveHour
         let forceRestartOnSwitch = try c.decodeIfPresent(Bool.self, forKey: .forceRestartOnSwitch) ?? false
         let maskAccountInfo = try c.decodeIfPresent(Bool.self, forKey: .maskAccountInfo) ?? false
         let customPaths = try c.decodeIfPresent(CustomHostPaths.self, forKey: .customPaths) ?? CustomHostPaths()
@@ -221,6 +299,8 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
             autoSwitchThresholdPercent: autoSwitchThresholdPercent,
             lowQuotaAutoSwitchDelaySeconds: lowQuotaAutoSwitchDelaySeconds,
             menuBarEnabled: menuBarEnabled,
+            menuBarIconStyle: menuBarIconStyle,
+            quotaDisplayWindow: quotaDisplayWindow,
             forceRestartOnSwitch: forceRestartOnSwitch,
             maskAccountInfo: maskAccountInfo,
             customPaths: customPaths

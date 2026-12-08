@@ -184,10 +184,38 @@ final class AntigravityCoreTests: XCTestCase {
             XCTFail("Expected banned outcome")
         }
 
-        XCTAssertEqual(
-            QuotaParser.classifyBanProbeResponse(status: 403, body: "{\"error\":{\"message\":\"VALIDATION_REQUIRED: please verify your account\"}}"),
-            .unknown
+        let validationOutcome = QuotaParser.classifyBanProbeResponse(
+            status: 403,
+            body: "{\"error\":{\"message\":\"VALIDATION_REQUIRED: please verify your account at https://accounts.google.com/verify\"}}"
         )
+        if case .validationRequired(let url, _) = validationOutcome {
+            XCTAssertEqual(url, "https://accounts.google.com/verify")
+        } else {
+            XCTFail("Expected validationRequired outcome, got \(validationOutcome)")
+        }
+
+        XCTAssertEqual(QuotaParser.classifyBanProbeResponse(status: 429, body: "{\"error\":{\"message\":\"quota exhausted\"}}"), .notBanned)
+        XCTAssertEqual(QuotaParser.classifyBanProbeResponse(status: 401, body: "{\"error\":{\"message\":\"UNAUTHENTICATED\"}}"), .unauthorized)
+
+        let forbiddenOutcome = QuotaParser.classifyBanProbeResponse(
+            status: 403,
+            body: "{\"error\":{\"message\":\"UNSUPPORTED_LOCATION: not available in your region\"}}"
+        )
+        if case .forbidden(let code, _) = forbiddenOutcome {
+            XCTAssertEqual(code, "UNSUPPORTED_LOCATION")
+        } else {
+            XCTFail("Expected forbidden outcome, got \(forbiddenOutcome)")
+        }
+
+        let suspendedOutcome = QuotaParser.classifyBanProbeResponse(
+            status: 403,
+            body: "{\"error\":{\"message\":\"CONSUMER_SUSPENDED: access has been revoked\"}}"
+        )
+        if case .banned = suspendedOutcome {
+            // Expected
+        } else {
+            XCTFail("Expected banned outcome for CONSUMER_SUSPENDED, got \(suspendedOutcome)")
+        }
     }
 
     // MARK: - Smart Pick Strategy Tests
@@ -508,6 +536,39 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertTrue(decoded.lowQuotaAlertEnabled)
         XCTAssertEqual(decoded.autoSwitchThresholdPercent, 10)
         XCTAssertEqual(decoded.lowQuotaAutoSwitchDelaySeconds, 8)
+        XCTAssertEqual(decoded.menuBarIconStyle, .dualBars)
+        XCTAssertEqual(decoded.quotaDisplayWindow, .fiveHour)
+
+        var styledCfg = AppConfig(menuBarIconStyle: .colorSpectrum, quotaDisplayWindow: .weekly)
+        let styledData = try JSONEncoder().encode(styledCfg)
+        let decodedStyled = try JSONDecoder().decode(AppConfig.self, from: styledData)
+        XCTAssertEqual(decodedStyled.menuBarIconStyle, .colorSpectrum)
+        XCTAssertEqual(decodedStyled.quotaDisplayWindow, .weekly)
+        styledCfg.menuBarIconStyle = .dualRings
+        XCTAssertEqual(MenuBarIconStyle.allCases.count, 7)
+        XCTAssertEqual(QuotaDisplayWindow.allCases, [.fiveHour, .weekly, .bottleneck])
+
+        let snap = DualPoolWindowSnapshot(
+            fiveHourPercent: 95,
+            fiveHourResetTime: "2026-12-09T05:00:00Z",
+            weeklyPercent: 32,
+            weeklyResetTime: "2026-12-14T00:00:00Z"
+        )
+        XCTAssertEqual(snap.percent(for: .fiveHour), 95)
+        XCTAssertEqual(snap.percent(for: .weekly), 32)
+        XCTAssertEqual(snap.percent(for: .bottleneck), 32)
+        XCTAssertEqual(snap.resetTime(for: .fiveHour), "2026-12-09T05:00:00Z")
+        XCTAssertEqual(snap.resetTime(for: .weekly), "2026-12-14T00:00:00Z")
+        XCTAssertEqual(snap.resetTime(for: .bottleneck), "2026-12-14T00:00:00Z")
+
+        let onlyFiveHour = DualPoolWindowSnapshot(
+            fiveHourPercent: 80,
+            fiveHourResetTime: "2026-12-09T05:00:00Z",
+            weeklyPercent: nil,
+            weeklyResetTime: nil
+        )
+        XCTAssertEqual(onlyFiveHour.percent(for: .weekly), 80)
+        XCTAssertEqual(onlyFiveHour.resetTime(for: .weekly), "2026-12-09T05:00:00Z")
     }
 
     func testLowQuotaMonitorDetectsFiveHourBreachPicksHealthyReplacementAndDeduplicates() {
@@ -604,5 +665,303 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertEqual(parsedZero.models.first(where: { $0.name == "gemini-2.5-flash" })?.percentage ?? -1, 0.10586666, accuracy: 0.001)
         XCTAssertEqual(parsedZero.effectiveGeminiPercentage ?? -1, 0.0, accuracy: 0.001)
         XCTAssertEqual(parsedZero.effectiveClaudePercentage ?? -1, 100.0, accuracy: 0.001)
+    }
+
+    // MARK: - Compact Menu Bar Email, Probe Model Selection & Mocked Network / Ban Guard Tests
+
+    func testCompactMenuBarEmailAndProbeModelSelection() {
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("alice@gmail.com", masked: false), "alice")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("Alice.Work@GMAIL.COM", masked: false), "Alice.Work")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("alice.work@gmail.com", masked: true), "al•••k")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("corp@company.io", masked: false), "corp@company.io")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("corp@company.io", masked: true), "c•••p@c•••.io")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("@gmail.com", masked: false), "@gmail.com")
+        XCTAssertEqual(AccountPrivacyMask.compactMenuBarEmail("  ", masked: false), "")
+
+        XCTAssertEqual(
+            QuotaClient.selectProbeModels(from: []),
+            ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite"]
+        )
+        XCTAssertEqual(
+            QuotaClient.selectProbeModels(from: ["claude-sonnet-4-6", "gemini-2.5-flash", "gemini-3.5-flash-lite"]),
+            ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+        )
+
+        XCTAssertTrue(OAuthClient.isPermanentRevocationError(status: 400, body: "{\"error\":\"invalid_grant\"}"))
+        XCTAssertTrue(OAuthClient.isPermanentRevocationError(status: 401, body: "unauthorized_client"))
+        XCTAssertFalse(OAuthClient.isPermanentRevocationError(status: 500, body: "invalid_grant"))
+        XCTAssertFalse(OAuthClient.isPermanentRevocationError(status: 400, body: "temporarily_unavailable"))
+    }
+
+    private final class MockHTTPProtocol: URLProtocol, @unchecked Sendable {
+        typealias Handler = @Sendable (URLRequest) throws -> (Int, Data)
+
+        private static let handlerStore = Mutex<Handler?>(nil)
+
+        static func install(_ handler: @escaping Handler) -> URLSession {
+            handlerStore.withLock { $0 = handler }
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [MockHTTPProtocol.self]
+            return URLSession(configuration: config)
+        }
+
+        static func reset() {
+            handlerStore.withLock { $0 = nil }
+        }
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+        override func startLoading() {
+            let handler = Self.handlerStore.withLock { $0 }
+            guard let handler, let url = request.url else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            do {
+                let (status, data) = try handler(request)
+                let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: status,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: data)
+                client?.urlProtocolDidFinishLoading(self)
+            } catch {
+                client?.urlProtocol(self, didFailWithError: error)
+            }
+        }
+
+        override func stopLoading() {}
+    }
+
+    private static func readHTTPBody(_ request: URLRequest) -> Data {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+
+    func testQuotaClientShortCircuitsOn403AndProbeFallsBackOn404() async {
+        defer { MockHTTPProtocol.reset() }
+        let seenURLs = Mutex<[String]>([])
+        let seenProbeModels = Mutex<[String]>([])
+
+        let session = MockHTTPProtocol.install { req in
+            let urlStr = req.url?.absoluteString ?? ""
+            seenURLs.withLock { $0.append(urlStr) }
+
+            if urlStr.contains("retrieveUserQuotaSummary") || urlStr.contains("fetchAvailableModels") {
+                let body = """
+                {"error":{"message":"Violation of Terms of Service","details":[{"reason":"TOS_VIOLATION","metadata":{"appeal_url":"https://antigravity.google.com/appeal"}}]}}
+                """
+                return (403, Data(body.utf8))
+            }
+
+            if urlStr.contains(":generateContent") {
+                let payload = (try? JSONSerialization.jsonObject(with: Self.readHTTPBody(req)) as? [String: Any]) ?? [:]
+                let model = payload["model"] as? String ?? ""
+                seenProbeModels.withLock { $0.append(model) }
+                if model == "gemini-2.5-flash-lite" {
+                    return (404, Data("{\"error\":{\"message\":\"NOT_FOUND\"}}".utf8))
+                }
+                let banBody = """
+                {"error":{"message":"This service has been disabled in this account for violation of Terms of Service.","details":[{"reason":"TOS_VIOLATION","metadata":{"appeal_url":"https://antigravity.google.com/appeal"}}]}}
+                """
+                return (403, Data(banBody.utf8))
+            }
+
+            return (200, Data("{}".utf8))
+        }
+
+        let client = QuotaClient(session: session)
+
+        // 1) fetchQuotaSafe in summary-only mode must short-circuit on first 403 (no sandbox/secondary retries, no models backfill)
+        let quotaResult = await client.fetchQuotaSafe(accessToken: "tok", projectId: "proj-1", includeModels: false)
+        if case .banned(let info) = quotaResult {
+            XCTAssertEqual(info.code, "TOS_VIOLATION")
+            XCTAssertEqual(info.appealURL, "https://antigravity.google.com/appeal")
+        } else {
+            XCTFail("Expected .banned from 403 TOS_VIOLATION, got \(quotaResult)")
+        }
+        let quotaURLs = seenURLs.withLock { $0 }
+        XCTAssertEqual(quotaURLs.count, 1, "403 must short-circuit immediately without hitting fallback endpoints")
+
+        // 2) probeAccountBan falls back from 404 model to second candidate model and detects ban
+        let probeOutcome = await client.probeAccountBan(accessToken: "tok", projectId: "proj-1", availableModels: [])
+        if case .banned(let info) = probeOutcome {
+            XCTAssertEqual(info.code, "TOS_VIOLATION")
+            XCTAssertEqual(info.appealURL, "https://antigravity.google.com/appeal")
+        } else {
+            XCTFail("Expected .banned after 404 fallback, got \(probeOutcome)")
+        }
+        XCTAssertEqual(seenProbeModels.withLock { $0 }, ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite"])
+    }
+
+    func testQuotaServiceBatchRefreshDetectsBanAndRevocationAndBatchSaves() async throws {
+        defer { MockHTTPProtocol.reset() }
+        let dir = try makeTempDir()
+        let store = try AccountStore(baseURL: dir)
+
+        let healthy = sampleAccount(id: "acc-healthy", email: "healthy@gmail.com")
+        let banned = sampleAccount(id: "acc-banned", email: "banned@gmail.com")
+        var revoked = sampleAccount(id: "acc-revoked", email: "revoked@gmail.com")
+        revoked.token.expiryTimestamp = 1 // force OAuth refresh
+
+        try await store.saveAccountsBatch([healthy, banned, revoked])
+
+        let summaryOK = Data("""
+        {"groups":[{"displayName":"Gemini","buckets":[{"bucketId":"gemini-5h","window":"5h","remainingFraction":0.9,"resetTime":"2099-01-01T05:00:00Z"}]},{"displayName":"Claude","buckets":[{"bucketId":"claude-5h","window":"5h","remainingFraction":0.8,"resetTime":"2099-01-01T05:00:00Z"}]}]}
+        """.utf8)
+        let modelsOK = Data("""
+        {"models":{"gemini-2.5-flash-lite":{"displayName":"Gemini 2.5 Flash Lite","quotaInfo":{"remainingFraction":0.9,"resetTime":"2099-01-01T05:00:00Z"}}}}
+        """.utf8)
+        let tos403 = Data("""
+        {"error":{"message":"This service has been disabled in this account for violation of Terms of Service.","details":[{"reason":"TOS_VIOLATION","metadata":{"appeal_url":"https://antigravity.google.com/appeal"}}]}}
+        """.utf8)
+
+        let session = MockHTTPProtocol.install { req in
+            let urlStr = req.url?.absoluteString ?? ""
+            let auth = req.value(forHTTPHeaderField: "Authorization") ?? ""
+
+            if urlStr.contains("oauth2.googleapis.com/token") {
+                return (400, Data("{\"error\":\"invalid_grant\",\"error_description\":\"Token has been expired or revoked.\"}".utf8))
+            }
+            if urlStr.contains("retrieveUserQuotaSummary") {
+                return (200, summaryOK)
+            }
+            if urlStr.contains("fetchAvailableModels") {
+                return (200, modelsOK)
+            }
+            if urlStr.contains(":generateContent") {
+                if auth.contains("acc-banned") {
+                    return (403, tos403)
+                }
+                return (200, Data("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}]}".utf8))
+            }
+            return (200, Data("{}".utf8))
+        }
+
+        let service = QuotaService(
+            store: store,
+            oauthClient: OAuthClient(session: session),
+            quotaClient: QuotaClient(session: session)
+        )
+
+        let progressivelyUpdated = Mutex<[String]>([])
+        let summary = await service.refreshAllQuotas(
+            accountIds: [healthy.id, banned.id, revoked.id],
+            maxConcurrency: 12,
+            banCheckPolicy: .always
+        ) { acc in
+            progressivelyUpdated.withLock { $0.append(acc.id) }
+        }
+
+        XCTAssertEqual(summary.succeeded, 3)
+        XCTAssertEqual(Set(progressivelyUpdated.withLock { $0 }), Set([healthy.id, banned.id, revoked.id]))
+        XCTAssertEqual(summary.newlyBannedAccounts.map(\.id), [banned.id])
+        XCTAssertEqual(Set(summary.newlyRestrictedAccounts.map(\.id)), Set([banned.id, revoked.id]))
+
+        // Reload from disk to confirm saveAccountsBatch persisted every account cleanly
+        let persistedHealthy = try await store.loadAccount(id: healthy.id)
+        let persistedBanned = try await store.loadAccount(id: banned.id)
+        let persistedRevoked = try await store.loadAccount(id: revoked.id)
+
+        XCTAssertFalse(persistedHealthy.banned)
+        XCTAssertNotNil(persistedHealthy.banCheckedAt)
+        XCTAssertTrue(persistedBanned.banned)
+        XCTAssertEqual(persistedBanned.bannedCode, "TOS_VIOLATION")
+        XCTAssertEqual(persistedBanned.banAppealUrl, "https://antigravity.google.com/appeal")
+        XCTAssertNotNil(persistedBanned.banCheckedAt)
+        XCTAssertTrue(persistedRevoked.disabled)
+        XCTAssertTrue(persistedRevoked.isRestricted)
+    }
+
+    func testHostSwitchServiceBlocksRestrictedAndPreSwitchDetectsNewBan() async throws {
+        defer { MockHTTPProtocol.reset() }
+        let home = try makeTempDir()
+        let storeDir = home.appendingPathComponent(".antigravity_manager_swift", isDirectory: true)
+        let appStorage = home.appendingPathComponent("Library/Application Support/Antigravity/User/globalStorage", isDirectory: true)
+        try FileManager.default.createDirectory(at: appStorage, withIntermediateDirectories: true)
+
+        let dbURL = appStorage.appendingPathComponent("state.vscdb")
+        let conn = try SQLiteConnection(path: dbURL.path, readOnly: false)
+        try conn.execute("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
+
+        let initial = sampleAccount(id: "initial", email: "existing@gmail.com")
+        try SQLiteStateInjector.injectSQLiteState(dbPath: dbURL, account: initial)
+
+        let store = try AccountStore(baseURL: storeDir)
+        var alreadyBanned = sampleAccount(id: "already-banned", email: "already@gmail.com")
+        alreadyBanned.banned = true
+        alreadyBanned.bannedReason = "Violation of Terms of Service"
+
+        let newlyBanned = sampleAccount(id: "newly-banned", email: "stealth@gmail.com")
+        let healthy = sampleAccount(id: "healthy-target", email: "good@gmail.com")
+        try await store.saveAccountsBatch([alreadyBanned, newlyBanned, healthy])
+
+        let tos403 = Data("""
+        {"error":{"message":"Violation of Terms of Service","details":[{"reason":"TOS_VIOLATION","metadata":{"appeal_url":"https://antigravity.google.com/appeal"}}]}}
+        """.utf8)
+        let session = MockHTTPProtocol.install { req in
+            let auth = req.value(forHTTPHeaderField: "Authorization") ?? ""
+            if auth.contains("newly-banned") {
+                return (403, tos403)
+            }
+            return (200, Data("{\"candidates\":[]}".utf8))
+        }
+
+        let mockSystem = MockSystemEnvironment {
+            $0.lsRespawnAfterPolls = 2
+        }
+        let switcher = HostSwitchService(
+            store: store,
+            system: mockSystem,
+            oauthClient: OAuthClient(session: session),
+            quotaClient: QuotaClient(session: session),
+            homeDirectory: home,
+            timing: fastTiming
+        )
+
+        // 1) Already-banned account is blocked immediately before touching host state
+        do {
+            _ = try await switcher.switchAccount(id: alreadyBanned.id, target: .app, forceRestart: false)
+            XCTFail("Expected accountRestricted error for already-banned account")
+        } catch let SwitchError.accountRestricted(email, _) {
+            XCTAssertEqual(email, alreadyBanned.email)
+        }
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "existing@gmail.com")
+        XCTAssertTrue(mockSystem.snapshot().terminatedPIDs.isEmpty)
+
+        // 2) Unchecked account detected as banned during pre-switch probe is blocked AND persisted
+        do {
+            _ = try await switcher.switchAccount(id: newlyBanned.id, target: .app, forceRestart: false)
+            XCTFail("Expected accountRestricted error after pre-switch ban probe")
+        } catch let SwitchError.accountRestricted(email, _) {
+            XCTAssertEqual(email, newlyBanned.email)
+        }
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), "existing@gmail.com")
+        XCTAssertTrue(mockSystem.snapshot().terminatedPIDs.isEmpty)
+        let updatedNewlyBanned = try await store.loadAccount(id: newlyBanned.id)
+        XCTAssertTrue(updatedNewlyBanned.banned)
+        XCTAssertEqual(updatedNewlyBanned.bannedCode, "TOS_VIOLATION")
+
+        // 3) Healthy unchecked account passes pre-switch probe, switches host, and stamps banCheckedAt
+        let switched = try await switcher.switchAccount(id: healthy.id, target: .app, forceRestart: false)
+        XCTAssertFalse(switched.banned)
+        XCTAssertNotNil(switched.banCheckedAt)
+        XCTAssertEqual(SQLiteStateInjector.readActiveEmail(fromSQLite: dbURL), healthy.email)
     }
 }

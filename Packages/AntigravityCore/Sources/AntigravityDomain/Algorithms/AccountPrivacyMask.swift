@@ -18,6 +18,23 @@ public enum AccountPrivacyMask: Sendable {
         return "\(maskedLocal)@\(maskedDomain)"
     }
 
+    /// Strips the `@gmail.com` suffix (case-insensitive) for compact menu bar / notch display,
+    /// keeping non-Gmail domains intact, and applies privacy masking when enabled.
+    public static func compactMenuBarEmail(_ email: String, masked: Bool) -> String {
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+
+        let gmailSuffix = "@gmail.com"
+        let compact: String
+        if trimmed.lowercased().hasSuffix(gmailSuffix) {
+            let local = String(trimmed.dropLast(gmailSuffix.count))
+            compact = local.isEmpty ? trimmed : local
+        } else {
+            compact = trimmed
+        }
+        return maskEmail(compact, masked: masked)
+    }
+
     public static func maskDisplayTitle(for account: Account, masked: Bool) -> String {
         guard masked else { return account.displayTitle }
         if let name = account.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {

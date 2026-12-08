@@ -38,7 +38,7 @@ public actor TelemetryRepository {
                 guard fm.fileExists(atPath: transcriptURL.path) else { continue }
                 scannedCount += 1
                 let convId = dir.lastPathComponent
-                if let parsed = loadOrParseTranscript(url: transcriptURL, conversationId: convId) {
+                if let parsed = loadOrParseTranscript(url: transcriptURL, conversationId: convId, cutoffMs: cutoff) {
                     if let cutoff {
                         allTurns.append(contentsOf: parsed.turns.filter { $0.timestampMs >= cutoff })
                         allToolCalls.append(contentsOf: parsed.toolCalls.filter { $0.timestampMs >= cutoff })
@@ -58,7 +58,7 @@ public actor TelemetryRepository {
         )
     }
 
-    private func loadOrParseTranscript(url: URL, conversationId: String) -> CachedFileResult? {
+    private func loadOrParseTranscript(url: URL, conversationId: String, cutoffMs: Int64?) -> CachedFileResult? {
         let fm = FileManager.default
         guard let attrs = try? fm.attributesOfItem(atPath: url.path),
               let modDate = attrs[.modificationDate] as? Date,
@@ -66,6 +66,11 @@ public actor TelemetryRepository {
             return nil
         }
         let mtimeMs = Int64(modDate.timeIntervalSince1970 * 1000)
+
+        // Skip historical transcripts whose file modification time predates the requested window.
+        if let cutoffMs, mtimeMs < cutoffMs - 60_000 {
+            return nil
+        }
 
         if let cached = fileCache[url.path], cached.mtimeMs == mtimeMs && cached.size == fileSize {
             return cached

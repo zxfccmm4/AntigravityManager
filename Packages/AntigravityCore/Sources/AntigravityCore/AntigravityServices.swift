@@ -31,6 +31,7 @@ public struct AntigravityServices: Sendable {
             store: store,
             system: system,
             oauthClient: oauthClient,
+            quotaClient: quotaClient,
             homeDirectory: homeDirectory
         )
         self.telemetryService = TelemetryService(repository: telemetryRepository)
