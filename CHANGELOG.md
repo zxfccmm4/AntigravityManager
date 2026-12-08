@@ -2,6 +2,16 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.4.0 - 2026-12-08
+
+### Features
+- **Native macOS Notch Dynamic Island Alert HUD**: Added `NotchAlertController`, `NotchGeometry`, and concave-ear `NotchIslandShape` that align natively with the MacBook physical camera notch (falling back to a centered top pill on non-notch displays). When a bound account's 5h quota reaches the configured threshold, a non-activating full-screen-compatible island blooms smoothly out of the notch with single-click confirm/cancel buttons, flanking status wings, privacy-aware account transition strip, live draining countdown progress bar, compact completion feedback pill, and a `notch_alert_enabled` toggle in Settings.
+
+### Fixes
+- **Quota Parsing & Proto3 Zero-Value Accuracy**: Fixed proto3 omitted `remainingFraction` (`0.0`) being misparsed as `100%` when `resetTime` is present; preserved fractional precision below `10%` (`0.1%` / `1.5%`); excluded internal `tab_*` models and switched fallback pool aggregation to bottleneck `min()`; stopped fabricating rolling 5h countdowns on untouched `100%` buckets (displaying `满额` instead).
+- **Upstream Fetch Reliability & 401 Refresh-Retry**: Added `cloudcode-pa.googleapis.com` as the third fallback endpoint, added a 350ms transient retry for `retrieveUserQuotaSummary` so `quotaGroups` are not dropped, and force-refreshed expired tokens once on HTTP 401 before disabling an account.
+- **Adaptive Active-Account Polling & Bottleneck Readout**: Added an adaptive background monitor (`20s` when near threshold, `45s` while hosts run, `120s` idle) that continuously tracks active bound accounts and expired reset windows, updated breach matching to `<= threshold` (requiring replacement candidates `> threshold`), and switched the Menu Bar percentage from `(G + C) / 2` average to bottleneck `min(G, C)` (with explicit `G` / `C` tags below `20%`).
+
 ## 2.3.0 - 2026-12-08
 
 ### Features
