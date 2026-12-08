@@ -5,7 +5,20 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
     let isStandaloneWindow: Bool
+
+    @State private var copiedDiagnosticsReport = false
+
+    private var hasCustomHostPaths: Bool {
+        let p = store.config.customPaths
+        return !(p.appStorageDir?.isEmpty ?? true)
+            || !(p.ideStorageDir?.isEmpty ?? true)
+            || !(p.acpDir?.isEmpty ?? true)
+            || !(p.agyCliPath?.isEmpty ?? true)
+    }
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -16,48 +29,22 @@ struct SettingsView: View {
             }
 
             VStack(spacing: 0) {
-                HStack {
-                    Picker("", selection: $bindableStore.selectedSettingsTab) {
-                        ForEach(SettingsTab.allCases) { tab in
-                            Label(tab.rawValue, systemImage: tab.symbolName).tag(tab)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 320)
-
-                    Spacer()
-
-                    if store.selectedSettingsTab == .diagnostics {
-                        Button {
-                            Task { await store.runDiagnostics() }
-                        } label: {
-                            Label("重新诊断", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(store.isRunningDiagnostics)
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-
+                topTabHeader(selection: $bindableStore.selectedSettingsTab)
                 HairlineDivider()
 
                 Group {
                     switch store.selectedSettingsTab {
                     case .general:
-                        generalForm
+                        generalScrollView
                     case .diagnostics:
-                        diagnosticsForm
+                        diagnosticsScrollView
                     case .about:
                         AboutSettingsView()
                     }
                 }
                 .id(store.selectedSettingsTab)
                 .transition(.opacity)
-                .animation(.easeOut(duration: 0.14), value: store.selectedSettingsTab)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: store.selectedSettingsTab)
             }
         }
         .navigationTitle("设置与诊断")
@@ -66,153 +53,378 @@ struct SettingsView: View {
                 await store.runDiagnostics()
             }
         }
-    }
-
-    // MARK: - Tab 1: General & Storage
-
-    private var generalForm: some View {
-        Form {
-            appearanceAndDaemonSection
-            hostPathsSection
-            storageAndBackupSection
+        .task(id: copiedDiagnosticsReport) {
+            guard copiedDiagnosticsReport else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                copiedDiagnosticsReport = false
+            }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .scrollEdgeEffectStyle(.soft, for: .vertical)
     }
 
-    // MARK: - Tab 2: System Doctor
+    // MARK: - Top Tab Bar Header
 
-    private var diagnosticsForm: some View {
-        Form {
-            Section("系统诊断 (Doctor)") {
-                if store.diagnostics.isEmpty {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("正在运行系统诊断…")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    ForEach(store.diagnostics) { item in
-                        let (sym, color): (String, Color) = {
-                            switch item.severity {
-                            case .ok: return ("checkmark.circle.fill", AppleTokens.healthy)
-                            case .warning: return ("exclamationmark.triangle.fill", AppleTokens.warning)
-                            case .error: return ("xmark.circle.fill", AppleTokens.critical)
-                            }
-                        }()
-                        HStack(spacing: 11) {
-                            Image(systemName: sym)
-                                .font(.system(size: 14))
-                                .foregroundStyle(color)
-                                .frame(width: 20)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
-                                    .font(.body.weight(.medium))
-                                Text(item.detail)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(3)
-                            }
+    private func topTabHeader(selection: Binding<SettingsTab>) -> some View {
+        HStack(spacing: 12) {
+            Picker("", selection: selection) {
+                ForEach(SettingsTab.allCases) { tab in
+                    Label(tab.rawValue, systemImage: tab.symbolName).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 320)
+
+            Spacer(minLength: 8)
+
+            switch store.selectedSettingsTab {
+            case .general:
+                if store.isAccountMasked {
+                    Button {
+                        store.toggleAccountMasking()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "eye.slash.fill")
+                                .font(.caption2.weight(.semibold))
+                            Text("隐私打码已开启")
+                                .font(.caption.weight(.medium))
                         }
+                        .foregroundStyle(Color.purple)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.purple.opacity(colorScheme == .dark ? 0.18 : 0.11), in: Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .help("点击关闭账号隐私打码 (⇧⌘P)")
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
                 }
+
+            case .diagnostics:
+                HStack(spacing: 8) {
+                    if !store.diagnostics.isEmpty {
+                        Button {
+                            copyDiagnosticsReport()
+                        } label: {
+                            Label(
+                                copiedDiagnosticsReport ? "已复制" : "复制报告",
+                                systemImage: copiedDiagnosticsReport ? "checkmark.circle.fill" : "doc.on.doc"
+                            )
+                            .contentTransition(.symbolEffect(.replace))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    Button {
+                        Task { await store.runDiagnostics() }
+                    } label: {
+                        Label("重新诊断", systemImage: "arrow.clockwise")
+                            .symbolEffect(.rotate, isActive: store.isRunningDiagnostics)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(store.isRunningDiagnostics)
+                }
+
+            case .about:
+                let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.1.0"
+                Text("v\(version)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(AppleTokens.elevatedSurface, in: Capsule())
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.isAccountMasked)
+    }
+
+    // MARK: - Tab 1: General Settings (Unified Apple HIG Grouped Cards)
+
+    private var generalScrollView: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                appearanceAndPrivacySection
+                    .staggeredEntrance(index: 0)
+
+                quotaAndSwitchSection
+                    .staggeredEntrance(index: 1)
+
+                hostPathsSection
+                    .staggeredEntrance(index: 2)
+
+                storageAndBackupSection
+                    .staggeredEntrance(index: 3)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 18)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 740)
+            .frame(maxWidth: .infinity)
+        }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
     }
 
-    // MARK: - Sections
-
-    private var appearanceAndDaemonSection: some View {
-        Section("外观与后台守护") {
-            Picker(selection: Binding(
-                get: { store.config.theme },
-                set: { val in store.updateConfig { $0.theme = val } }
-            )) {
-                ForEach(AppThemeMode.allCases) { mode in
-                    Text(mode.displayName).tag(mode)
+    private var appearanceAndPrivacySection: some View {
+        SettingsGroupedSection(
+            title: "外观与隐私",
+            footer: "开启隐私打码后，主窗口、侧边栏、账号检查器、轻提示与菜单栏将统一隐藏邮箱、昵称及设备指纹（快捷键 ⇧⌘P）。"
+        ) {
+            settingsControlRow(
+                icon: "circle.lefthalf.filled",
+                tint: .indigo,
+                title: "外观主题",
+                subtitle: "跟随 macOS 系统外观或固定浅色 / 深色模式"
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.theme },
+                    set: { val in store.updateConfig { $0.theme = val } }
+                )) {
+                    ForEach(AppThemeMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
                 }
-            } label: {
-                settingsRowLabel(symbol: "circle.lefthalf.filled", title: "外观主题", subtitle: "跟随系统或手动固定浅色 / 深色模式")
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 190)
             }
 
-            Toggle(isOn: Binding(
-                get: { store.config.menuBarEnabled },
-                set: { val in store.updateConfig { $0.menuBarEnabled = val } }
-            )) {
-                settingsRowLabel(symbol: "menubar.rectangle", title: "macOS 菜单栏常驻一键切号", subtitle: "状态栏实时显示双池微轨与余量，支持左键控制中心与右键分层切号")
-            }
+            insetRowDivider
 
-            Toggle(isOn: Binding(
-                get: { store.config.quotaPollingEnabled },
-                set: { val in store.updateConfig { $0.quotaPollingEnabled = val } }
-            )) {
-                settingsRowLabel(symbol: "arrow.triangle.2.circlepath", title: "后台定时刷新配额", subtitle: "按设定间隔静默批量更新双池余量与重置倒计时")
-            }
+            settingsControlRow(
+                icon: store.isAccountMasked ? "eye.slash.fill" : "eye.fill",
+                tint: .purple,
+                title: "账号信息隐私打码",
+                subtitle: "适合录屏、截图或演示时隐藏账号敏感信息"
+            ) {
+                HStack(spacing: 10) {
+                    let sampleEmail = store.primaryActiveAccount?.email ?? "steve.chou@gmail.com"
+                    Text(AccountPrivacyMask.maskEmail(sampleEmail, masked: store.isAccountMasked))
+                        .font(.caption.weight(.medium).monospaced())
+                        .foregroundStyle(store.isAccountMasked ? Color.purple : Color.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            (store.isAccountMasked ? Color.purple.opacity(colorScheme == .dark ? 0.18 : 0.10) : AppleTokens.elevatedSurface),
+                            in: Capsule()
+                        )
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 168, alignment: .trailing)
+                        .contentTransition(.opacity)
 
-            Picker(selection: Binding(
-                get: { store.config.quotaPollingIntervalMinutes },
-                set: { val in store.updateConfig { $0.quotaPollingIntervalMinutes = val } }
-            )) {
-                ForEach([5, 10, 15, 30, 60], id: \.self) { mins in
-                    Text("\(mins) 分钟").tag(mins)
+                    Toggle("", isOn: Binding(
+                        get: { store.config.maskAccountInfo },
+                        set: { val in store.updateConfig { $0.maskAccountInfo = val } }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
                 }
-            } label: {
-                settingsRowLabel(symbol: "timer", title: "轮询刷新间隔", subtitle: "控制后台定时轮询频率")
-            }
-            .disabled(!store.config.quotaPollingEnabled)
-
-            Toggle(isOn: Binding(
-                get: { store.config.startupRefresh },
-                set: { val in store.updateConfig { $0.startupRefresh = val } }
-            )) {
-                settingsRowLabel(symbol: "sunrise", title: "启动时自动刷新配额", subtitle: "打开应用后静默批量拉取最新配额")
             }
 
-            Toggle(isOn: Binding(
-                get: { store.config.forceRestartOnSwitch },
-                set: { val in store.updateConfig { $0.forceRestartOnSwitch = val } }
-            )) {
-                settingsRowLabel(symbol: "power", title: "切号默认强制完整重启宿主", subtitle: "关闭时优先仅重启 language_server 子进程实现热切")
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "menubar.rectangle",
+                tint: .blue,
+                title: "macOS 菜单栏常驻控制中心",
+                subtitle: "状态栏显示双池微轨与余量，左键悬浮面板、右键分层切号"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.menuBarEnabled },
+                    set: { val in store.updateConfig { $0.menuBarEnabled = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    private var quotaAndSwitchSection: some View {
+        SettingsGroupedSection(
+            title: "配额同步与调度策略",
+            footer: "热切默认仅重启 language_server 子进程以保留 IDE 会话；若宿主长期未刷新登录态，可开启强制完整重启。"
+        ) {
+            settingsControlRow(
+                icon: "arrow.triangle.2.circlepath",
+                tint: .teal,
+                title: "后台定时刷新配额",
+                subtitle: "按设定间隔静默批量更新 Gemini / Claude 双池余量"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.quotaPollingEnabled },
+                    set: { val in store.updateConfig { $0.quotaPollingEnabled = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "timer",
+                tint: .cyan,
+                title: "轮询刷新间隔",
+                subtitle: "控制后台定时轮询频率，兼顾时效与请求开销"
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.quotaPollingIntervalMinutes },
+                    set: { val in store.updateConfig { $0.quotaPollingIntervalMinutes = val } }
+                )) {
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { mins in
+                        Text("\(mins) 分钟").tag(mins)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 112)
+                .disabled(!store.config.quotaPollingEnabled)
+            }
+            .opacity(store.config.quotaPollingEnabled ? 1.0 : 0.55)
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "sunrise.fill",
+                tint: .orange,
+                title: "启动时自动刷新配额",
+                subtitle: "打开应用后静默拉取全部账号最新配额快照"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.startupRefresh },
+                    set: { val in store.updateConfig { $0.startupRefresh = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "sparkles",
+                tint: .pink,
+                title: "默认智能切号策略",
+                subtitle: "决定总览与菜单栏「一键热切」的候选排序依据"
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.defaultStrategy },
+                    set: { val in store.updateConfig { $0.defaultStrategy = val } }
+                )) {
+                    ForEach(SwitchStrategy.allCases) { strategy in
+                        Text(strategy.displayName).tag(strategy)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 148)
+            }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "slider.horizontal.3",
+                tint: .blue,
+                title: "默认模型池偏好",
+                subtitle: "智能选号时优先侧重 Gemini、Claude 或双池综合均衡"
+            ) {
+                Picker("", selection: Binding(
+                    get: { store.config.defaultPoolPreference },
+                    set: { val in store.updateConfig { $0.defaultPoolPreference = val } }
+                )) {
+                    ForEach(ModelPoolPreference.allCases) { pref in
+                        Text(pref.displayName).tag(pref)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 132)
+            }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "power",
+                tint: .red,
+                title: "切号默认强制完整重启宿主",
+                subtitle: "关闭时优先仅重启 language_server 子进程实现无感热切"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.forceRestartOnSwitch },
+                    set: { val in store.updateConfig { $0.forceRestartOnSwitch = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
             }
         }
     }
 
     private var hostPathsSection: some View {
-        Section("四宿主路径覆盖") {
+        SettingsGroupedSection(
+            title: "四宿主路径覆盖",
+            footer: "默认自动探测各宿主标准安装位置；如使用便携目录或自定义安装路径，可在此手动覆盖。"
+        ) {
             hostPathRow(
                 host: .app,
                 title: "Antigravity App globalStorage",
-                currentPath: store.config.customPaths.appStorageDir
+                currentPath: store.config.customPaths.appStorageDir,
+                chooseFiles: false
             ) { picked in
                 store.updateConfig { $0.customPaths.appStorageDir = picked }
                 Task { await store.reloadLocalState(); await store.runDiagnostics() }
             }
 
+            insetRowDivider
+
             hostPathRow(
                 host: .ide,
                 title: "Antigravity IDE globalStorage",
-                currentPath: store.config.customPaths.ideStorageDir
+                currentPath: store.config.customPaths.ideStorageDir,
+                chooseFiles: false
             ) { picked in
                 store.updateConfig { $0.customPaths.ideStorageDir = picked }
                 Task { await store.reloadLocalState(); await store.runDiagnostics() }
             }
 
+            insetRowDivider
+
             hostPathRow(
                 host: .plugin,
                 title: "VS Code / Cursor ACP 目录",
-                currentPath: store.config.customPaths.acpDir
+                currentPath: store.config.customPaths.acpDir,
+                chooseFiles: false
             ) { picked in
                 store.updateConfig { $0.customPaths.acpDir = picked }
                 Task { await store.reloadLocalState(); await store.runDiagnostics() }
             }
 
-            HStack {
-                settingsRowLabel(symbol: "arrow.counterclockwise", title: "重置为自动探测", subtitle: "清除所有手动路径覆盖")
-                Spacer()
+            insetRowDivider
+
+            hostPathRow(
+                host: .agy,
+                title: "Antigravity CLI (agy) 路径",
+                currentPath: store.config.customPaths.agyCliPath,
+                chooseFiles: true
+            ) { picked in
+                store.updateConfig { $0.customPaths.agyCliPath = picked }
+                Task { await store.reloadLocalState(); await store.runDiagnostics() }
+            }
+
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "arrow.counterclockwise",
+                tint: .orange,
+                title: "重置为自动探测",
+                subtitle: hasCustomHostPaths ? "清除上方所有手动路径覆盖并重新扫描" : "当前全部宿主均使用默认自动探测"
+            ) {
                 Button("重置", role: .destructive) {
                     store.updateConfig { $0.customPaths = CustomHostPaths() }
                     Task {
@@ -222,64 +434,61 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .disabled(!hasCustomHostPaths)
             }
-        }
-    }
-
-    private func hostPathRow(
-        host: TargetHost,
-        title: String,
-        currentPath: String?,
-        onUpdate: @escaping (String?) -> Void
-    ) -> some View {
-        HStack(spacing: 11) {
-            HostAppIconView(host: host, size: 22, showShadow: false)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body)
-                Text((currentPath?.isEmpty == false) ? currentPath! : "自动探测")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            Spacer()
-            Button("选择目录…") {
-                if let selected = chooseDirectoryPanel(title: title, initialPath: currentPath) {
-                    onUpdate(selected)
-                }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
         }
     }
 
     private var storageAndBackupSection: some View {
-        Section("独立数据与备份") {
-            HStack(spacing: 11) {
-                UtilityAppIconView(kind: .finder, size: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("独立数据目录")
-                        .font(.body)
-                    Text("\(store.services.store.baseURL.path) · \(AppFormatters.formatBytes(store.storageFootprintBytes))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+        SettingsGroupedSection(
+            title: "独立数据与便携备份",
+            footer: "所有凭据与配置以 0700 / 0600 权限原子落盘于独立私有目录，与原版 ~/.antigravity_tools/ 完全隔离。"
+        ) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8.2, style: .continuous)
+                        .fill(Color.blue.opacity(colorScheme == .dark ? 0.18 : 0.11))
+                    UtilityAppIconView(kind: .finder, size: 20)
                 }
-                Spacer()
+                .frame(width: 30, height: 30)
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    HStack(spacing: 6) {
+                        Text("独立数据目录")
+                            .font(.body.weight(.medium))
+                        Text(AppFormatters.formatBytes(store.storageFootprintBytes))
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 1.5)
+                            .background(AppleTokens.elevatedSurface, in: Capsule())
+                    }
+                    Text(store.services.store.baseURL.path)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+
+                Spacer(minLength: 10)
+
                 Button("在访达中显示") {
                     store.revealDataDirectoryInFinder()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
 
-            HStack {
-                settingsRowLabel(
-                    symbol: "square.and.arrow.up",
-                    title: "导出便携式 JSON 备份",
-                    subtitle: "保存全部账号凭据、标签与指纹快照"
-                )
-                Spacer()
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "square.and.arrow.up.fill",
+                tint: .blue,
+                title: "导出便携式 JSON 备份",
+                subtitle: "完整保存所有账号凭据、优先级、标签与设备指纹快照"
+            ) {
                 Button("导出…") {
                     exportBackupPanel()
                 }
@@ -287,13 +496,14 @@ struct SettingsView: View {
                 .controlSize(.small)
             }
 
-            HStack {
-                settingsRowLabel(
-                    symbol: "square.and.arrow.down",
-                    title: "导入 JSON 备份",
-                    subtitle: "兼容导入本应用及原版 Antigravity-Manager 备份"
-                )
-                Spacer()
+            insetRowDivider
+
+            settingsControlRow(
+                icon: "square.and.arrow.down.fill",
+                tint: .green,
+                title: "导入 JSON 备份",
+                subtitle: "支持本应用及原版 Antigravity-Manager 导出的 JSON 备份"
+            ) {
                 Button("导入…") {
                     importBackupPanel()
                 }
@@ -303,34 +513,253 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Tab 2: System Doctor Diagnostics
 
-    private func settingsRowLabel(symbol: String, title: String, subtitle: String) -> some View {
-        HStack(spacing: 11) {
-            Image(systemName: symbol)
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+    private var diagnosticsScrollView: some View {
+        let okCount = store.diagnostics.filter { $0.severity == .ok }.count
+        let warnCount = store.diagnostics.filter { $0.severity == .warning }.count
+        let errCount = store.diagnostics.filter { $0.severity == .error }.count
+
+        return ScrollView {
+            VStack(spacing: 18) {
+                diagnosticsSummaryBanner(okCount: okCount, warnCount: warnCount, errCount: errCount)
+                    .staggeredEntrance(index: 0)
+
+                SettingsGroupedSection(
+                    title: "检测项目 (\(store.diagnostics.count))",
+                    footer: "Doctor 会只读检查四宿主安装与运行态、SQLite 可写性、Keychain 访问以及当前 Hub 指纹。"
+                ) {
+                    if store.diagnostics.isEmpty {
+                        HStack(spacing: 10) {
+                            ProgressView().controlSize(.small)
+                            Text("正在运行系统诊断探针…")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 16)
+                    } else {
+                        ForEach(Array(store.diagnostics.enumerated()), id: \.element.id) { idx, item in
+                            if idx > 0 {
+                                insetRowDivider
+                            }
+                            diagnosticItemRow(item)
+                        }
+                    }
+                }
+                .staggeredEntrance(index: 1)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 18)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 740)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+
+    private func diagnosticsSummaryBanner(okCount: Int, warnCount: Int, errCount: Int) -> some View {
+        let overallTint: Color = {
+            if store.isRunningDiagnostics || store.diagnostics.isEmpty { return .blue }
+            if errCount > 0 { return AppleTokens.critical }
+            if warnCount > 0 { return AppleTokens.warning }
+            return AppleTokens.healthy
+        }()
+
+        let overallIcon: String = {
+            if store.isRunningDiagnostics || store.diagnostics.isEmpty { return "stethoscope" }
+            if errCount > 0 { return "xmark.octagon.fill" }
+            if warnCount > 0 { return "exclamationmark.triangle.fill" }
+            return "checkmark.shield.fill"
+        }()
+
+        let headline: String = {
+            if store.isRunningDiagnostics || store.diagnostics.isEmpty { return "正在执行系统诊断…" }
+            if errCount > 0 { return "检测到 \(errCount) 项异常需要处理" }
+            if warnCount > 0 { return "环境基本就绪，有 \(warnCount) 项提醒" }
+            return "全部 \(okCount) 项环境检查已通过"
+        }()
+
+        return PrecisionSurface(
+            cornerRadius: 12,
+            padding: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
+        ) {
+            HStack(spacing: 14) {
+                AppleFeatureBadge(systemImage: overallIcon, tint: overallTint, size: 42)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headline)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    HStack(spacing: 8) {
+                        SemanticMicroPill(text: "通过 \(okCount)", color: AppleTokens.healthy)
+                        if warnCount > 0 {
+                            SemanticMicroPill(text: "提醒 \(warnCount)", color: AppleTokens.warning)
+                        }
+                        if errCount > 0 {
+                            SemanticMicroPill(text: "异常 \(errCount)", color: AppleTokens.critical)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 8)
             }
         }
     }
 
-    private func chooseDirectoryPanel(title: String, initialPath: String?) -> String? {
+    private func diagnosticItemRow(_ item: DiagnosticCheckItem) -> some View {
+        let (sym, color, badgeText): (String, Color, String) = {
+            switch item.severity {
+            case .ok: return ("checkmark.circle.fill", AppleTokens.healthy, "正常")
+            case .warning: return ("exclamationmark.triangle.fill", AppleTokens.warning, "提醒")
+            case .error: return ("xmark.circle.fill", AppleTokens.critical, "异常")
+            }
+        }()
+
+        return HStack(alignment: .top, spacing: 12) {
+            AppleFeatureBadge(systemImage: sym, tint: color, size: 30)
+                .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text(item.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            Spacer(minLength: 10)
+
+            SemanticMicroPill(text: badgeText, color: color)
+                .padding(.top, 2)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    // MARK: - Reusable Row Builders
+
+    private var insetRowDivider: some View {
+        HairlineDivider()
+            .padding(.leading, 56)
+    }
+
+    private func settingsControlRow<Trailing: View>(
+        icon: String,
+        tint: Color,
+        title: String,
+        subtitle: String,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(spacing: 12) {
+            AppleFeatureBadge(systemImage: icon, tint: tint, size: 30)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 12)
+
+            trailing()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    private func hostPathRow(
+        host: TargetHost,
+        title: String,
+        currentPath: String?,
+        chooseFiles: Bool,
+        onUpdate: @escaping (String?) -> Void
+    ) -> some View {
+        let status = store.hostStatus(for: host)
+        let installed = status?.installed == true
+        let running = status?.running == true
+        let dotColor = AppleTokens.hostTint(running: running, installed: installed)
+        let isCustom = (currentPath?.isEmpty == false)
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8.2, style: .continuous)
+                    .fill(AppleTokens.elevatedSurface)
+                HostAppIconView(host: host, size: 20, showShadow: false)
+                    .opacity(installed ? 1.0 : 0.42)
+            }
+            .frame(width: 30, height: 30)
+
+            VStack(alignment: .leading, spacing: 2.5) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.body.weight(.medium))
+                    HStack(spacing: 4) {
+                        StatusDot(color: dotColor, size: 5.5)
+                        Text(running ? "运行中" : (installed ? "已就绪" : "未安装"))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(AppleTokens.elevatedSurface, in: Capsule())
+                }
+                Text(isCustom ? currentPath! : "自动探测")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(isCustom ? Color.accentColor : Color.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: 10)
+
+            HStack(spacing: 6) {
+                if isCustom {
+                    Button {
+                        onUpdate(nil)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("恢复自动探测")
+                }
+
+                Button(chooseFiles ? "选择文件…" : "选择目录…") {
+                    if let selected = choosePathPanel(title: title, initialPath: currentPath, chooseFiles: chooseFiles) {
+                        onUpdate(selected)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    // MARK: - Panels & Actions
+
+    private func choosePathPanel(title: String, initialPath: String?, chooseFiles: Bool) -> String? {
         let panel = NSOpenPanel()
         panel.title = title
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
+        panel.canChooseDirectories = !chooseFiles
+        panel.canChooseFiles = chooseFiles
         panel.allowsMultipleSelection = false
         if let initialPath, !initialPath.isEmpty {
-            panel.directoryURL = URL(fileURLWithPath: initialPath, isDirectory: true)
+            let url = URL(fileURLWithPath: initialPath)
+            panel.directoryURL = chooseFiles ? url.deletingLastPathComponent() : url
         }
         return panel.runModal() == .OK ? panel.url?.path : nil
     }
@@ -365,5 +794,23 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private func copyDiagnosticsReport() {
+        let lines = store.diagnostics.map { item -> String in
+            let tag: String = switch item.severity {
+            case .ok: "[OK]"
+            case .warning: "[WARN]"
+            case .error: "[ERR]"
+            }
+            return "\(tag) \(item.title): \(item.detail)"
+        }
+        let report = "Antigravity Manager Doctor Report\n" + lines.joined(separator: "\n")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report, forType: .string)
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+            copiedDiagnosticsReport = true
+        }
+        store.showToast("已复制系统诊断报告到剪贴板", symbol: "doc.on.doc.fill", tone: .success)
     }
 }
