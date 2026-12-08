@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.3.0 - 2026-12-08
+
+### Features
+- **5-Hour Low-Quota Alert & Countdown Auto-Switch**: Added `LowQuotaMonitor` and configurable `low_quota_alert_enabled`, `auto_switch_threshold_percent` (default `2%`, adjustable `1%–50%`), `auto_switch_on_depleted`, and `low_quota_auto_switch_delay_seconds` (`5–30s`). When either Gemini 5h or Claude 5h on an active bound account drops below the threshold, the Menu Bar panel automatically pops out with a confirmation prompt card (and a synchronized banner in the main window) offering immediate hot-switch, cancellation with per-window deduplication, or countdown-based automatic switching, plus a one-click preview trigger in Settings.
+
+### Documentation
+- **Tamio-Style Bilingual README**: Redesigned `README.md` (English) and added `README.zh-CN.md` (Simplified Chinese) with centered app icon hero, dynamic Release badge, host matrix, shortcut summary, and collapsible repository layout.
+
 ## 2.2.0 - 2026-12-08
 
 ### Features
