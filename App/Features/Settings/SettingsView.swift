@@ -376,14 +376,14 @@ struct SettingsView: View {
         let quickThresholds = [2, 5, 10, 15, 20]
 
         return SettingsGroupedSection(
-            title: "5 小时低配额预警与自动切换",
-            footer: "任一 5h 额度（Gemini 5h 或 Claude 5h）低于阈值时，将自动弹出菜单栏提示到达界限并询问是否切换；开启自动切换后若在倒计时内未取消将自动热切至最佳备用账号。"
+            title: "5 小时低配额预警与刘海提示",
+            footer: "后台每 20–45 秒自动静默监测当前活跃账号的 Gemini 5h 与 Claude 5h 剩余额度。任一项达到或低于设定阈值时，将从 MacBook 刘海（非刘海屏从顶部居中）弹出灵动岛提示并询问是否切换；开启自动切换后若在倒计时内未取消将自动热切。"
         ) {
             settingsControlRow(
                 icon: "bell.badge.fill",
                 tint: .orange,
-                title: "5 小时低配额自动弹出菜单栏提醒",
-                subtitle: "监控当前活跃账号的 Gemini 5h 与 Claude 5h 剩余额度"
+                title: "5 小时低配额实时预警",
+                subtitle: "实时监测当前活跃账号的 Gemini 5h 与 Claude 5h 剩余额度"
             ) {
                 Toggle("", isOn: Binding(
                     get: { store.config.lowQuotaAlertEnabled },
@@ -396,6 +396,25 @@ struct SettingsView: View {
 
             insetRowDivider
 
+            settingsControlRow(
+                icon: "macbook",
+                tint: .indigo,
+                title: "刘海灵动岛弹出提示",
+                subtitle: "到达阈值时从屏幕顶部刘海弹出提示与切号按钮（不抢占当前窗口焦点）；关闭时改由菜单栏面板弹出"
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { store.config.notchAlertEnabled },
+                    set: { val in store.updateConfig { $0.notchAlertEnabled = val } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(!alertEnabled)
+            }
+            .opacity(alertEnabled ? 1.0 : 0.55)
+
+            insetRowDivider
+
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     AppleFeatureBadge(systemImage: "gauge.with.dots.needle.0percent", tint: .red, size: 30)
@@ -405,7 +424,7 @@ struct SettingsView: View {
                         Text("5 小时预警阈值")
                             .font(.body.weight(.medium))
                             .foregroundStyle(.primary)
-                        Text("当任一项 5h 额度低于此百分比时触发菜单栏提示（可自定义 1%–50%）")
+                        Text("当任一项 5h 额度 ≤ 此百分比时触发预警提示（可自定义 1%–50%）")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -469,8 +488,8 @@ struct SettingsView: View {
                 tint: .pink,
                 title: "到达界限后先提示并自动切换",
                 subtitle: autoEnabled
-                    ? "先弹出菜单栏提示到达界限并倒计时询问，未取消则自动热切"
-                    : "关闭时仅弹出菜单栏询问是否切换，等待您手动点击确认"
+                    ? "先弹出刘海 / 菜单栏提示到达界限并倒计时询问，未取消则自动热切"
+                    : "关闭时仅弹出提示询问是否切换，等待您手动点击确认"
             ) {
                 Toggle("", isOn: Binding(
                     get: { store.config.autoSwitchOnDepleted },
@@ -511,8 +530,8 @@ struct SettingsView: View {
             settingsControlRow(
                 icon: "sparkles.rectangle.stack.fill",
                 tint: .blue,
-                title: "预览菜单栏预警弹窗",
-                subtitle: "按当前阈值与模式模拟触发一次菜单栏弹出提示（不会改动真实宿主）"
+                title: "预览刘海 / 菜单栏预警弹窗",
+                subtitle: "按当前阈值与模式模拟触发一次弹出提示（不会改动真实宿主）"
             ) {
                 Button("立即测试") {
                     store.triggerLowQuotaPreviewAlert()

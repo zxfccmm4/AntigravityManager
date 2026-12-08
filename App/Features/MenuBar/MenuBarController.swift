@@ -50,7 +50,7 @@ final class MenuBarController: NSObject {
 
         if store.lowQuotaPanelPopTrigger != lastObservedPopTrigger {
             lastObservedPopTrigger = store.lowQuotaPanelPopTrigger
-            if store.activeLowQuotaAlert != nil {
+            if store.activeLowQuotaAlert != nil, !store.config.notchAlertEnabled {
                 presentPanelForLowQuotaAlert()
             }
         }
@@ -145,19 +145,24 @@ final class MenuBarController: NSObject {
             if let sec = store.lowQuotaCountdownRemaining, alert.autoSwitchEnabled, alert.recommendedCandidate != nil {
                 button.attributedTitle = makeMenuBarAttributedTitle(" \(sec)s")
             } else {
-                let minPct = Int((alert.breaches.map(\.currentPercent).min() ?? 0).rounded())
-                button.attributedTitle = makeMenuBarAttributedTitle(" \(minPct)%!")
+                let minPct = alert.breaches.map(\.currentPercent).min() ?? 0
+                button.attributedTitle = makeMenuBarAttributedTitle(" \(AppFormatters.quotaPercent(minPct))!")
             }
         } else if store.isRefreshingAll {
             button.image = symbolTemplateImage("arrow.trianglehead.2.clockwise", pointSize: 13)
             button.attributedTitle = makeMenuBarAttributedTitle("")
         } else if !store.accounts.isEmpty {
-            let avgPct = Int(((gEffective + cEffective) / 2.0).rounded())
+            let bottleneckPct = min(gEffective, cEffective)
             button.image = makeCompositeStatusImage(
                 geminiRatio: gEffective / 100.0,
                 claudeRatio: cEffective / 100.0
             )
-            button.attributedTitle = makeMenuBarAttributedTitle(" \(avgPct)%")
+            if bottleneckPct < 20 {
+                let tag = gEffective <= cEffective ? "G" : "C"
+                button.attributedTitle = makeMenuBarAttributedTitle(" \(tag) \(AppFormatters.quotaPercent(bottleneckPct))")
+            } else {
+                button.attributedTitle = makeMenuBarAttributedTitle(" \(AppFormatters.quotaPercent(bottleneckPct))")
+            }
         } else {
             button.image = loadMenuBarTemplateImage(size: 16)
             button.attributedTitle = makeMenuBarAttributedTitle("")
@@ -256,8 +261,7 @@ final class MenuBarController: NSObject {
     }
 
     private func formatPct(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        return "\(Int(value.rounded()))%"
+        AppFormatters.quotaPercent(value)
     }
 
     // MARK: - Click Handling

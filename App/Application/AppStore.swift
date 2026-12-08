@@ -33,13 +33,16 @@ final class AppStore {
     private(set) var activeLowQuotaAlert: LowQuotaAlertPayload?
     private(set) var lowQuotaCountdownRemaining: Int?
     private(set) var lowQuotaPanelPopTrigger: Int = 0
+    private(set) var notchFeedbackMessage: ToastMessage?
     private var activeHostsCache: [String: [TargetHost]] = [:]
 
     // MARK: - Private Tasks
 
     @ObservationIgnored private var hasBootstrapped = false
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
+    @ObservationIgnored private var activeMonitorTask: Task<Void, Never>?
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
+    @ObservationIgnored private var notchFeedbackDismissTask: Task<Void, Never>?
     @ObservationIgnored private var lowQuotaCountdownTask: Task<Void, Never>?
     @ObservationIgnored private var dismissedLowQuotaFingerprints: Set<String> = []
 
@@ -232,23 +235,110 @@ final class AppStore {
     func stopBackgroundServices() {
         pollingTask?.cancel()
         pollingTask = nil
+        activeMonitorTask?.cancel()
+        activeMonitorTask = nil
         lowQuotaCountdownTask?.cancel()
         lowQuotaCountdownTask = nil
+        notchFeedbackDismissTask?.cancel()
+        notchFeedbackDismissTask = nil
     }
 
     private func restartPollingLoop() {
         pollingTask?.cancel()
-        guard config.quotaPollingEnabled else { return }
-        let minutes = max(1, config.quotaPollingIntervalMinutes)
-        pollingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(minutes * 60))
-                guard !Task.isCancelled, let self else { break }
-                if !self.accounts.isEmpty {
-                    await self.refreshAllQuotas()
+        pollingTask = nil
+        activeMonitorTask?.cancel()
+        activeMonitorTask = nil
+
+        if config.quotaPollingEnabled {
+            let minutes = max(1, config.quotaPollingIntervalMinutes)
+            pollingTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(minutes * 60))
+                    guard !Task.isCancelled, let self else { break }
+                    if !self.accounts.isEmpty {
+                        await self.refreshAllQuotas(silent: true)
+                    }
+                    await self.refreshTodayTelemetry()
                 }
-                await self.refreshTodayTelemetry()
             }
+        }
+
+        // Fast adaptive monitor for currently bound active account(s) so quota drops
+        // (and 5h low-quota threshold crossings) are detected within seconds rather than waiting
+        // for the full-fleet polling interval.
+        if config.quotaPollingEnabled || config.lowQuotaAlertEnabled {
+            activeMonitorTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { break }
+                    let interval = self.computeActiveMonitorIntervalSeconds()
+                    try? await Task.sleep(for: .seconds(interval))
+                    guard !Task.isCancelled else { break }
+                    await self.refreshActiveAccountsSilently()
+                }
+            }
+        }
+    }
+
+    private func computeActiveMonitorIntervalSeconds() -> Int {
+        guard !accounts.isEmpty else { return 60 }
+        let isAnyHostRunning = runningHostsCount > 0
+        if !isAnyHostRunning {
+            return 120
+        }
+        let threshold = Double(config.autoSwitchThresholdPercent)
+        let activeIds = Set(distinctBoundAccountIds)
+        let minFiveHour: Double? = accounts
+            .filter { activeIds.contains($0.id) }
+            .flatMap { acc -> [Double] in
+                guard let q = acc.quota else { return [] }
+                return [
+                    q.dualPoolSnapshot(for: .gemini).fiveHourPercent,
+                    q.dualPoolSnapshot(for: .claude).fiveHourPercent
+                ].compactMap { $0 }
+            }
+            .min()
+
+        if let minFiveHour, minFiveHour <= max(threshold + 10.0, 15.0) {
+            return 20
+        }
+        return 45
+    }
+
+    private func refreshActiveAccountsSilently() async {
+        guard !accounts.isEmpty, !isRefreshingAll, switchingHost == nil else { return }
+
+        // First re-detect local hosts in case the user switched accounts externally.
+        let latestHosts = await services.switchService.detectActiveHosts(accounts: accounts, config: config)
+        hostStatuses = latestHosts
+        rebuildActiveHostsCache()
+
+        var targetIds: [String] = distinctBoundAccountIds
+        if targetIds.isEmpty, let primary = primaryActiveAccount {
+            targetIds = [primary.id]
+        }
+
+        // Also include up to 2 accounts whose 5h/weekly reset window just elapsed.
+        let now = Date()
+        let expiredIds = accounts
+            .filter { !targetIds.contains($0.id) && !$0.isRestricted && ($0.quota?.hasExpiredResetWindow(now: now) == true) }
+            .prefix(2)
+            .map(\.id)
+        targetIds.append(contentsOf: expiredIds)
+
+        guard !targetIds.isEmpty else { return }
+
+        var anyRefreshed = false
+        for id in targetIds {
+            guard !Task.isCancelled, !refreshingAccountIds.contains(id) else { continue }
+            if (try? await services.quotaService.refreshQuota(accountId: id)) != nil {
+                anyRefreshed = true
+            }
+        }
+
+        if anyRefreshed {
+            lastRefreshDate = Date()
+            await reloadLocalState()
+            evaluateLowQuotaAlert(popMenuBar: true)
         }
     }
 
@@ -349,6 +439,20 @@ final class AppStore {
         presentLowQuotaAlert(nextAlert, popMenuBar: popMenuBar)
     }
 
+    func showNotchFeedback(_ message: String, symbol: String = "checkmark.circle.fill", tone: ToastMessage.Tone = .success) {
+        notchFeedbackDismissTask?.cancel()
+        withAnimation(.spring(duration: 0.34, bounce: 0.2)) {
+            notchFeedbackMessage = ToastMessage(message: message, symbol: symbol, tone: tone)
+        }
+        notchFeedbackDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.2))
+            guard !Task.isCancelled, let self else { return }
+            withAnimation(.spring(duration: 0.30, bounce: 0)) {
+                self.notchFeedbackMessage = nil
+            }
+        }
+    }
+
     func confirmLowQuotaSwitch(isAutoTriggered: Bool = false) async {
         guard let alert = activeLowQuotaAlert else { return }
         clearLowQuotaAlertState()
@@ -357,9 +461,12 @@ final class AppStore {
             if let candidate = alert.recommendedCandidate {
                 let targetEmail = displayEmail(candidate.account.email)
                 let msg = isAutoTriggered
-                    ? "模拟演示：倒计时结束，实际触发时将自动热切至 \(targetEmail)"
-                    : "模拟演示：已确认切号流程，目标 \(targetEmail)（未改动真实宿主）"
+                    ? "预览：倒计时结束，将自动热切至 \(targetEmail)"
+                    : "预览：已确认热切至 \(targetEmail)（未改动宿主）"
                 showToast(msg, symbol: "bolt.circle.fill", tone: .info)
+                if config.notchAlertEnabled {
+                    showNotchFeedback(msg, symbol: "checkmark.circle.fill", tone: .success)
+                }
             } else {
                 showToast("模拟演示：弹窗流程正常（当前无备用健康账号）", symbol: "checkmark.circle.fill", tone: .info)
             }
@@ -379,9 +486,13 @@ final class AppStore {
             }
         }
 
+        let targetEmail = displayEmail(candidate.account.email)
+        if config.notchAlertEnabled {
+            showNotchFeedback("已热切至 \(targetEmail)", symbol: "bolt.circle.fill", tone: .success)
+        }
         if isAutoTriggered {
             showToast(
-                "5h 额度低于 \(alert.thresholdPercent)%，已自动热切至 \(displayEmail(candidate.account.email))",
+                "5h 额度达到 \(alert.thresholdPercent)% 界限，已自动热切至 \(targetEmail)",
                 symbol: "bolt.fill",
                 tone: .success
             )
@@ -398,6 +509,9 @@ final class AppStore {
 
         if userCancelled && alert.autoSwitchEnabled && alert.recommendedCandidate != nil {
             showToast("已取消本次自动切号，当前 5h 重置窗口内不再重复提醒", symbol: "bell.slash.fill", tone: .info)
+            if config.notchAlertEnabled {
+                showNotchFeedback("已取消本次自动切号", symbol: "bell.slash.fill", tone: .info)
+            }
         }
     }
 
@@ -601,7 +715,7 @@ final class AppStore {
         }
     }
 
-    func refreshAllQuotas() async {
+    func refreshAllQuotas(silent: Bool = false) async {
         guard !isRefreshingAll else { return }
         isRefreshingAll = true
         defer { isRefreshingAll = false }
@@ -614,7 +728,9 @@ final class AppStore {
         lastRefreshDate = Date()
         await reloadLocalState()
         await refreshTodayTelemetry()
-        showToast("配额刷新完成（\(summary.succeeded)/\(summary.total)）")
+        if !silent {
+            showToast("配额刷新完成（\(summary.succeeded)/\(summary.total)）")
+        }
         evaluateLowQuotaAlert(popMenuBar: true)
     }
 

@@ -11,6 +11,7 @@
 		0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3184B3006487A1AB0753B /* SettingsView.swift */; };
 		188CDE8BEF731EE080F1CA48 /* AboutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D804229250134B2376A31689 /* AboutSettingsView.swift */; };
 		1A77044ACE478F7A5021A25D /* ThemeTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841096C14463754DB1344059 /* ThemeTokens.swift */; };
+		1E60E0334743D45207D48848 /* NotchAlertController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF1552449CE04953FE2B91C /* NotchAlertController.swift */; };
 		20C1BF0E74D7EABBF52549E0 /* MenuBarPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A65EFB2F99E1C51C2CB7B97 /* MenuBarPanel.swift */; };
 		26ED65697B3F2BE26A0F842C /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69C813509938B8A0770F4A46 /* MenuBarController.swift */; };
 		27E62DFA44410211A0D1E376 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 703405EC4D3C76D81DC28B8C /* Assets.xcassets */; };
@@ -67,6 +68,7 @@
 		D9D3184B3006487A1AB0753B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		DD1D57BA6A1601319C778490 /* AccountDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDetailView.swift; sourceTree = "<group>"; };
 		EEB163C9AE07DB3380793208 /* NavigationTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTypes.swift; sourceTree = "<group>"; };
+		FAF1552449CE04953FE2B91C /* NotchAlertController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchAlertController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +118,7 @@
 				9D77FE9B9C64C52B932DBA5D /* Accounts */,
 				8DEB948216B9E435FF3F2A7B /* Dashboard */,
 				CDF48BA52CF712756BC56BF9 /* MenuBar */,
+				F8A9F50F07C6E3F28B2657D0 /* Notch */,
 				404F219B640143FA093CB3E8 /* Settings */,
 				9FC8F27E7B5ACD69F4C0EE8F /* Sidebar */,
 				C982555A5A52099B45153F9C /* Telemetry */,
@@ -212,6 +215,14 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		F8A9F50F07C6E3F28B2657D0 /* Notch */ = {
+			isa = PBXGroup;
+			children = (
+				FAF1552449CE04953FE2B91C /* NotchAlertController.swift */,
+			);
+			path = Notch;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -303,6 +314,7 @@
 				960DBD08FDF2369FA9BE9C80 /* MenuBarTheme.swift in Sources */,
 				EFE279F6AB654199BC121087 /* MotionComponents.swift in Sources */,
 				E1002B20C637FA2B55FDAFCC /* NavigationTypes.swift in Sources */,
+				1E60E0334743D45207D48848 /* NotchAlertController.swift in Sources */,
 				593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */,
 				0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */,
 				66D8CC7EEF0ED2316E1DD063 /* SidebarView.swift in Sources */,

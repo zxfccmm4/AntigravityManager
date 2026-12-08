@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private(set) var menuBarController: MenuBarController?
+    private(set) var notchAlertController: NotchAlertController?
     private weak var store: AppStore?
     private var openMainWindowAction: (() -> Void)?
 
@@ -12,6 +13,11 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
         if menuBarController == nil {
             menuBarController = MenuBarController(store: store) { [weak self] in
+                self?.activateAndOpenMainWindow()
+            }
+        }
+        if notchAlertController == nil {
+            notchAlertController = NotchAlertController(store: store) { [weak self] in
                 self?.activateAndOpenMainWindow()
             }
         }

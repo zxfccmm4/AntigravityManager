@@ -124,6 +124,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
     public var defaultStrategy: SwitchStrategy
     public var defaultPoolPreference: ModelPoolPreference
     public var lowQuotaAlertEnabled: Bool
+    public var notchAlertEnabled: Bool
     public var autoSwitchOnDepleted: Bool
     public var autoSwitchThresholdPercent: Int
     public var lowQuotaAutoSwitchDelaySeconds: Int
@@ -141,6 +142,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         case defaultStrategy = "default_strategy"
         case defaultPoolPreference = "default_pool_preference"
         case lowQuotaAlertEnabled = "low_quota_alert_enabled"
+        case notchAlertEnabled = "notch_alert_enabled"
         case autoSwitchOnDepleted = "auto_switch_on_depleted"
         case autoSwitchThresholdPercent = "auto_switch_threshold_percent"
         case lowQuotaAutoSwitchDelaySeconds = "low_quota_auto_switch_delay_seconds"
@@ -159,6 +161,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         defaultStrategy: SwitchStrategy = .maxQuota,
         defaultPoolPreference: ModelPoolPreference = .balanced,
         lowQuotaAlertEnabled: Bool = true,
+        notchAlertEnabled: Bool = true,
         autoSwitchOnDepleted: Bool = false,
         autoSwitchThresholdPercent: Int = 2,
         lowQuotaAutoSwitchDelaySeconds: Int = 8,
@@ -175,6 +178,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         self.defaultStrategy = defaultStrategy
         self.defaultPoolPreference = defaultPoolPreference
         self.lowQuotaAlertEnabled = lowQuotaAlertEnabled
+        self.notchAlertEnabled = notchAlertEnabled
         self.autoSwitchOnDepleted = autoSwitchOnDepleted
         self.autoSwitchThresholdPercent = max(1, min(autoSwitchThresholdPercent, 50))
         self.lowQuotaAutoSwitchDelaySeconds = max(3, min(lowQuotaAutoSwitchDelaySeconds, 60))
@@ -194,6 +198,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         let defaultStrategy = try c.decodeIfPresent(SwitchStrategy.self, forKey: .defaultStrategy) ?? .maxQuota
         let defaultPoolPreference = try c.decodeIfPresent(ModelPoolPreference.self, forKey: .defaultPoolPreference) ?? .balanced
         let lowQuotaAlertEnabled = try c.decodeIfPresent(Bool.self, forKey: .lowQuotaAlertEnabled) ?? true
+        let notchAlertEnabled = try c.decodeIfPresent(Bool.self, forKey: .notchAlertEnabled) ?? true
         let autoSwitchOnDepleted = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchOnDepleted) ?? false
         let autoSwitchThresholdPercent = try c.decodeIfPresent(Int.self, forKey: .autoSwitchThresholdPercent) ?? 2
         let lowQuotaAutoSwitchDelaySeconds = try c.decodeIfPresent(Int.self, forKey: .lowQuotaAutoSwitchDelaySeconds) ?? 8
@@ -211,6 +216,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
             defaultStrategy: defaultStrategy,
             defaultPoolPreference: defaultPoolPreference,
             lowQuotaAlertEnabled: lowQuotaAlertEnabled,
+            notchAlertEnabled: notchAlertEnabled,
             autoSwitchOnDepleted: autoSwitchOnDepleted,
             autoSwitchThresholdPercent: autoSwitchThresholdPercent,
             lowQuotaAutoSwitchDelaySeconds: lowQuotaAutoSwitchDelaySeconds,
