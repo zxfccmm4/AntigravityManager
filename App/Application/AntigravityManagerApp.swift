@@ -32,7 +32,7 @@ struct AntigravityManagerApp: App {
             SettingsView(isStandaloneWindow: true)
                 .environment(store)
                 .preferredColorScheme(store.preferredColorScheme)
-                .frame(width: 680, height: 600)
+                .frame(minWidth: 680, idealWidth: 740, minHeight: 600, idealHeight: 660)
                 .task {
                     await store.bootstrapIfNeeded()
                 }
@@ -72,6 +72,11 @@ private struct AntigravityCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(store.isRefreshingAll)
+
+            Button(store.isAccountMasked ? "关闭账号隐私打码" : "开启账号隐私打码") {
+                store.toggleAccountMasking()
+            }
+            .keyboardShortcut("p", modifiers: [.command, .shift])
 
             Divider()
 

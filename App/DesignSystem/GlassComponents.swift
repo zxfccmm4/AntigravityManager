@@ -148,21 +148,30 @@ struct AccountMonogramView: View {
     let restricted: Bool
     var size: CGFloat = 30
     var isActive: Bool = false
+    var masked: Bool = false
 
     var body: some View {
         let initial = email.first.map { String($0).uppercased() } ?? "A"
 
         ZStack(alignment: .bottomTrailing) {
-            Text(initial)
-                .font(.system(size: size * 0.44, weight: .semibold, design: .rounded))
-                .foregroundStyle(restricted ? AppleTokens.critical : (isActive ? Color.accentColor : Color.primary))
-                .frame(width: size, height: size)
-                .background(
-                    restricted
-                        ? AppleTokens.critical.opacity(0.12)
-                        : (isActive ? Color.accentColor.opacity(0.12) : AppleTokens.elevatedSurface),
-                    in: Circle()
-                )
+            Group {
+                if masked {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                } else {
+                    Text(initial)
+                        .font(.system(size: size * 0.44, weight: .semibold, design: .rounded))
+                }
+            }
+            .foregroundStyle(restricted ? AppleTokens.critical : (isActive ? Color.accentColor : Color.primary))
+            .frame(width: size, height: size)
+            .background(
+                restricted
+                    ? AppleTokens.critical.opacity(0.12)
+                    : (isActive ? Color.accentColor.opacity(0.12) : AppleTokens.elevatedSurface),
+                in: Circle()
+            )
+            .contentTransition(.opacity)
 
             if isActive && !restricted {
                 Circle()
@@ -175,6 +184,104 @@ struct AccountMonogramView: View {
                     .offset(x: 1, y: 1)
             }
         }
+    }
+}
+
+// MARK: - Apple Tinted Squircle Feature Badge (Aligned with Tamio & macOS System Settings)
+
+struct AppleFeatureBadge: View {
+    let systemImage: String
+    let tint: Color
+    var size: CGFloat = 30
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let radius = size * 0.275
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(
+                tint.opacity(colorScheme == .dark ? 0.20 : 0.13),
+                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(tint.opacity(colorScheme == .dark ? 0.26 : 0.15), lineWidth: 0.6)
+            )
+    }
+}
+
+// MARK: - Native Grouped Section Card (Shared by Settings & About)
+
+struct SettingsGroupedSection<Content: View>: View {
+    var title: String?
+    var footer: String?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let title, !title.isEmpty {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+            }
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppleTokens.surfaceBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(AppleTokens.hairline, lineWidth: 0.75)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            if let footer, !footer.isEmpty {
+                Text(footer)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .lineSpacing(2)
+                    .padding(.horizontal, 6)
+            }
+        }
+    }
+}
+
+struct SettingsInteractiveRow<Content: View>: View {
+    var action: (() -> Void)?
+    @ViewBuilder let content: () -> Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        if let action {
+            Button(action: action) {
+                rowContent
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+        } else {
+            rowContent
+                .onHover { isHovered = $0 }
+        }
+    }
+
+    private var rowContent: some View {
+        content()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isHovered && action != nil ? AppleTokens.hoverSurface : Color.clear)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.12), value: isHovered)
     }
 }
 

@@ -13,6 +13,11 @@ struct AccountInspectorView: View {
     @State private var forceRestartOnSwitch: Bool = false
     @State private var deviceHistory: [DeviceProfileSnapshot] = []
     @State private var isDeleteAlertPresented = false
+    @State private var revealSensitiveLocally = false
+
+    private var effectiveMasked: Bool {
+        store.isAccountMasked && !revealSensitiveLocally
+    }
 
     private var account: Account? {
         store.account(by: accountId)
@@ -63,6 +68,7 @@ struct AccountInspectorView: View {
                         Text("仅从本应用独立目录移除此账号记录，不影响远程 Google 账号。")
                     }
                     .task(id: acc.id) {
+                        revealSensitiveLocally = false
                         tagsText = acc.tags.joined(separator: ", ")
                         priorityValue = Double(acc.priority)
                         forceRestartOnSwitch = store.config.forceRestartOnSwitch
@@ -80,32 +86,57 @@ struct AccountInspectorView: View {
     // MARK: - Header
 
     private func inspectorHeader(_ acc: Account) -> some View {
-        HStack(spacing: 9) {
+        let masked = effectiveMasked
+        let shownTitle = AccountPrivacyMask.maskDisplayTitle(for: acc, masked: masked)
+        let shownEmail = AccountPrivacyMask.maskEmail(acc.email, masked: masked)
+
+        return HStack(spacing: 9) {
             AccountMonogramView(
                 email: acc.email,
                 restricted: acc.isRestricted,
                 size: 30,
-                isActive: !store.activeHosts(for: acc).isEmpty
+                isActive: !store.activeHosts(for: acc).isEmpty,
+                masked: masked
             )
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(acc.displayTitle)
+                    Text(shownTitle)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     TierPillBadge(tier: acc.tier)
                 }
 
-                Text(acc.email)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
+                Group {
+                    if masked {
+                        Text(shownEmail)
+                    } else {
+                        Text(shownEmail)
+                            .textSelection(.enabled)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
             }
 
             Spacer(minLength: 4)
+
+            if store.isAccountMasked {
+                Button {
+                    withAnimation(.easeOut(duration: 0.14)) {
+                        revealSensitiveLocally.toggle()
+                    }
+                } label: {
+                    Image(systemName: revealSensitiveLocally ? "eye.fill" : "eye.slash")
+                        .foregroundStyle(revealSensitiveLocally ? Color.accentColor : Color.secondary)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.borderless)
+                .help(revealSensitiveLocally ? "重新隐藏此账号详情" : "临时明文查看此账号详情")
+            }
 
             Button {
                 Task { await store.refreshQuota(accountId: acc.id) }
@@ -334,14 +365,14 @@ struct AccountInspectorView: View {
             inspectorLabel("设备指纹隔离")
 
             if let fp = acc.deviceProfile {
+                let masked = effectiveMasked
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("machine: \(fp.machineId)")
-                    Text("device:  \(fp.devDeviceId)")
-                    Text("sqm:     \(fp.sqmId)")
+                    Text("machine: \(AccountPrivacyMask.maskIdentifier(fp.machineId, masked: masked))")
+                    Text("device:  \(AccountPrivacyMask.maskIdentifier(fp.devDeviceId, masked: masked))")
+                    Text("sqm:     \(AccountPrivacyMask.maskIdentifier(fp.sqmId, masked: masked))")
                 }
                 .font(.caption2.monospaced())
                 .foregroundStyle(.secondary)
-                .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(AppleTokens.elevatedSurface.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -376,8 +407,11 @@ struct AccountInspectorView: View {
             if !deviceHistory.isEmpty {
                 VStack(spacing: 5) {
                     ForEach(deviceHistory.prefix(3)) { snap in
+                        let devPreview = effectiveMasked
+                            ? AccountPrivacyMask.maskIdentifier(snap.profile.devDeviceId, masked: true)
+                            : "\(snap.profile.devDeviceId.prefix(10))…"
                         HStack {
-                            Text("\(snap.label) · \(snap.profile.devDeviceId.prefix(10))…")
+                            Text("\(snap.label) · \(devPreview)")
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)

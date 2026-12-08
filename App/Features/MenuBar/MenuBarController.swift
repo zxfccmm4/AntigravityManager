@@ -26,6 +26,7 @@ final class MenuBarController: NSObject {
         syncFromStore()
         withObservationTracking {
             _ = store.config.menuBarEnabled
+            _ = store.config.maskAccountInfo
             _ = store.isRefreshingAll
             _ = store.switchingHost
             _ = store.accounts
@@ -127,7 +128,7 @@ final class MenuBarController: NSObject {
             button.attributedTitle = makeMenuBarAttributedTitle("")
         }
 
-        let email = active?.email ?? "尚未绑定账号"
+        let email = store.displayEmail(active?.email) ?? "尚未绑定账号"
         let g5 = formatPct(gSnap.fiveHourPercent)
         let g7 = formatPct(gSnap.weeklyPercent)
         let c5 = formatPct(cSnap.fiveHourPercent)
@@ -258,7 +259,7 @@ final class MenuBarController: NSObject {
         let active = store.primaryActiveAccount
         let headerTitle = store.isSplitHostBound
             ? "多宿主分绑中 · \(store.runningHostsCount) 运行"
-            : "当前活跃 · \(active?.email ?? "未绑定账号")"
+            : "当前活跃 · \(store.displayEmail(active?.email) ?? "未绑定账号")"
         menu.addItem(.sectionHeader(title: headerTitle))
 
         let smartItem = NSMenuItem(title: "一键智能热切全部宿主", action: #selector(contextSmartSwitch), keyEquivalent: "")
@@ -266,7 +267,7 @@ final class MenuBarController: NSObject {
         smartItem.image = symbolTemplateImage("bolt.fill", pointSize: 13)
         smartItem.isEnabled = store.recommendation != nil && store.switchingHost == nil
         if let rec = store.recommendation {
-            smartItem.subtitle = "推荐 \(rec.account.displayTitle) · \(rec.reason)"
+            smartItem.subtitle = "推荐 \(store.displayTitle(for: rec.account)) · \(rec.reason)"
         }
         menu.addItem(smartItem)
 
@@ -286,7 +287,7 @@ final class MenuBarController: NSObject {
                 hostItem.image = smallIcon
             }
             let stateLabel = running ? "运行中" : (installed ? "已安装" : "未检测到")
-            hostItem.subtitle = status?.activeEmail.map { "\($0) · \(stateLabel)" } ?? stateLabel
+            hostItem.subtitle = store.displayEmail(status?.activeEmail).map { "\($0) · \(stateLabel)" } ?? stateLabel
             hostItem.isEnabled = installed && !healthy.isEmpty
 
             if installed && !healthy.isEmpty {
@@ -295,7 +296,7 @@ final class MenuBarController: NSObject {
                 for acc in healthy.prefix(12) {
                     let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
                     let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
-                    let accItem = NSMenuItem(title: acc.email, action: #selector(contextSwitchSingleHost(_:)), keyEquivalent: "")
+                    let accItem = NSMenuItem(title: store.displayEmail(acc.email), action: #selector(contextSwitchSingleHost(_:)), keyEquivalent: "")
                     accItem.target = self
                     accItem.representedObject = HostSwitchPayload(accountId: acc.id, host: host)
                     accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
@@ -318,7 +319,7 @@ final class MenuBarController: NSObject {
             for acc in healthy.prefix(10) {
                 let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
                 let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
-                let accItem = NSMenuItem(title: acc.email, action: #selector(contextSwitchAccount(_:)), keyEquivalent: "")
+                let accItem = NSMenuItem(title: store.displayEmail(acc.email), action: #selector(contextSwitchAccount(_:)), keyEquivalent: "")
                 accItem.target = self
                 accItem.representedObject = acc.id
                 accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
@@ -329,6 +330,12 @@ final class MenuBarController: NSObject {
         }
 
         menu.addItem(.separator())
+
+        let maskItem = NSMenuItem(title: "账号隐私打码", action: #selector(contextTogglePrivacyMask), keyEquivalent: "")
+        maskItem.target = self
+        maskItem.image = symbolTemplateImage(store.isAccountMasked ? "eye.slash.fill" : "eye", pointSize: 13)
+        maskItem.state = store.isAccountMasked ? .on : .off
+        menu.addItem(maskItem)
 
         let refreshItem = NSMenuItem(title: "刷新全部配额", action: #selector(contextRefresh), keyEquivalent: "r")
         refreshItem.target = self
@@ -369,6 +376,10 @@ final class MenuBarController: NSObject {
     @objc private func contextSwitchSingleHost(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? HostSwitchPayload else { return }
         Task { await store.switchAccount(id: payload.accountId, target: payload.host) }
+    }
+
+    @objc private func contextTogglePrivacyMask() {
+        store.toggleAccountMasking(showToast: false)
     }
 
     @objc private func contextRefresh() {

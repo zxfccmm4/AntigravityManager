@@ -463,4 +463,47 @@ final class AntigravityCoreTests: XCTestCase {
             XCTAssertEqual(err, .callbackCancelled)
         }
     }
+
+    func testAccountPrivacyMaskAndLegacyAppConfigDecoding() throws {
+        XCTAssertEqual(AccountPrivacyMask.maskEmail("steve.chou@gmail.com", masked: false), "steve.chou@gmail.com")
+        XCTAssertEqual(AccountPrivacyMask.maskEmail("steve.chou@gmail.com", masked: true), "st•••u@g•••.com")
+        XCTAssertEqual(AccountPrivacyMask.maskEmail("alex@company.io", masked: true), "a•••x@c•••.io")
+        XCTAssertEqual(AccountPrivacyMask.maskEmail("ab@x.co", masked: true), "a••@•.co")
+        XCTAssertEqual(AccountPrivacyMask.maskEmail("a@gmail.com", masked: true), "•@g•••.com")
+        XCTAssertEqual(AccountPrivacyMask.maskIdentifier("12345678-abcd-ef90", masked: true), "1234••••ef90")
+
+        let namedAccount = sampleAccount(email: "alice.work@gmail.com")
+        XCTAssertEqual(AccountPrivacyMask.maskDisplayTitle(for: namedAccount, masked: false), "Alice")
+        XCTAssertEqual(AccountPrivacyMask.maskDisplayTitle(for: namedAccount, masked: true), "A•••")
+
+        var unnamedAccount = namedAccount
+        unnamedAccount.name = nil
+        XCTAssertEqual(AccountPrivacyMask.maskDisplayTitle(for: unnamedAccount, masked: true), "al•••k")
+
+        // Ensure pre-maskAccountInfo config.json still decodes cleanly and preserves existing preferences.
+        let legacyJSON = """
+        {
+          "theme": "dark",
+          "quota_polling_enabled": false,
+          "quota_polling_interval_minutes": 30,
+          "startup_refresh": false,
+          "refresh_concurrency": 3,
+          "default_strategy": "tier-first",
+          "default_pool_preference": "claude",
+          "auto_switch_on_depleted": true,
+          "auto_switch_threshold_percent": 10,
+          "menu_bar_enabled": true,
+          "force_restart_on_switch": true,
+          "custom_paths": {}
+        }
+        """
+        let decoded = try JSONDecoder().decode(AppConfig.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decoded.theme, .dark)
+        XCTAssertFalse(decoded.quotaPollingEnabled)
+        XCTAssertEqual(decoded.quotaPollingIntervalMinutes, 30)
+        XCTAssertEqual(decoded.defaultStrategy, .tierFirst)
+        XCTAssertEqual(decoded.defaultPoolPreference, .claude)
+        XCTAssertTrue(decoded.forceRestartOnSwitch)
+        XCTAssertFalse(decoded.maskAccountInfo)
+    }
 }

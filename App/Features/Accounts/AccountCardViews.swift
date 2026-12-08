@@ -121,12 +121,16 @@ struct AccountTableRowView: View {
                     email: account.email,
                     restricted: account.isRestricted,
                     size: 28,
-                    isActive: isActive
+                    isActive: isActive,
+                    masked: store.isAccountMasked
                 )
 
                 VStack(alignment: .leading, spacing: 2) {
+                    let shownTitle = store.displayTitle(for: account)
+                    let shownEmail = store.displayEmail(account.email)
+
                     HStack(spacing: 6) {
-                        Text(account.displayTitle)
+                        Text(shownTitle)
                             .font(.callout.weight(isSelected || isActive ? .semibold : .medium))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -154,7 +158,7 @@ struct AccountTableRowView: View {
                             .foregroundStyle(AppleTokens.critical.opacity(0.9))
                             .lineLimit(1)
                     } else if account.displayTitle != account.email {
-                        Text(account.email)
+                        Text(shownEmail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -262,12 +266,16 @@ struct AccountGridCardView: View {
                         email: account.email,
                         restricted: account.isRestricted,
                         size: 32,
-                        isActive: isActive
+                        isActive: isActive,
+                        masked: store.isAccountMasked
                     )
 
                     VStack(alignment: .leading, spacing: 2) {
+                        let shownTitle = store.displayTitle(for: account)
+                        let shownEmail = store.displayEmail(account.email)
+
                         HStack(spacing: 6) {
-                            Text(account.displayTitle)
+                            Text(shownTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -283,7 +291,7 @@ struct AccountGridCardView: View {
                         }
 
                         if account.displayTitle != account.email {
-                            Text(account.email)
+                            Text(shownEmail)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -414,6 +422,14 @@ struct AccountContextMenuItems: View {
             Task { await store.probeBan(accountId: account.id) }
         } label: {
             Label("运行封禁探针", systemImage: "shield.lefthalf.filled")
+        }
+
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(account.email, forType: .string)
+            store.showToast("已复制邮箱地址", symbol: "doc.on.doc.fill", tone: .info)
+        } label: {
+            Label("复制邮箱地址", systemImage: "doc.on.doc")
         }
 
         Divider()

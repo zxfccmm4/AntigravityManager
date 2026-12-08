@@ -53,6 +53,18 @@ struct MainWindowView: View {
 
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
+                    store.toggleAccountMasking()
+                } label: {
+                    Label(
+                        store.isAccountMasked ? "显示账号信息" : "隐藏账号信息",
+                        systemImage: store.isAccountMasked ? "eye.slash.fill" : "eye"
+                    )
+                    .foregroundStyle(store.isAccountMasked ? Color.accentColor : Color.primary)
+                    .contentTransition(.symbolEffect(.replace))
+                }
+                .help(store.isAccountMasked ? "当前已开启账号隐私打码，点击显示完整账号 (⇧⌘P)" : "开启账号隐私打码，隐藏邮箱与昵称 (⇧⌘P)")
+
+                Button {
                     Task { await store.refreshAllQuotas() }
                 } label: {
                     Label("刷新配额", systemImage: "arrow.clockwise")
@@ -145,7 +157,7 @@ private struct ToolbarLiveStatusButton: View {
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                 } else if let active {
-                    Text(active.email)
+                    Text(store.displayEmail(active.email))
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -216,7 +228,7 @@ private struct GlobalHostDispatchPopover: View {
                                     .font(.callout.weight(.semibold))
                                 StatusDot(color: AppleTokens.hostTint(running: running, installed: installed), size: 5.5)
                             }
-                            Text(status?.activeEmail ?? (installed ? "未绑定账号" : "未检测到安装"))
+                            Text(store.displayEmail(status?.activeEmail) ?? (installed ? "未绑定账号" : "未检测到安装"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -235,7 +247,7 @@ private struct GlobalHostDispatchPopover: View {
                                     Divider()
                                 }
                                 ForEach(store.healthyAccountsSorted.prefix(10)) { acc in
-                                    Button(acc.email) {
+                                    Button(store.displayEmail(acc.email)) {
                                         onDismiss()
                                         Task { await store.switchAccount(id: acc.id, target: host) }
                                     }
@@ -258,7 +270,7 @@ private struct GlobalHostDispatchPopover: View {
                     onDismiss()
                     Task { await store.smartSwitch(target: .all) }
                 } label: {
-                    Label("全部宿主热切至 \(rec.account.displayTitle)", systemImage: "bolt.fill")
+                    Label("全部宿主热切至 \(store.displayTitle(for: rec.account))", systemImage: "bolt.fill")
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity)

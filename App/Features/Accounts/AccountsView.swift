@@ -291,6 +291,21 @@ struct AccountsView: View {
             .controlSize(.small)
             .fixedSize()
 
+            Button {
+                store.toggleAccountMasking()
+            } label: {
+                Label(
+                    store.isAccountMasked ? "已打码" : "打码",
+                    systemImage: store.isAccountMasked ? "eye.slash.fill" : "eye"
+                )
+                .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.bordered)
+            .tint(store.isAccountMasked ? Color.accentColor : nil)
+            .controlSize(.small)
+            .fixedSize()
+            .help(store.isAccountMasked ? "点击取消账号隐私打码 (⇧⌘P)" : "隐藏邮箱、昵称与设备指纹 (⇧⌘P)")
+
             Picker("", selection: $displayMode) {
                 Image(systemName: "list.bullet").tag(DisplayMode.list)
                 Image(systemName: "square.grid.2x2").tag(DisplayMode.grid)

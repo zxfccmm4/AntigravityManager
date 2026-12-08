@@ -89,7 +89,7 @@ private struct SidebarHostRow: View {
                         StatusDot(color: dotColor, size: 6)
                     }
 
-                    Text(status?.activeEmail ?? (installed ? "未绑定" : "未安装"))
+                    Text(store.displayEmail(status?.activeEmail) ?? (installed ? "未绑定" : "未安装"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -142,7 +142,7 @@ struct HostQuickSwitchPopover: View {
                     onDismiss()
                     Task { await store.smartSwitch(target: host) }
                 } label: {
-                    Label("智能推荐：\(rec.account.displayTitle)", systemImage: "bolt.fill")
+                    Label("智能推荐：\(store.displayTitle(for: rec.account))", systemImage: "bolt.fill")
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity)
@@ -169,7 +169,7 @@ struct HostQuickSwitchPopover: View {
                                     .font(.system(size: 13))
                                     .foregroundStyle(isBound ? Color.accentColor : Color.secondary.opacity(0.4))
                                 VStack(alignment: .leading, spacing: 1.5) {
-                                    Text(acc.email)
+                                    Text(store.displayEmail(acc.email))
                                         .font(.callout.weight(isBound ? .semibold : .regular))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)

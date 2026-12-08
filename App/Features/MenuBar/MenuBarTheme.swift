@@ -293,19 +293,11 @@ enum QuotaHealthLevel: Equatable {
     }
 }
 
-// MARK: - Email Privacy Masking (ClaudeBar PrivacyEye Style)
+// MARK: - Email Privacy Masking (Delegates to Unified AccountPrivacyMask)
 
 enum MenuBarEmailMask {
     static func format(_ email: String, masked: Bool) -> String {
-        guard masked else { return email }
-        let parts = email.split(separator: "@", maxSplits: 1)
-        guard parts.count == 2 else {
-            return email.prefix(2) + "•••"
-        }
-        let local = parts[0]
-        let domain = parts[1]
-        let head = local.prefix(min(2, local.count))
-        return "\(head)•••@\(domain)"
+        AccountPrivacyMask.maskEmail(email, masked: masked)
     }
 }
 

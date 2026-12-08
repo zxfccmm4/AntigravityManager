@@ -148,6 +148,40 @@ final class AppStore {
         }
     }
 
+    // MARK: - Account Privacy Masking
+
+    var isAccountMasked: Bool {
+        config.maskAccountInfo
+    }
+
+    func toggleAccountMasking(showToast feedback: Bool = true) {
+        let nextValue = !config.maskAccountInfo
+        updateConfig { $0.maskAccountInfo = nextValue }
+        if feedback {
+            showToast(
+                nextValue ? "已开启账号隐私打码" : "已关闭账号隐私打码",
+                symbol: nextValue ? "eye.slash.fill" : "eye.fill",
+                tone: .info
+            )
+        }
+    }
+
+    func displayEmail(_ email: String) -> String {
+        AccountPrivacyMask.maskEmail(email, masked: config.maskAccountInfo)
+    }
+
+    func displayEmail(_ email: String?) -> String? {
+        email.map { AccountPrivacyMask.maskEmail($0, masked: config.maskAccountInfo) }
+    }
+
+    func displayTitle(for account: Account) -> String {
+        AccountPrivacyMask.maskDisplayTitle(for: account, masked: config.maskAccountInfo)
+    }
+
+    func displayIdentifier(_ identifier: String) -> String {
+        AccountPrivacyMask.maskIdentifier(identifier, masked: config.maskAccountInfo)
+    }
+
     func activeHosts(for account: Account) -> [TargetHost] {
         activeHostsCache[account.id] ?? []
     }
@@ -175,6 +209,10 @@ final class AppStore {
         hasBootstrapped = true
 
         config = await services.accountService.loadConfig()
+        if !config.maskAccountInfo && UserDefaults.standard.bool(forKey: "menubar.hideAccountEmail") {
+            UserDefaults.standard.removeObject(forKey: "menubar.hideAccountEmail")
+            updateConfig { $0.maskAccountInfo = true }
+        }
         await reloadLocalState()
         await refreshTodayTelemetry()
         restartPollingLoop()
@@ -260,7 +298,7 @@ final class AppStore {
             tags: tags
         )
         await reloadLocalState()
-        showToast("已添加账号 \(saved.email)")
+        showToast("已添加账号 \(displayEmail(saved.email))")
         return saved
     }
 
@@ -277,7 +315,7 @@ final class AppStore {
             tags: tags
         )
         await reloadLocalState()
-        showToast("已添加账号 \(saved.email)")
+        showToast("已添加账号 \(displayEmail(saved.email))")
         return saved
     }
 
@@ -310,7 +348,7 @@ final class AppStore {
         do {
             let acc = try await services.accountService.unblockAccount(id: id)
             await reloadLocalState()
-            showToast("已解除 \(acc.email) 的锁定状态", symbol: "lock.open.fill", tone: .success)
+            showToast("已解除 \(displayEmail(acc.email)) 的锁定状态", symbol: "lock.open.fill", tone: .success)
         } catch {
             showToast("解除锁定失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
         }
@@ -320,7 +358,7 @@ final class AppStore {
         do {
             let acc = try await services.accountService.setAccountDisabled(id: id, disabled: disabled, reason: reason)
             await reloadLocalState()
-            showToast(disabled ? "已禁用 \(acc.email)" : "已启用 \(acc.email)", symbol: disabled ? "pause.circle.fill" : "checkmark.circle.fill", tone: .info)
+            showToast(disabled ? "已禁用 \(displayEmail(acc.email))" : "已启用 \(displayEmail(acc.email))", symbol: disabled ? "pause.circle.fill" : "checkmark.circle.fill", tone: .info)
         } catch {
             showToast("操作失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
         }
@@ -340,7 +378,7 @@ final class AppStore {
             if let warning = outcome.transientWarning {
                 showToast(warning, symbol: "exclamationmark.triangle.fill", tone: .warning)
             } else {
-                showToast("已刷新 \(outcome.account.email) 配额")
+                showToast("已刷新 \(displayEmail(outcome.account.email)) 配额")
             }
         } catch {
             showToast("刷新失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
@@ -369,11 +407,11 @@ final class AppStore {
             await reloadLocalState()
             switch outcome {
             case .banned(let info):
-                showToast("\(acc.email) 检测到上游封禁（\(info.code)）", symbol: "exclamationmark.shield.fill", tone: .error)
+                showToast("\(displayEmail(acc.email)) 检测到上游封禁（\(info.code)）", symbol: "exclamationmark.shield.fill", tone: .error)
             case .notBanned:
-                showToast("\(acc.email) 数据面探针正常，未被封禁", symbol: "checkmark.shield.fill", tone: .success)
+                showToast("\(displayEmail(acc.email)) 数据面探针正常，未被封禁", symbol: "checkmark.shield.fill", tone: .success)
             case .unknown:
-                showToast("\(acc.email) 探针返回不确定状态，保持原状", symbol: "questionmark.circle.fill", tone: .warning)
+                showToast("\(displayEmail(acc.email)) 探针返回不确定状态，保持原状", symbol: "questionmark.circle.fill", tone: .warning)
             }
         } catch {
             showToast("探针失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
@@ -389,7 +427,7 @@ final class AppStore {
         do {
             let acc = try await services.switchService.switchAccount(id: id, target: target, forceRestart: forceRestart)
             await reloadLocalState()
-            showToast("已将 \(target.fullTitle) 切换至 \(acc.email)", symbol: "bolt.fill", tone: .success)
+            showToast("已将 \(target.fullTitle) 切换至 \(displayEmail(acc.email))", symbol: "bolt.fill", tone: .success)
         } catch {
             showToast("切号失败：\(error.localizedDescription)", symbol: "exclamationmark.triangle.fill", tone: .error)
         }

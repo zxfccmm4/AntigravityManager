@@ -127,6 +127,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
     public var autoSwitchThresholdPercent: Int
     public var menuBarEnabled: Bool
     public var forceRestartOnSwitch: Bool
+    public var maskAccountInfo: Bool
     public var customPaths: CustomHostPaths
 
     enum CodingKeys: String, CodingKey {
@@ -141,6 +142,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         case autoSwitchThresholdPercent = "auto_switch_threshold_percent"
         case menuBarEnabled = "menu_bar_enabled"
         case forceRestartOnSwitch = "force_restart_on_switch"
+        case maskAccountInfo = "mask_account_info"
         case customPaths = "custom_paths"
     }
 
@@ -156,6 +158,7 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         autoSwitchThresholdPercent: Int = 5,
         menuBarEnabled: Bool = true,
         forceRestartOnSwitch: Bool = false,
+        maskAccountInfo: Bool = false,
         customPaths: CustomHostPaths = CustomHostPaths()
     ) {
         self.theme = theme
@@ -169,6 +172,40 @@ public struct AppConfig: Codable, Equatable, Hashable, Sendable {
         self.autoSwitchThresholdPercent = max(0, min(autoSwitchThresholdPercent, 50))
         self.menuBarEnabled = menuBarEnabled
         self.forceRestartOnSwitch = forceRestartOnSwitch
+        self.maskAccountInfo = maskAccountInfo
         self.customPaths = customPaths
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let theme = try c.decodeIfPresent(AppThemeMode.self, forKey: .theme) ?? .system
+        let quotaPollingEnabled = try c.decodeIfPresent(Bool.self, forKey: .quotaPollingEnabled) ?? true
+        let quotaPollingIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .quotaPollingIntervalMinutes) ?? 10
+        let startupRefresh = try c.decodeIfPresent(Bool.self, forKey: .startupRefresh) ?? true
+        let refreshConcurrency = try c.decodeIfPresent(Int.self, forKey: .refreshConcurrency) ?? 5
+        let defaultStrategy = try c.decodeIfPresent(SwitchStrategy.self, forKey: .defaultStrategy) ?? .maxQuota
+        let defaultPoolPreference = try c.decodeIfPresent(ModelPoolPreference.self, forKey: .defaultPoolPreference) ?? .balanced
+        let autoSwitchOnDepleted = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchOnDepleted) ?? false
+        let autoSwitchThresholdPercent = try c.decodeIfPresent(Int.self, forKey: .autoSwitchThresholdPercent) ?? 5
+        let menuBarEnabled = try c.decodeIfPresent(Bool.self, forKey: .menuBarEnabled) ?? true
+        let forceRestartOnSwitch = try c.decodeIfPresent(Bool.self, forKey: .forceRestartOnSwitch) ?? false
+        let maskAccountInfo = try c.decodeIfPresent(Bool.self, forKey: .maskAccountInfo) ?? false
+        let customPaths = try c.decodeIfPresent(CustomHostPaths.self, forKey: .customPaths) ?? CustomHostPaths()
+
+        self.init(
+            theme: theme,
+            quotaPollingEnabled: quotaPollingEnabled,
+            quotaPollingIntervalMinutes: quotaPollingIntervalMinutes,
+            startupRefresh: startupRefresh,
+            refreshConcurrency: refreshConcurrency,
+            defaultStrategy: defaultStrategy,
+            defaultPoolPreference: defaultPoolPreference,
+            autoSwitchOnDepleted: autoSwitchOnDepleted,
+            autoSwitchThresholdPercent: autoSwitchThresholdPercent,
+            menuBarEnabled: menuBarEnabled,
+            forceRestartOnSwitch: forceRestartOnSwitch,
+            maskAccountInfo: maskAccountInfo,
+            customPaths: customPaths
+        )
     }
 }
