@@ -1,135 +1,163 @@
+<div align="center">
+
+<img src="./App/Assets.xcassets/HostIconApp.imageset/HostIconApp@2x.png" width="104" height="104" alt="Antigravity Manager App Icon" />
+
 # Antigravity Manager
 
-> 纯原生 **macOS 26 (SwiftUI + Swift 6)** 多账号配额监控、四宿主无感热切与本地零代理遥测工作台。
+**Native macOS 26 Multi-Account Quota Cockpit, Four-Host Hot Switcher & Zero-Proxy Telemetry Hub**
 
-[![Platform](https://img.shields.io/badge/macOS-26.0%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
-[![Swift](https://img.shields.io/badge/Swift-6.2%20Strict%20Concurrency-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
-[![Dependencies](https://img.shields.io/badge/Third--Party%20Deps-0-22C55E)](#架构设计)
-[![Version](https://img.shields.io/badge/Version-2.2.0-2563EB)](./CHANGELOG.md)
+<p>
+  <strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-参考开源项目 [`lbjlaq/Antigravity-Manager`](https://github.com/lbjlaq/Antigravity-Manager) 的核心协议与思路，使用 **100% 原生 SwiftUI、AppKit 与 Swift 6 严格并发** 完整重构的 macOS 桌面应用。**零第三方依赖**，直接面向 Apple Silicon / macOS 26 原生构建，遵循 Apple macOS 26 人机界面规范（HIG），提供主窗口工作台与常驻菜单栏控制中心。
+<p>
+  <a href="https://github.com/zxfccmm4/AntigravityManager/releases/latest"><img src="https://img.shields.io/github/v/release/zxfccmm4/AntigravityManager?style=flat-square&color=007AFF&label=Release" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Platform-macOS%2026.0%2B%20%7C%20Apple%20Silicon-1C1C1E?style=flat-square" alt="Platform" />
+  <img src="https://img.shields.io/badge/Swift-6.2%20Strict%20Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
+  <img src="https://img.shields.io/badge/Third--Party%20Deps-0-34C759?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/License-MIT-34C759?style=flat-square" alt="MIT License" />
+</p>
 
----
+<p>
+  <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
+  <a href="#supported-hosts">Supported Hosts</a> &nbsp;·&nbsp;
+  <a href="#keyboard-shortcuts">Shortcuts</a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
+  <a href="./CHANGELOG.md">Changelog</a>
+</p>
 
-## 核心特性
-
-- **原生 Apple macOS 26 界面**：基于 `NavigationSplitView`、系统语义色与原生控件（`.borderedProminent` / `.bordered` / 分段 `Picker` / Liquid Glass 工具栏与轻提示），原生适配浅色、深色、高对比度与自定义系统强调色，滚动区零实时模糊叠加。
-- **总览控制台（Overview）**：顶部工具栏居中实时状态胶囊（自动识别多宿主分绑并支持按宿主快捷调度）与一键账号隐私打码按钮、无边框四列等宽 KPI 指标带（内置动态配额圆环与 24h 迷你波形图）、当前主力账号 Gemini / Claude 5h & 7d 双轨读数、6 种 `Smart Pick` 调度策略与本地四宿主实况槽位。
-- **账号工作台（Master-Detail + 行内宿主直切）**：
-  - 支持**高密度列表**与**精简卡片网格**切换，单击行在右侧原位展开 `AccountInspectorView`（查看分模型配额明细、编辑优先级 `P1–P100` 与标签、管理硬件指纹隔离及回滚、运行封禁探针，并支持隐私打码下对单账号临时明文查看），不跳离列表上下文。
-  - 每行右侧嵌入 `App` / `IDE` / `ACP` / `CLI` 四枚真实 macOS 应用图标，单击即可对单一宿主完成无感热切并触发触感反馈；受限/封禁账号与未安装宿主自动拦截并提示。
-  - 完整键盘效率支持（见下方快捷键表），在 `960×640` 窄窗展开检查器时自动折叠侧栏并在关闭后恢复。
-- **全局账号隐私打码（`⇧⌘P`）**：主窗口、侧边栏、账号工作台、检查器设备指纹、Toast 通知与菜单栏浮窗/右键菜单统一联动打码，录屏或截图时一键隐藏邮箱与昵称。
-- **原生菜单栏控制中心（Menu Bar）**：
-  - 状态栏动态渲染 Retina 纯单色模板图标（品牌标记 + Gemini / Claude 上下双微轨 + `12pt` 等宽百分比），自动随壁纸与暗黑模式自适应。
-  - **左键**打开参考 ClaudeBar 重构的无尖角悬浮毛玻璃面板 `MenuBarPanel`（400pt 宽，自适应深浅色、统一宿主与遥测单行胶囊导航 `⌘0–⌘5`、全局同步的活跃账号隐私打码与一键热切、2×2 Bento 配额卡、单滚快切列表与带波浪入场动效的 24h 金色遥测图）；**右键**展开原生 `NSMenu`（含 `sectionHeader`、两行 `subtitle` 配额摘要、隐私打码开关及「按宿主切换」四宿主二级子菜单）。
-- **四宿主零代理无感热切**：原生实现 Protobuf Wire 编解码、SQLite (`state.vscdb`) 事务写入与 macOS Keychain（`security -i` stdin 管道）同步；`HostSwitchService` actor 优先重启 `language_server` 子进程实现不重启 IDE 热切，并保留完整重启选项。
-- **Google OAuth 2.0 多方式接入**：支持 `NWListener` 本地临时端口自动回调登录、手动粘贴回调 URL/授权码、直接导入 Refresh Token，兼容标准个人版与企业 GCP / Vertex 客户端配置。
-- **本地零代理动画遥测与 Retina 海报导出**：只读解析本地会话日志，提供今日 / 7 天 / 30 天维度、支持**柱状图 / 平滑趋势曲线 / 缓存堆叠**三模切换的 24 小时交互动画图、**Token 结构环形图**、**近期生成速率与缓存波动曲线**、模型/工具/工作区/实时流水四维分析，并内置 4 套主题（浅色精密 / 深邃黑曜 / 石墨灰岩 / 午夜石板）一键导出 `1280×720@2x`（`2560×1440`）Retina PNG 海报。
-- **设置、系统诊断与关于**：采用统一 Apple 彩色圆角方徽章分组表单，涵盖外观主题、全局账号隐私打码（含实时预览）、后台轮询与默认智能切号策略、四宿主路径覆盖、便携式 JSON 导入/导出（兼容原版备份）、带顶部健康汇总卡的 Doctor 诊断探针以及参考 Tamio 打造的交互式「关于」页（含更新日志、核心能力详情、隐私承诺、MIT 许可与一键复制环境诊断摘要）。
+</div>
 
 ---
 
-## 快捷键一览
+Antigravity Manager is a **100% native SwiftUI, AppKit, and Swift 6** desktop workspace built for **macOS 26+** with **zero third-party dependencies** — combining real-time Gemini & Claude 5h/7d dual-pool quota monitoring, hot-switching across four local hosts, global one-click privacy masking (`⇧⌘P`), a ClaudeBar-inspired floating Menu Bar control center, and zero-proxy animated local telemetry with 2x Retina poster export.
 
-### 全局快捷键
-
-| 快捷键 | 功能 |
-| :--- | :--- |
-| `⌘1` / `⌘2` / `⌘3` / `⌘4` | 切换 概览 / 账号 / 遥测 / 设置与诊断 |
-| `⇧⌘S` | 一键智能热切全部宿主 |
-| `⇧⌘P` | 开关全局账号隐私打码 |
-| `⌘R` | 刷新全部账号配额与宿主状态 |
-| `⌘N` | 添加 Google 账号 |
-| `⌘,` | 打开独立设置窗口 |
-
-### 账号工作台快捷键
-
-| 快捷键 | 功能 |
-| :--- | :--- |
-| `↑` / `↓` | 移动焦点行（检查器已打开时同步切换检视对象） |
-| `Space` / `↩` | 开关 / 展开当前账号的右侧检查器 |
-| `⌥1` / `⌥2` / `⌥3` / `⌥4` | 将当前焦点账号分别热切至 `App` / `IDE` / `ACP` / `CLI` |
-| `⌥0` | 将当前焦点账号热切至全部宿主 |
-| `⌥R` | 刷新当前焦点账号配额 |
-| `Esc` | 收起检查器（已收起时重置筛选条件） |
+> [!NOTE]
+> **Upstream Inspiration**: Inspired by the core protocol parsing and dual-pool quota model of **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)**, completely rewritten from scratch in native Swift 6 (`complete` strict concurrency) and macOS 26 Apple HIG with isolated local credential storage (`~/.antigravity_manager_swift/`, `0700 / 0600`).
 
 ---
 
-## 支持的本地宿主
+## Supported Hosts
 
-| 宿主 | 目标应用 / 运行时 | 注入方式 |
+| Host | Target Application / Runtime | Credential Injection | Hot-Switch & Isolation |
+| :--- | :--- | :--- | :--- |
+| **App** | Antigravity Desktop | `state.vscdb` (atomic SQLite + Protobuf) | Restarts `language_server` past 2.x cooldown (clean restart fallback) · Device fingerprint isolation |
+| **IDE** | Antigravity IDE | `state.vscdb` (atomic SQLite + Protobuf) | Preserves active IDE workspace on hot-switch · Device fingerprint isolation |
+| **ACP** | VS Code / Cursor ACP Plugin | Local auth config sync | Instant credential update without restarting the editor |
+| **CLI** | `agy` CLI | macOS Keychain (`security -i` stdin pipe) | Immediate CLI session switch with zero shell history exposure |
+
+---
+
+## Highlights
+
+### 1. Overview Cockpit, Animated Gauges & Smart Pick
+- **Live Toolbar Capsule & Split-Host Awareness**: Centered Liquid Glass toolbar pill shows live running state, active account, and Gemini/Claude percentages, automatically detects split-host bindings across `App / IDE / ACP / CLI`, and opens an inline per-host quick-dispatch popover.
+- **Animated Hairline KPI Strip**: Four-column monospaced KPI band featuring animated circular quota rings (`Healthy Accounts`, `Gemini Avg`, `Claude Avg`) and a live animated 24-hour wave sparkline (`Today Tokens`).
+- **Dual-Track Readouts, 6 Smart Pick Strategies & 5h Low-Quota Guard**: Displays 5h and 7d remaining windows with countdown timers and recommends optimal candidates using **Max Quota**, **Expiring Soon**, **Tier First**, **Balanced LRU**, **Custom Priority**, or **Random** combined with `Balanced / Claude / Gemini` pool preference. Automatically monitors bound accounts' **Gemini 5h** and **Claude 5h** quotas against a configurable threshold (default `2%`, customizable `1%–50%`): when breached, the Menu Bar panel pops open automatically with an inline confirmation card and optional countdown auto-switch (`5–30s`, cancellable before switching).
+
+### 2. Accounts Master-Detail Workbench & Global Privacy Masking (`⇧⌘P`)
+- **High-Density List & Card Grid + Docked Inspector**: Switch smoothly between tabular list and card grid views. Clicking any row opens the right-hand `AccountInspectorView` in place (auto-collapsing the sidebar on narrow `960×640` windows) to inspect per-model quotas, tune `P1–P100` priority and tags, generate/rollback isolated hardware fingerprints, or run data-plane ban probes.
+- **Inline 4-Host Relay Switching**: Every row embeds crisp real macOS app icons for `App`, `IDE`, `ACP`, and `CLI` — click any icon (or press `⌥1–⌥4` / `⌥0`) to hot-switch a single host with haptic feedback while automatically guarding restricted accounts and uninstalled hosts.
+- **Unified Global Privacy Masking (`⇧⌘P`)**: Toggle masking from the toolbar, Accounts bar, Menu Bar panel, Settings, or `⇧⌘P` to hide account emails, display names, avatar initials, and hardware fingerprint IDs consistently across the main window, sidebar, dispatch menus, toasts, and Menu Bar. The inspector supports per-account temporary reveal without unmasking the rest of the screen.
+
+### 3. ClaudeBar-Inspired Menu Bar Control Center
+- **Retina Monochrome Status Bar Icon**: Dynamically renders a template brand mark paired with stacked Gemini/Claude micro-gauge bars and a `12pt` monospaced percentage that adapts natively to macOS Light/Dark wallpaper vibrancy.
+- **Borderless Floating Glass Panel (Left Click)**: `400pt`-wide adaptive `MenuBarPanel` with a unified host + telemetry pill strip (`⌘0–⌘5`), synced privacy-masked active account banner with one-click Smart Switch, automatic **5h low-quota pop-out alert card** (with live countdown progress bar & one-click confirm/cancel), 2×2 Bento quota cards, single-scroll quick-switch list, and an animated 24h golden telemetry chart.
+- **Native Layered `NSMenu` (Right Click)**: Features `sectionHeader` dividers, two-line quota subtitles, a privacy masking toggle, and per-host switching submenus.
+
+### 4. Zero-Proxy Animated Telemetry & 2x Retina Posters
+- **Read-Only Local Log Analytics**: Inspects local conversation logs directly with **no local HTTP proxy and zero network interception** across `Today`, `7 Days`, `30 Days`, and `All Time`.
+- **Interactive Animated Charts**:
+  - **24-Hour 3-Mode Chart**: Switch smoothly between **Staggered Wave Bars** (peak beacon + floating hover callout), **Smooth Bezier Area Curve** (animated stroke draw-in + continuous hover scrubber), and **Cache vs. Fresh Stacked Bars**.
+  - **Token Composition Donut & Throughput Curve**: Animated multi-segment donut ring (`Cache`, `Input`, `Output`, `Thinking`) with hover expansion and rolling center metrics, paired with a recent-turns **TPS / Cache Hit** spline curve with average benchmark line.
+- **4-Theme Retina Poster Export**: One-click export (`Daylight`, `Obsidian`, `Graphite`, `Midnight`) to clipboard and PNG at `1280×720@2x` (`2560×1440`).
+
+### 5. Google OAuth 2.0, Settings, Doctor & Tamio-Style About
+- **Multi-Mode OAuth & Portable Backups**: Built-in `Network.framework` ephemeral loopback callback server for one-click browser OAuth, plus manual redirect URL/code and direct Refresh Token import (supporting standard personal and enterprise GCP/Vertex profiles). Portable JSON backup import/export stays compatible with upstream `Antigravity-Manager` backups.
+- **Polished Settings & System Doctor**: Grouped Apple HIG sections with uniform `30pt` tinted `AppleFeatureBadge` squircle icons, live privacy mask preview, polling interval & default Smart Pick configuration, **5h low-quota threshold (`1%–50%`), countdown auto-switch & one-click alert preview**, custom host path overrides (including `agy` CLI), and a Doctor tab with a top health summary banner and one-click report copy.
+- **Interactive About Screen**: Modeled after Tamio's Apple-native About screen with an ambient-glow interactive App Icon, copyable version capsule, What's New sheet, live 4-host runtime matrix, expandable Core Capabilities, Privacy Commitments, MIT License sheet, and interactive footer.
+
+---
+
+## Keyboard Shortcuts
+
+| Scope | Shortcut | Action |
+| :--- | :---: | :--- |
+| **Global** | `⌘1` / `⌘2` / `⌘3` / `⌘4` | Switch between Overview / Accounts / Telemetry / Settings |
+| **Global** | `⇧⌘S` | One-click Smart Switch across all hosts |
+| **Global** | `⇧⌘P` | Toggle Global Account Privacy Masking |
+| **Global** | `⌘R` / `⌘N` / `⌘,` | Refresh all quotas / Add Google account / Open Settings |
+| **Accounts** | `↑` / `↓` / `Space` / `↩` / `Esc` | Navigate rows / Toggle inspector / Collapse inspector or clear filter |
+| **Accounts** | `⌥1–⌥4` / `⌥0` / `⌥R` | Hot-switch focused account to `App` / `IDE` / `ACP` / `CLI` / `All` / Refresh |
+| **Menu Bar** | `⌘0–⌘5` | Switch panel tabs (`All` / `App` / `IDE` / `ACP` / `CLI` / `Telemetry`) |
+
+---
+
+## Install
+
+Prebuilt Apple Silicon disk images are published on **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**:
+
+| Platform | Package | Installation |
 | :--- | :--- | :--- |
-| **App** | Antigravity 桌面端 | `state.vscdb` (SQLite + Protobuf) + 设备指纹隔离 |
-| **IDE** | Antigravity IDE | `state.vscdb` (SQLite + Protobuf) + 设备指纹隔离 |
-| **ACP** | VS Code / Cursor ACP 插件 | 本地认证配置同步 |
-| **CLI** | `agy` 命令行工具 | macOS Keychain (`security -i` stdin 管道) |
+| **macOS 26.0+ (`arm64`)** | `AntigravityManager-<tag>-arm64.dmg` | Open the DMG and drag `AntigravityManager.app` into `/Applications`. |
+
+> [!TIP]
+> Releases are signed ad hoc. On first launch, right-click `AntigravityManager.app` → **Open**, or clear the quarantine flag in Terminal:
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/AntigravityManager.app
+> ```
 
 ---
 
-## 架构设计
+## Build from Source
 
-核心算法与系统副作用通过本地 SwiftPM 包严格拆分为三层，全部开启 **Swift 6 Strict Concurrency (`complete`)**，无 `@unchecked Sendable`、无 `NSLock`、无阻塞主线程调用：
+Requires **macOS 26.0+**, **Xcode 26+** (`Swift 6.2`), and optionally **XcodeGen** (`brew install xcodegen`).
 
-```text
-AntigravityManager/
-├── project.yml                           # XcodeGen 工程声明（单一原生 macOS 26 Target）
-├── Packages/AntigravityCore/             # SwiftPM 三层核心库（swift-tools-version: 6.2，零第三方依赖）
-│   ├── Sources/AntigravityDomain/        # 纯值模型与确定性算法（Protobuf / SmartPick / 配额聚合 / 遥测解析）
-│   ├── Sources/AntigravityInfra/         # actor 存储与遥测缓存 · 异步 Process · SQLite · OAuth / Quota 客户端
-│   ├── Sources/AntigravityCore/          # AccountService · QuotaService · HostSwitchService · TelemetryService
-│   └── Tests/AntigravityCoreTests/       # 核心协议、异步热切与 OAuth 取消单元测试
-├── App/
-│   ├── Application/                      # AntigravityManagerApp · MacAppDelegate · AppStore (@Observable) · MainWindowView
-│   ├── DesignSystem/                     # Apple macOS 26 语义 Token · 原生表面与双轨进度组件 · 真实宿主图标缓存
-│   ├── Features/
-│   │   ├── Sidebar/                      # 原生侧边栏与宿主快捷调度 Popover
-│   │   ├── Dashboard/                    # 总览发丝线 KPI · 双轨焦点 · Smart Pick · 四宿主槽位
-│   │   ├── Accounts/                     # Master-Detail 列表/网格 · 原位检查器 · OAuth 接入 Sheet
-│   │   ├── Telemetry/                    # 24h 峰值柱图 · 四维明细 · 2x Retina 海报导出器
-│   │   ├── Settings/                     # 通用设置 · 系统诊断 (Doctor) · 关于页
-│   │   └── MenuBar/                      # NSStatusItem 复合模板图标 · 无尖角悬浮面板 MenuBarPanel · Bento 配额卡 · 原生右键菜单
-│   └── Assets.xcassets/                  # AppIcon · 菜单栏模板图标 · 四宿主与模型池 Retina 图标
-└── scripts/
-    ├── run.sh                            # 生成工程、编译 Debug 并启动
-    └── package-dmg.sh                    # 编译 Release、校验签名、生成 Retina 背景并打包验证 DMG
-```
+```sh
+git clone https://github.com/zxfccmm4/AntigravityManager.git
+cd AntigravityManager
 
----
+# 1. Run Swift 6 core unit tests
+swift test --package-path Packages/AntigravityCore
 
-## 数据存储与隐私安全
-
-- **完全独立目录**：所有本地数据保存在 `~/.antigravity_manager_swift/`，目录权限 `0700`，凭据与配置文件采用 `0600` 原子替换落盘，与原版 `~/.antigravity_tools/` 互不干扰。
-- **零代理与本地遥测**：不启动任何本地 HTTP 代理、不劫持系统网络流量；遥测仅以只读方式解析本机既有会话日志。
-- **备份兼容**：内置便携式 JSON 导入/导出，兼容原版 `Antigravity-Manager` 备份格式。
-
----
-
-## 环境要求与构建
-
-### 环境要求
-
-- **macOS 26.0+**（推荐 Apple Silicon `arm64`）
-- **Xcode 26+**（支持 Swift 6.2 与 macOS 26 SDK）
-- **XcodeGen**（`brew install xcodegen`，可选；仓库已包含最新生成的 `.xcodeproj`）
-
-### 常用命令
-
-```bash
-# 1. 运行 Swift 6 核心单元测试
-cd Packages/AntigravityCore && swift test
-
-# 2. 一键生成工程、编译 Debug 并启动应用
+# 2. Generate project, build Debug, and launch
 ./scripts/run.sh
 
-# 3. 编译 Release、校验代码签名并打包 DMG（输出至 dist/）
+# 3. Build Release, verify signature, and package Retina DMG into dist/
 ./scripts/package-dmg.sh
 ```
 
-> 若从 GitHub Releases 下载 Ad-hoc 签名的 `.dmg`，首次打开时若系统提示无法验证开发者，可在 **系统设置 → 隐私与安全性** 中点击「仍要打开」，或执行 `xattr -cr /Applications/AntigravityManager.app` 后启动。
+After editing `project.yml` or adding source files, run `xcodegen generate` to update `AntigravityManager.xcodeproj`.
+
+<details>
+<summary><strong>Repository Layout & Local Privacy Storage</strong></summary>
+
+| Path | Description |
+| :--- | :--- |
+| `project.yml` | XcodeGen specification targeting native macOS 26 (`SWIFT_STRICT_CONCURRENCY: complete`) |
+| `Packages/AntigravityCore` | Three-layer SwiftPM core (`AntigravityDomain`, `AntigravityInfra`, `AntigravityCore`) with zero third-party dependencies |
+| `App/Application` | `AntigravityManagerApp`, `MacAppDelegate`, `@Observable AppStore`, `MainWindowView` |
+| `App/DesignSystem` | Native macOS 26 semantic tokens, `AppleFeatureBadge`, animated quota rings/sparklines, cached real host icons |
+| `App/Features/Dashboard` | Hairline KPI gauges, active dual-track spotlight, Smart Pick panel, and 4 local host tiles |
+| `App/Features/Accounts` | Master-Detail list/grid, inline 4-host relay strip, docked `AccountInspectorView`, OAuth `AddAccountSheet` |
+| `App/Features/Telemetry` | 3-mode animated 24h chart, Token Donut, Throughput Trend curve, 4-tab breakdown, 2x Retina poster exporter |
+| `App/Features/Settings` | Unified grouped Settings, Doctor Diagnostics summary, and Tamio-inspired About view |
+| `App/Features/MenuBar` | Composite template `NSStatusItem`, borderless floating `MenuBarPanel`, Bento cards, native right-click `NSMenu` |
+| `scripts/` | `run.sh` (Debug build & launch) and `package-dmg.sh` (Release build, signature verify, Retina DMG packaging) |
+
+All local credentials, configs, and fingerprint snapshots live exclusively in `~/.antigravity_manager_swift/` (`0700` directory, `0600` atomic file replacement), completely isolated from `~/.antigravity_tools/`.
+
+</details>
 
 ---
 
-## 致谢
+## Credits & Inspiration
 
-本项目协议解析、双池配额结构与部分思路参考自开源项目 [`lbjlaq/Antigravity-Manager`](https://github.com/lbjlaq/Antigravity-Manager)，在此表示感谢。
+- **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — Core protocol parsing, dual-pool quota model, and backup format compatibility
+- **[zxfccmm4/tamio](https://github.com/zxfccmm4/tamio)** — Apple HIG Settings badges, interactive About screen structure, and README layout inspiration
+- **ClaudeBar** — Floating Menu Bar control center and Bento card aesthetic inspiration
+
+## License
+
+Released under the **MIT License**.
