@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.2.0 - 2026-12-08
+
+### Features
+- **Global Account Privacy Masking (`⇧⌘P`)**: Added persistent `mask_account_info` configuration with legacy `config.json` decoding compatibility and unified masking across the main toolbar, dispatch popovers, sidebar, dashboard, account table/grid/inspector (with per-account temporary reveal), toast notifications, menu bar panel, and right-click `NSMenu`.
+- **Animated Telemetry & Dashboard Charts**: Upgraded the 24h telemetry chart with three animated interactive modes (staggered spring bars, smooth Bezier area curve with continuous hover scrubbing, and cache-vs-fresh stacked bars), added an interactive Token Composition Donut chart and Recent Throughput/Cache Trend curve, and added animated quota rings and a 24h wave sparkline to the Dashboard KPI strip and Menu Bar chart.
+- **Settings, Diagnostics & Tamio-Inspired About Screen**: Rebuilt Settings with unified `AppleFeatureBadge` grouped cards, live privacy mask preview, default Smart Pick strategy/pool controls, CLI path override, and a Doctor health summary banner; redesigned About with an interactive glowing App Icon header, copyable version pill, What's New sheet, expandable Core Capabilities, Privacy Commitments, MIT License sheet, and interactive footer.
+
 ## 2.1.0 - 2026-12-07
 
 ### Features
