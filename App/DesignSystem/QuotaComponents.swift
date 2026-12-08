@@ -308,9 +308,10 @@ struct DualTrackPoolView: View {
                 Spacer(minLength: 4)
 
                 if let eff = effPct {
-                    Text("\(Int(eff.rounded()))%")
+                    Text(AppFormatters.quotaPercent(eff))
                         .font(compact ? .subheadline.weight(.semibold) : .headline)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         .foregroundStyle(AppleTokens.quotaTextColor(for: eff))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
@@ -358,15 +359,15 @@ struct DualTrackPoolView: View {
                 height: barHeight
             )
 
-            Text(percent.map { "\(Int($0.rounded()))%" } ?? "—")
+            Text(AppFormatters.quotaPercent(percent))
                 .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(AppleTokens.quotaTextColor(for: percent))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 34, alignment: .trailing)
+                .frame(minWidth: 38, alignment: .trailing)
 
-            Text(AppFormatters.countdown(fromISO: resetISO) ?? "—")
+            Text(AppFormatters.countdown(fromISO: resetISO, remainingPercent: percent) ?? "—")
                 .font(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(.tertiary)
@@ -392,14 +393,14 @@ struct TabularDualTrackCell: View {
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(fivePct.map { "\(Int($0.rounded()))%" } ?? "—")
+                Text(AppFormatters.quotaPercent(fivePct))
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(AppleTokens.quotaTextColor(for: fivePct))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
-                if !narrow, let cd = AppFormatters.countdown(fromISO: snapshot.fiveHourResetTime) {
+                if !narrow, let cd = AppFormatters.countdown(fromISO: snapshot.fiveHourResetTime, remainingPercent: fivePct) {
                     Text(cd)
                         .font(.caption2)
                         .monospacedDigit()
@@ -409,7 +410,7 @@ struct TabularDualTrackCell: View {
 
                 Spacer(minLength: 2)
 
-                Text("7d \(weekPct.map { "\(Int($0.rounded()))%" } ?? "—")")
+                Text("7d \(AppFormatters.quotaPercent(weekPct))")
                     .font(.caption2.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

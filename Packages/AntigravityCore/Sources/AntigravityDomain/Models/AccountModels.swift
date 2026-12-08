@@ -241,13 +241,30 @@ public struct QuotaBucket: Codable, Equatable, Hashable, Sendable {
     }
 
     public var isFiveHourWindow: Bool {
-        window.lowercased() == "5h" || bucketId.lowercased().hasSuffix("-5h")
+        let w = window.lowercased()
+        let b = bucketId.lowercased()
+        let d = (displayName ?? "").lowercased()
+        return w == "5h"
+            || w == "five_hour"
+            || w == "5_hour"
+            || w.contains("5h")
+            || b.hasSuffix("-5h")
+            || b.contains("five_hour")
+            || d.contains("five hour")
+            || d.contains("5-hour")
     }
 
     public var isWeeklyWindow: Bool {
         let w = window.lowercased()
         let b = bucketId.lowercased()
-        return w == "weekly" || w == "7d" || b.hasSuffix("-weekly") || b.hasSuffix("-7d")
+        let d = (displayName ?? "").lowercased()
+        return w == "weekly"
+            || w == "7d"
+            || w == "seven_day"
+            || w.contains("week")
+            || b.hasSuffix("-weekly")
+            || b.hasSuffix("-7d")
+            || d.contains("weekly")
     }
 }
 
@@ -419,8 +436,13 @@ public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
             for group in groups {
                 let name = group.displayName.lowercased()
                 let desc = (group.description ?? "").lowercased()
-                let isClaude = name.contains("claude") || desc.contains("claude") || name.contains("3p") || desc.contains("3p")
-                let isGemini = (name.contains("gemini") || desc.contains("gemini")) && !name.contains("argon")
+                let bucketIds = group.buckets.map { $0.bucketId.lowercased() }
+                let isClaude = name.contains("claude") || desc.contains("claude")
+                    || name.contains("3p") || desc.contains("3p")
+                    || bucketIds.contains(where: { $0.contains("claude") || $0.contains("3p") })
+                let isGemini = (name.contains("gemini") || desc.contains("gemini")
+                    || bucketIds.contains(where: { $0.contains("gemini") }))
+                    && !name.contains("argon")
 
                 let matches: Bool = {
                     switch pool {
@@ -445,10 +467,15 @@ public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
         }
 
         let fallbackPct = pool == .claude ? effectiveClaudePercentage : effectiveGeminiPercentage
-        let fallbackReset = models.first(where: { m in
-            let l = m.name.lowercased()
-            return pool == .claude ? (l.contains("claude") || l.contains("gpt")) : l.contains("gemini")
-        })?.resetTime
+        let fallbackReset = models
+            .filter { m in
+                let l = m.name.lowercased()
+                guard !l.hasPrefix("tab_") else { return false }
+                let matches = pool == .claude ? (l.contains("claude") || l.contains("gpt")) : l.contains("gemini")
+                return matches && !(m.resetTime ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+            }
+            .min(by: { $0.percentage < $1.percentage })?
+            .resetTime
         return DualPoolWindowSnapshot(
             fiveHourPercent: fallbackPct,
             fiveHourResetTime: fallbackReset,
@@ -472,9 +499,12 @@ public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
             }
         }
         if let geminiPercentage { return geminiPercentage }
-        let gModels = models.filter { $0.name.lowercased().contains("gemini") }
+        let gModels = models.filter {
+            let l = $0.name.lowercased()
+            return l.contains("gemini") && !l.hasPrefix("tab_")
+        }
         guard !gModels.isEmpty else { return nil }
-        return gModels.map(\.percentage).reduce(0, +) / Double(gModels.count)
+        return gModels.map(\.percentage).min()
     }
 
     public var effectiveClaudePercentage: Double? {
@@ -494,10 +524,32 @@ public struct QuotaSummary: Codable, Equatable, Hashable, Sendable {
         if let claudePercentage { return claudePercentage }
         let cModels = models.filter {
             let l = $0.name.lowercased()
-            return l.contains("claude") || l.contains("gpt")
+            return (l.contains("claude") || l.contains("gpt")) && !l.hasPrefix("tab_")
         }
         guard !cModels.isEmpty else { return nil }
-        return cModels.map(\.percentage).reduce(0, +) / Double(cModels.count)
+        return cModels.map(\.percentage).min()
+    }
+
+    /// True if any non-full bucket's reset window has already elapsed since `lastUpdated`,
+    /// signaling that cached quota data is stale and should be refreshed.
+    public func hasExpiredResetWindow(now: Date = Date()) -> Bool {
+        guard lastUpdated > 0 else { return false }
+        let isoFrac = ISO8601DateFormatter()
+        isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let isoPlain = ISO8601DateFormatter()
+        isoPlain.formatOptions = [.withInternetDateTime]
+
+        let updatedDate = Date(timeIntervalSince1970: TimeInterval(lastUpdated))
+        for group in quotaGroups ?? [] {
+            for bucket in group.buckets where bucket.percentage < 99.9 && !bucket.resetTime.isEmpty {
+                if let resetDate = isoFrac.date(from: bucket.resetTime) ?? isoPlain.date(from: bucket.resetTime),
+                   resetDate <= now,
+                   updatedDate < resetDate {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     public var normalizedTier: SubscriptionTier {

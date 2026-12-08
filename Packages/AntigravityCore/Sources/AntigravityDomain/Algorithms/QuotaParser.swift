@@ -73,6 +73,7 @@ public enum BanProbeOutcome: Equatable, Hashable, Sendable {
 
 public enum QuotaFetchResult: Sendable {
     case success(QuotaSummary)
+    case unauthorized
     case needDisable(reason: String, isForbidden: Bool, validationURL: String?)
     case transientError(String)
 }
@@ -128,11 +129,14 @@ public enum QuotaParser: Sendable {
                     if groups[gi].buckets[bi].observedAt == nil {
                         groups[gi].buckets[bi].observedAt = nowMs
                     }
-                    if groups[gi].buckets[bi].isFiveHourWindow && groups[gi].buckets[bi].resetTime.trimmingCharacters(in: .whitespaces).isEmpty {
+                    // Only backfill 5h resetTime from models when the bucket has actually been consumed (< 99.9%).
+                    if groups[gi].buckets[bi].isFiveHourWindow,
+                       groups[gi].buckets[bi].percentage < 99.9,
+                       groups[gi].buckets[bi].resetTime.trimmingCharacters(in: .whitespaces).isEmpty {
                         if let rst = combined.models.compactMap({ model -> String? in
                             let lower = model.name.lowercased()
                             let matches = (isClaude && (lower.contains("claude") || lower.contains("gpt")))
-                                || (isGemini && lower.contains("gemini"))
+                                || (isGemini && lower.contains("gemini") && !lower.hasPrefix("tab_"))
                             guard matches, let reset = model.resetTime?.trimmingCharacters(in: .whitespaces), !reset.isEmpty else {
                                 return nil
                             }
@@ -160,6 +164,26 @@ public enum QuotaParser: Sendable {
         return combined
     }
 
+    private static func parseDouble(_ raw: Any?) -> Double? {
+        if let d = raw as? Double { return d }
+        if let i = raw as? Int { return Double(i) }
+        if let n = raw as? NSNumber { return n.doubleValue }
+        if let s = raw as? String, let d = Double(s.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return d
+        }
+        return nil
+    }
+
+    private static func parseInt64(_ raw: Any?) -> Int64? {
+        if let i = raw as? Int64 { return i }
+        if let i = raw as? Int { return Int64(i) }
+        if let n = raw as? NSNumber { return n.int64Value }
+        if let s = raw as? String, let i = Int64(s.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return i
+        }
+        return nil
+    }
+
     public static func parseSingleQuotaJSON(_ json: [String: Any]) -> QuotaSummary {
         var models: [ModelQuota] = []
         var geminiPct: Double?
@@ -168,28 +192,47 @@ public enum QuotaParser: Sendable {
         if let arr = json["models"] as? [[String: Any]] {
             for item in arr {
                 let name = item["name"] as? String ?? ""
-                let pct = item["percentage"] as? Double ?? Double(item["percentage"] as? Int ?? 0)
+                let pct = min(max(parseDouble(item["percentage"]) ?? 0, 0), 100)
                 let reset = (item["resetTime"] as? String) ?? (item["reset_time"] as? String)
                 let display = (item["displayName"] as? String) ?? (item["display_name"] as? String)
                 let lower = name.lowercased()
-                if lower.contains("claude") { claudePct = max(claudePct ?? pct, pct) }
-                else if lower.contains("gemini") { geminiPct = max(geminiPct ?? pct, pct) }
+                if !lower.hasPrefix("tab_") {
+                    if lower.contains("claude") || lower.contains("gpt") {
+                        claudePct = min(claudePct ?? pct, pct)
+                    } else if lower.contains("gemini") {
+                        geminiPct = min(geminiPct ?? pct, pct)
+                    }
+                }
                 models.append(ModelQuota(name: name, percentage: pct, resetTime: reset, displayName: display))
             }
         } else if let dict = json["models"] as? [String: [String: Any]] {
             for (modelId, item) in dict {
                 let display = item["displayName"] as? String
+                let lower = modelId.lowercased()
+                let isInternalUnmetered = lower.hasPrefix("tab_")
                 var pct = 100.0
                 var reset: String?
+                var hasQuotaSignal = false
+
                 if let qinfo = item["quotaInfo"] as? [String: Any] {
-                    if let frac = qinfo["remainingFraction"] as? Double {
-                        pct = (frac * 100.0).rounded()
+                    reset = (qinfo["resetTime"] as? String) ?? (qinfo["reset_time"] as? String)
+                    if let frac = parseDouble(qinfo["remainingFraction"] ?? qinfo["remaining_fraction"]) {
+                        pct = min(max(frac * 100.0, 0.0), 100.0)
+                        hasQuotaSignal = true
+                    } else if let reset, !reset.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        // Proto3 JSON omits remainingFraction when it equals 0.0 (exhausted model).
+                        pct = 0.0
+                        hasQuotaSignal = true
                     }
-                    reset = qinfo["resetTime"] as? String
                 }
-                let lower = modelId.lowercased()
-                if lower.contains("claude") { claudePct = max(claudePct ?? pct, pct) }
-                else if lower.contains("gemini") { geminiPct = max(geminiPct ?? pct, pct) }
+
+                if hasQuotaSignal && !isInternalUnmetered {
+                    if lower.contains("claude") || lower.contains("gpt") {
+                        claudePct = min(claudePct ?? pct, pct)
+                    } else if lower.contains("gemini") {
+                        geminiPct = min(geminiPct ?? pct, pct)
+                    }
+                }
                 models.append(ModelQuota(name: modelId, percentage: pct, resetTime: reset, displayName: display))
             }
             models.sort { $0.name < $1.name }
@@ -206,12 +249,14 @@ public enum QuotaParser: Sendable {
             groups = rawGroups.map { g in
                 let rawBuckets = g["buckets"] as? [[String: Any]] ?? []
                 let buckets: [QuotaBucket] = rawBuckets.map { b in
-                    QuotaBucket(
+                    let rawFrac = parseDouble(b["remainingFraction"] ?? b["remaining_fraction"]) ?? 0.0
+                    let clampedFrac = min(max(rawFrac, 0.0), 1.0)
+                    return QuotaBucket(
                         bucketId: (b["bucketId"] as? String) ?? (b["bucket_id"] as? String) ?? "",
                         window: (b["window"] as? String) ?? "",
-                        remainingFraction: (b["remainingFraction"] as? Double) ?? (b["remaining_fraction"] as? Double) ?? 0,
+                        remainingFraction: clampedFrac,
                         resetTime: (b["resetTime"] as? String) ?? (b["reset_time"] as? String) ?? "",
-                        observedAt: (b["observedAt"] as? Int64) ?? (b["observed_at"] as? Int64) ?? nowMs,
+                        observedAt: parseInt64(b["observedAt"] ?? b["observed_at"]) ?? nowMs,
                         displayName: (b["displayName"] as? String) ?? (b["display_name"] as? String),
                         description: b["description"] as? String
                     )

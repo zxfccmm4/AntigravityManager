@@ -90,7 +90,20 @@ enum AppFormatters {
         return fmt.string(fromByteCount: Int64(bytes))
     }
 
-    static func countdown(fromISO isoString: String?) -> String? {
+    static func quotaPercent(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        let clamped = min(max(value, 0), 100)
+        if clamped <= 0.001 { return "0%" }
+        if clamped < 10.0, abs(clamped - clamped.rounded()) >= 0.05 {
+            return String(format: "%.1f%%", clamped)
+        }
+        return "\(Int(clamped.rounded()))%"
+    }
+
+    static func countdown(fromISO isoString: String?, remainingPercent: Double? = nil) -> String? {
+        if let remainingPercent, remainingPercent >= 99.95 {
+            return "满额"
+        }
         guard let isoString, !isoString.isEmpty else { return nil }
         guard let target = isoFrac.date(from: isoString) ?? isoPlain.date(from: isoString) else {
             return nil

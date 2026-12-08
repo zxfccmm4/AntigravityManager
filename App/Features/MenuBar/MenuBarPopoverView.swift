@@ -1190,7 +1190,7 @@ private struct BentoQuotaStatCard: View {
         let palette = MenuBarPalette(colorScheme: colorScheme)
         let level = QuotaHealthLevel(percent: item.percent)
         let statusColor = palette.statusColor(for: level)
-        let countdown = AppFormatters.countdown(fromISO: item.resetISO)
+        let countdown = AppFormatters.countdown(fromISO: item.resetISO, remainingPercent: item.percent)
 
         VStack(alignment: .leading, spacing: 7) {
             // Top Row: Icon + Uppercase Label + Colored Status Badge
@@ -1213,7 +1213,8 @@ private struct BentoQuotaStatCard: View {
             // Hero Numeral Row
             HStack(alignment: .firstTextBaseline, spacing: 1) {
                 if let pct = item.percent {
-                    Text("\(Int(pct.rounded()))")
+                    let formatted = AppFormatters.quotaPercent(pct).replacingOccurrences(of: "%", with: "")
+                    Text(formatted)
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -1244,9 +1245,9 @@ private struct BentoQuotaStatCard: View {
 
             // Reset Countdown Footer
             HStack(spacing: 4) {
-                Image(systemName: "clock.fill")
+                Image(systemName: countdown == "满额" ? "checkmark.circle.fill" : "clock.fill")
                     .font(.system(size: 8.5))
-                Text(countdown.map { "\($0) 后重置" } ?? "暂无重置时间")
+                Text(countdown.map { $0 == "满额" ? "当前满额" : "\($0) 后重置" } ?? "暂无重置时间")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
@@ -1381,7 +1382,7 @@ private struct ClaudeBarAccountRow: View {
     }
 
     private func fmt(_ val: Double?) -> String {
-        val.map { "\(Int($0.rounded()))%" } ?? "—"
+        AppFormatters.quotaPercent(val)
     }
 }
 

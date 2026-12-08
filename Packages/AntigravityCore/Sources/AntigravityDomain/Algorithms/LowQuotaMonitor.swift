@@ -32,7 +32,15 @@ public struct LowQuotaBreach: Equatable, Hashable, Identifiable, Sendable {
     }
 
     public var formattedSummary: String {
-        "\(pool.displayName) \(Int(currentPercent.rounded()))%"
+        let pctStr: String
+        if currentPercent <= 0.001 {
+            pctStr = "0%"
+        } else if currentPercent < 10.0, abs(currentPercent - currentPercent.rounded()) >= 0.05 {
+            pctStr = String(format: "%.1f%%", currentPercent)
+        } else {
+            pctStr = "\(Int(currentPercent.rounded()))%"
+        }
+        return "\(pool.displayName) \(pctStr)"
     }
 }
 
@@ -100,7 +108,7 @@ public enum LowQuotaMonitor: Sendable {
 
         var breaches: [LowQuotaBreach] = []
         let gSnap = quota.dualPoolSnapshot(for: .gemini)
-        if let g5 = gSnap.fiveHourPercent, g5 < threshold {
+        if let g5 = gSnap.fiveHourPercent, g5 <= threshold {
             breaches.append(
                 LowQuotaBreach(
                     pool: .gemini5h,
@@ -111,7 +119,7 @@ public enum LowQuotaMonitor: Sendable {
         }
 
         let cSnap = quota.dualPoolSnapshot(for: .claude)
-        if let c5 = cSnap.fiveHourPercent, c5 < threshold {
+        if let c5 = cSnap.fiveHourPercent, c5 <= threshold {
             breaches.append(
                 LowQuotaBreach(
                     pool: .claude5h,
@@ -249,7 +257,7 @@ public enum LowQuotaMonitor: Sendable {
                 case .gemini5h: quota.dualPoolSnapshot(for: .gemini).fiveHourPercent
                 case .claude5h: quota.dualPoolSnapshot(for: .claude).fiveHourPercent
                 }
-                guard let pct, pct >= threshold else { return false }
+                guard let pct, pct > threshold else { return false }
             }
             return true
         }

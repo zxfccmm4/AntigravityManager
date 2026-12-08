@@ -339,13 +339,13 @@ struct AccountInspectorView: View {
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Spacer(minLength: 4)
-                                if let cd = AppFormatters.countdown(fromISO: model.resetTime) {
+                                if let cd = AppFormatters.countdown(fromISO: model.resetTime, remainingPercent: model.percentage) {
                                     Text(cd)
                                         .font(.caption2)
                                         .monospacedDigit()
                                         .foregroundStyle(.tertiary)
                                 }
-                                Text("\(Int(model.percentage.rounded()))%")
+                                Text(AppFormatters.quotaPercent(model.percentage))
                                     .font(.caption.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(AppleTokens.quotaTextColor(for: model.percentage))

@@ -568,5 +568,41 @@ final class AntigravityCoreTests: XCTestCase {
                 config: cfg
             )
         )
+
+        // Exact boundary (2.0% <= 2%) and proto3 omitted zero (remainingFraction absent with resetTime)
+        let exactBoundary = sampleAccount(id: "acc-edge", email: "edge@gmail.com", gemini: 2.0, claude: 100, tier: "PRO")
+        let edgeHosts = [
+            HostActiveStatus(host: .app, installed: true, running: true, activeEmail: exactBoundary.email, matchedAccountId: exactBoundary.id, storagePath: "/tmp/app")
+        ]
+        cfg.lowQuotaAlertEnabled = true
+        cfg.autoSwitchThresholdPercent = 2
+        let edgeAlert = LowQuotaMonitor.evaluate(accounts: [exactBoundary, healthy], hostStatuses: edgeHosts, config: cfg)
+        XCTAssertNotNil(edgeAlert)
+        XCTAssertEqual(edgeAlert?.breaches.map(\.pool), [.gemini5h])
+
+        let protoZeroJSON: [String: Any] = [
+            "models": [
+                "gemini-4-neon-high": [
+                    "displayName": "Gemini 4 Neon (High)",
+                    "quotaInfo": ["resetTime": "2099-01-01T05:00:00Z"] // remainingFraction omitted == 0.0
+                ],
+                "gemini-2.5-flash": [
+                    "displayName": "Gemini 2.5 Flash",
+                    "quotaInfo": ["remainingFraction": 0.0010586666, "resetTime": "2099-01-01T05:00:00Z"]
+                ],
+                "tab_flash_lite_preview": [
+                    "displayName": "Tab Preview" // no quotaInfo -> ignored in aggregate
+                ],
+                "claude-sonnet-5-5-high": [
+                    "displayName": "Claude Sonnet 5.5 (High)",
+                    "quotaInfo": ["remainingFraction": 1.0, "resetTime": "2099-01-01T05:00:00Z"]
+                ]
+            ]
+        ]
+        let parsedZero = QuotaParser.parseSingleQuotaJSON(protoZeroJSON)
+        XCTAssertEqual(parsedZero.models.first(where: { $0.name == "gemini-4-neon-high" })?.percentage, 0.0)
+        XCTAssertEqual(parsedZero.models.first(where: { $0.name == "gemini-2.5-flash" })?.percentage ?? -1, 0.10586666, accuracy: 0.001)
+        XCTAssertEqual(parsedZero.effectiveGeminiPercentage ?? -1, 0.0, accuracy: 0.001)
+        XCTAssertEqual(parsedZero.effectiveClaudePercentage ?? -1, 100.0, accuracy: 0.001)
     }
 }

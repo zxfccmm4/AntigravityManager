@@ -37,24 +37,51 @@ public struct QuotaService: Sendable {
         var acc = try await store.loadAccount(id: accountId)
         let profile = OAuthClientProfile.from(key: acc.token.oauthClientKey)
 
+        var didRefreshToken = false
         if acc.token.isExpiredOrExpiringSoon {
             let refreshed = try await oauthClient.refreshAccessToken(refreshToken: acc.token.refreshToken, profile: profile)
             acc.token.accessToken = refreshed.accessToken
             acc.token.expiresIn = refreshed.expiresIn
             acc.token.expiryTimestamp = refreshed.expiryTimestamp
             if let idt = refreshed.idToken { acc.token.idToken = idt }
+            didRefreshToken = true
         }
 
-        let meta = await quotaClient.fetchProjectAndTier(accessToken: acc.token.accessToken)
+        var meta = await quotaClient.fetchProjectAndTier(accessToken: acc.token.accessToken)
         if let pid = meta.projectId { acc.token.projectId = pid }
 
         var warning: String?
-        let result = await quotaClient.fetchQuotaSafe(accessToken: acc.token.accessToken, projectId: acc.token.projectId)
+        var result = await quotaClient.fetchQuotaSafe(accessToken: acc.token.accessToken, projectId: acc.token.projectId)
+
+        // If upstream rejected the access token with 401 before expiry, force-refresh once and retry
+        // instead of prematurely disabling a valid account.
+        if case .unauthorized = result, !didRefreshToken {
+            do {
+                let refreshed = try await oauthClient.refreshAccessToken(refreshToken: acc.token.refreshToken, profile: profile)
+                acc.token.accessToken = refreshed.accessToken
+                acc.token.expiresIn = refreshed.expiresIn
+                acc.token.expiryTimestamp = refreshed.expiryTimestamp
+                if let idt = refreshed.idToken { acc.token.idToken = idt }
+                meta = await quotaClient.fetchProjectAndTier(accessToken: acc.token.accessToken)
+                if let pid = meta.projectId { acc.token.projectId = pid }
+                result = await quotaClient.fetchQuotaSafe(accessToken: acc.token.accessToken, projectId: acc.token.projectId)
+            } catch {
+                result = .needDisable(reason: "Token 已过期或被撤销 (401)", isForbidden: false, validationURL: nil)
+            }
+        }
+
         switch result {
         case .success(var summary):
             if summary.subscriptionTier == nil { summary.subscriptionTier = meta.tier ?? acc.quota?.subscriptionTier }
             if summary.rawTier == nil { summary.rawTier = meta.rawTier ?? acc.quota?.rawTier }
             acc.quota = summary
+        case .unauthorized:
+            acc.disabled = true
+            acc.disabledReason = "Token 已过期或被撤销 (401)"
+            acc.disabledAt = Int64(Date().timeIntervalSince1970)
+            var q = acc.quota ?? QuotaSummary()
+            q.lastUpdated = Int64(Date().timeIntervalSince1970)
+            acc.quota = q
         case .needDisable(let reason, let isForbidden, let validationURL):
             if let validationURL {
                 acc.validationBlocked = true

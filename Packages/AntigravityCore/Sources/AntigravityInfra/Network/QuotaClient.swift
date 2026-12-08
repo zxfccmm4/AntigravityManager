@@ -118,12 +118,14 @@ public final class QuotaClient: Sendable {
 
     private static let fetchModelsEndpoints = [
         "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
-        "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:fetchAvailableModels"
+        "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:fetchAvailableModels",
+        "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels"
     ]
 
     private static let quotaSummaryEndpoints = [
         "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
-        "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:retrieveUserQuotaSummary"
+        "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:retrieveUserQuotaSummary",
+        "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
     ]
 
     private static let banProbeEndpoints = [
@@ -162,9 +164,17 @@ public final class QuotaClient: Sendable {
         async let summaryReq = postFirstOK(endpoints: Self.quotaSummaryEndpoints, accessToken: accessToken, bodyData: bodyData)
         async let modelsReq = postFirstOK(endpoints: Self.fetchModelsEndpoints, accessToken: accessToken, bodyData: bodyData)
 
-        let (summaryRes, modelsRes) = await (summaryReq, modelsReq)
-        let summaryJSON = summaryRes.data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        var (summaryRes, modelsRes) = await (summaryReq, modelsReq)
+        var summaryJSON = summaryRes.data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         let modelsJSON = modelsRes.data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+
+        // If retrieveUserQuotaSummary failed transiently while fetchAvailableModels succeeded,
+        // retry retrieveUserQuotaSummary once so 5h/weekly quota groups aren't silently dropped.
+        if summaryJSON == nil, modelsJSON != nil, summaryRes.status != 401, summaryRes.status != 403 {
+            try? await Task.sleep(for: .milliseconds(350))
+            summaryRes = await postFirstOK(endpoints: Self.quotaSummaryEndpoints, accessToken: accessToken, bodyData: bodyData)
+            summaryJSON = summaryRes.data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        }
 
         if summaryJSON != nil || modelsJSON != nil {
             let merged = QuotaParser.mergeQuotaResponses(summaryJSON: summaryJSON, modelsJSON: modelsJSON)
@@ -176,7 +186,7 @@ public final class QuotaClient: Sendable {
         let netErr = summaryRes.networkError ?? modelsRes.networkError
 
         if status == 401 {
-            return .needDisable(reason: "Token 已过期或被撤销 (401)", isForbidden: false, validationURL: nil)
+            return .unauthorized
         }
         if status == 403 {
             let lower = errBody.lowercased()

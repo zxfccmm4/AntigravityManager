@@ -81,6 +81,10 @@ public struct AccountService: Sendable {
                 isForbidden: isForbidden,
                 forbiddenReason: isForbidden ? reason : nil
             )
+        case .unauthorized:
+            disabled = true
+            disabledReason = "Token 已过期或被撤销 (401)"
+            quotaSummary = QuotaSummary(subscriptionTier: projectMeta.tier, rawTier: projectMeta.rawTier)
         case .transientError:
             quotaSummary = QuotaSummary(subscriptionTier: projectMeta.tier, rawTier: projectMeta.rawTier)
         }
