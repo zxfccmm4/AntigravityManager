@@ -51,6 +51,7 @@ struct DashboardView: View {
     private var framelessKPIStrip: some View {
         let healthy = store.healthyAccountCount
         let total = store.accounts.count
+        let healthyRatio = total > 0 ? Double(healthy) / Double(total) : 0
         let geminiPct = Int(store.avgGeminiPercentage.rounded())
         let claudePct = Int(store.avgClaudePercentage.rounded())
         let telemetry = store.todayTelemetry
@@ -58,50 +59,83 @@ struct DashboardView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 kpiColumn(label: "可用账号") {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(healthy)")
-                            .font(.system(size: 24, weight: .semibold))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .foregroundStyle(.primary)
-                        Text("/ \(total)")
-                            .font(.system(size: 16, weight: .regular))
-                            .monospacedDigit()
-                            .foregroundStyle(.tertiary)
+                    HStack(spacing: 10) {
+                        AnimatedQuotaRingView(
+                            progress: healthyRatio,
+                            tint: healthy == total ? AppleTokens.healthy : (healthy == 0 ? AppleTokens.critical : AppleTokens.warning),
+                            size: 30,
+                            lineWidth: 3.4
+                        )
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text("\(healthy)")
+                                .font(.system(size: 24, weight: .semibold))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .foregroundStyle(.primary)
+                            Text("/ \(total)")
+                                .font(.system(size: 16, weight: .regular))
+                                .monospacedDigit()
+                                .foregroundStyle(.tertiary)
+                        }
                     }
                 }
 
                 HairlineDivider(vertical: true)
-                    .frame(height: 36)
+                    .frame(height: 40)
 
                 kpiColumn(label: "Gemini 均值") {
-                    Text("\(geminiPct)%")
-                        .font(.system(size: 24, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(AppleTokens.quotaTextColor(for: Double(geminiPct)))
+                    HStack(spacing: 10) {
+                        AnimatedQuotaRingView(
+                            progress: store.avgGeminiPercentage / 100.0,
+                            tint: AppleTokens.poolBarColor(percent: store.avgGeminiPercentage, poolTint: AppleTokens.geminiTint),
+                            size: 30,
+                            lineWidth: 3.4
+                        )
+                        Text("\(geminiPct)%")
+                            .font(.system(size: 24, weight: .semibold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(AppleTokens.quotaTextColor(for: Double(geminiPct)))
+                    }
                 }
 
                 HairlineDivider(vertical: true)
-                    .frame(height: 36)
+                    .frame(height: 40)
 
                 kpiColumn(label: "Claude 均值") {
-                    Text("\(claudePct)%")
-                        .font(.system(size: 24, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(AppleTokens.quotaTextColor(for: Double(claudePct)))
+                    HStack(spacing: 10) {
+                        AnimatedQuotaRingView(
+                            progress: store.avgClaudePercentage / 100.0,
+                            tint: AppleTokens.poolBarColor(percent: store.avgClaudePercentage, poolTint: AppleTokens.claudeTint),
+                            size: 30,
+                            lineWidth: 3.4
+                        )
+                        Text("\(claudePct)%")
+                            .font(.system(size: 24, weight: .semibold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(AppleTokens.quotaTextColor(for: Double(claudePct)))
+                    }
                 }
 
                 HairlineDivider(vertical: true)
-                    .frame(height: 36)
+                    .frame(height: 40)
 
                 kpiColumn(label: "今日 Token") {
-                    Text(AppFormatters.compactCount(telemetry.totalTokens))
-                        .font(.system(size: 24, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 10) {
+                        Text(AppFormatters.compactCount(telemetry.totalTokens))
+                            .font(.system(size: 24, weight: .semibold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(.primary)
+
+                        MiniTelemetryWaveSparkline(
+                            buckets: telemetry.hourlyBuckets,
+                            tint: AppleTokens.geminiTint,
+                            height: 24
+                        )
+                        .frame(width: 56)
+                    }
                 }
             }
             .padding(.vertical, 8)
@@ -159,7 +193,8 @@ struct DashboardView: View {
                         email: active?.email ?? "A",
                         restricted: active?.isRestricted ?? false,
                         size: 36,
-                        isActive: !boundHosts.isEmpty
+                        isActive: !boundHosts.isEmpty,
+                        masked: store.isAccountMasked
                     )
 
                     VStack(alignment: .leading, spacing: 2.5) {
@@ -174,7 +209,7 @@ struct DashboardView: View {
                         }
 
                         HStack(spacing: 7) {
-                            Text(active?.email ?? "尚未绑定账号")
+                            Text(store.displayEmail(active?.email) ?? "尚未绑定账号")
                                 .font(.headline)
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -321,7 +356,7 @@ struct DashboardView: View {
                         .foregroundStyle(.tertiary)
 
                     if let rec {
-                        Text(rec.account.email)
+                        Text(store.displayEmail(rec.account.email))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
@@ -502,7 +537,7 @@ private struct HostStatusTile: View {
                                 let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
                                 let g5 = gs.fiveHourPercent.map { "\(Int($0.rounded()))%" } ?? "—"
                                 let c5 = cs.fiveHourPercent.map { "\(Int($0.rounded()))%" } ?? "—"
-                                Button("\(acc.email)  (G \(g5) · C \(c5))") {
+                                Button("\(store.displayEmail(acc.email))  (G \(g5) · C \(c5))") {
                                     Task { await store.switchAccount(id: acc.id, target: host) }
                                 }
                             }
@@ -514,7 +549,7 @@ private struct HostStatusTile: View {
                     }
                 }
 
-                Text(status?.activeEmail ?? (installed ? "未绑定账号" : "可在设置中手动指定路径"))
+                Text(store.displayEmail(status?.activeEmail) ?? (installed ? "未绑定账号" : "可在设置中手动指定路径"))
                     .font(.caption)
                     .foregroundStyle(status?.activeEmail != nil ? .secondary : .tertiary)
                     .lineLimit(1)

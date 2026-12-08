@@ -34,6 +34,7 @@
 		EFE279F6AB654199BC121087 /* MotionComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFA71EC2BBEDD98FC5760211 /* MotionComponents.swift */; };
 		F08E1C572BEFC2CCC678E9C3 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E77333B8A85AAA75077159 /* AccountsView.swift */; };
 		FEE511D9418D9BDA282C2390 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E1995F16EF1EA9FE44567E /* DashboardView.swift */; };
+		FF636E58383E20D4F9D84B5F /* TelemetryChartsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B5256E11D966A4377A6876 /* TelemetryChartsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -46,6 +47,7 @@
 		32E77333B8A85AAA75077159 /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
 		4300220DC0E38923AD13EBDD /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		529921CCA371D27A66D4C23C /* AddAccountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountSheet.swift; sourceTree = "<group>"; };
+		57B5256E11D966A4377A6876 /* TelemetryChartsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryChartsView.swift; sourceTree = "<group>"; };
 		599C68ED2AE88616730E0502 /* AntigravityManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AntigravityManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		69C813509938B8A0770F4A46 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
 		6EEE66FE520A04DDDFD534D2 /* MacAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppDelegate.swift; sourceTree = "<group>"; };
@@ -172,6 +174,7 @@
 			isa = PBXGroup;
 			children = (
 				D110263B8BAE84C2ABD97093 /* HourlyTokenChartView.swift */,
+				57B5256E11D966A4377A6876 /* TelemetryChartsView.swift */,
 				31C5BFB8D70812AEA1BF19E3 /* TelemetryReportExporter.swift */,
 				C448DE579CDD78BB3166E3BA /* TelemetryView.swift */,
 			);
@@ -303,6 +306,7 @@
 				593B5102767426A3C7FA6DD3 /* QuotaComponents.swift in Sources */,
 				0B8982DB0DFA1DB7E69691E1 /* SettingsView.swift in Sources */,
 				66D8CC7EEF0ED2316E1DD063 /* SidebarView.swift in Sources */,
+				FF636E58383E20D4F9D84B5F /* TelemetryChartsView.swift in Sources */,
 				5D040EF08C627D7958389E02 /* TelemetryReportExporter.swift in Sources */,
 				08973D1695EC85566FAC81B7 /* TelemetryView.swift in Sources */,
 				1A77044ACE478F7A5021A25D /* ThemeTokens.swift in Sources */,

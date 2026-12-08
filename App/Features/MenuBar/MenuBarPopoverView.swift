@@ -31,7 +31,10 @@ struct MenuBarPopoverView: View {
     let onQuit: () -> Void
 
     @State private var activeTab: Tab
-    @AppStorage("menubar.hideAccountEmail") private var hideAccountEmail = false
+
+    private var hideAccountEmail: Bool {
+        store.isAccountMasked
+    }
 
     init(
         initialTab: Tab = .host(.all),
@@ -364,9 +367,15 @@ struct MenuBarPopoverView: View {
                 Circle()
                     .fill(palette.avatarGradient)
                     .frame(width: 34, height: 34)
-                Text(initial)
-                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.white)
+                if hideAccountEmail {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(Color.white)
+                } else {
+                    Text(initial)
+                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.white)
+                }
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -379,14 +388,15 @@ struct MenuBarPopoverView: View {
 
                     if account != nil || hostStatus?.activeEmail != nil {
                         Button {
-                            hideAccountEmail.toggle()
+                            store.toggleAccountMasking(showToast: false)
                         } label: {
                             Image(systemName: hideAccountEmail ? "eye.slash.fill" : "eye.fill")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(palette.textTertiary)
+                                .foregroundStyle(hideAccountEmail ? palette.coralAccent : palette.textTertiary)
+                                .contentTransition(.symbolEffect(.replace))
                         }
                         .buttonStyle(.plain)
-                        .help(hideAccountEmail ? "显示完整邮箱" : "隐藏邮箱地址")
+                        .help(hideAccountEmail ? "显示完整账号信息（同步主窗口）" : "全局隐藏账号邮箱与昵称（同步主窗口）")
                     }
 
                     if let account {
@@ -474,7 +484,7 @@ struct MenuBarPopoverView: View {
 
     private func smartSwitchTooltip(targetHost: TargetHost) -> String {
         if let rec = store.recommendation {
-            return "一键智能热切 \(targetHost.fullTitle) → \(rec.account.email)（\(rec.reason)）"
+            return "一键智能热切 \(targetHost.fullTitle) → \(store.displayEmail(rec.account.email))（\(rec.reason)）"
         }
         return "暂无可切换的健康账号"
     }
@@ -1026,6 +1036,7 @@ private struct BentoQuotaStatCard: View {
                     Text("\(Int(pct.rounded()))")
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         .foregroundStyle(palette.textPrimary)
 
                     Text("%")
@@ -1102,9 +1113,15 @@ private struct ClaudeBarAccountRow: View {
                             .fill(palette.controlFill)
                             .frame(width: 24, height: 24)
                             .overlay(Circle().stroke(palette.controlBorder, lineWidth: 0.8))
-                        Text(initial)
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.textSecondary)
+                        if masked {
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(palette.textSecondary)
+                        } else {
+                            Text(initial)
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .foregroundStyle(palette.textSecondary)
+                        }
                     }
                 }
 
@@ -1162,7 +1179,7 @@ private struct ClaudeBarAccountRow: View {
                 isHovered = hovering
             }
         }
-        .help("\(account.email)\nGemini 5h \(fmt(gs.fiveHourPercent)) / 7d \(fmt(gs.weeklyPercent))\nClaude 5h \(fmt(cs.fiveHourPercent)) / 7d \(fmt(cs.weeklyPercent))")
+        .help("\(MenuBarEmailMask.format(account.email, masked: masked))\nGemini 5h \(fmt(gs.fiveHourPercent)) / 7d \(fmt(gs.weeklyPercent))\nClaude 5h \(fmt(cs.fiveHourPercent)) / 7d \(fmt(cs.weeklyPercent))")
     }
 
     private func quotaMicroChip(tag: String, percent: Double?, palette: MenuBarPalette) -> some View {
@@ -1195,12 +1212,25 @@ private struct ClaudeBarHourlyChartCard: View {
     let totalTokens: UInt64
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredHour: Int?
+    @State private var barsRevealed = false
 
     private let chartHeight: CGFloat = 78
 
     private var maxTokens: UInt64 {
         max(1, buckets.map(\.totalTokens).max() ?? 1)
+    }
+
+    private var peakHour: Int? {
+        guard let peak = buckets.max(by: { $0.totalTokens < $1.totalTokens }), peak.totalTokens > 0 else {
+            return nil
+        }
+        return peak.hour
+    }
+
+    private var dataSignature: UInt64 {
+        buckets.reduce(0) { $0 &+ $1.totalTokens &* UInt64($1.hour + 1) }
     }
 
     var body: some View {
@@ -1224,6 +1254,7 @@ private struct ClaudeBarHourlyChartCard: View {
                     Text(AppFormatters.compactCount(totalTokens))
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         .foregroundStyle(palette.textPrimary)
                     Text("今日总计")
                         .font(.system(size: 9, weight: .medium, design: .rounded))
@@ -1236,10 +1267,12 @@ private struct ClaudeBarHourlyChartCard: View {
                 Text(String(format: "%02d:00 · %@ Tokens · 缓存 %.0f%% · %llu 轮", h, AppFormatters.compactCount(b.totalTokens), cachePct, b.turns))
                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(palette.textPrimary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(palette.controlFill, in: Capsule())
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
             }
 
             VStack(spacing: 6) {
@@ -1257,32 +1290,70 @@ private struct ClaudeBarHourlyChartCard: View {
                     HStack(alignment: .bottom, spacing: 3.5) {
                         ForEach(buckets) { bucket in
                             let ratio = Double(bucket.totalTokens) / Double(maxTokens)
-                            let h: CGFloat = bucket.totalTokens > 0 ? max(5, chartHeight * ratio) : 3
+                            let targetH: CGFloat = bucket.totalTokens > 0 ? max(5, chartHeight * ratio) : 3
+                            let displayedH: CGFloat = (barsRevealed || reduceMotion) ? targetH : 3
                             let isDimmed = hoveredHour != nil && hoveredHour != bucket.hour
                             let isFocused = hoveredHour == bucket.hour
+                            let isPeak = peakHour == bucket.hour
 
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(
-                                    bucket.totalTokens > 0
-                                        ? (isFocused ? palette.coralAccent : palette.goldenChart)
-                                        : palette.progressTrack
-                                )
-                                .frame(height: h)
-                                .frame(maxWidth: .infinity)
-                                .opacity(isDimmed ? 0.35 : 1.0)
-                                .contentShape(Rectangle())
-                                .onHover { hovering in
-                                    withAnimation(.easeOut(duration: 0.1)) {
-                                        if hovering {
-                                            hoveredHour = bucket.hour
-                                        } else if hoveredHour == bucket.hour {
-                                            hoveredHour = nil
-                                        }
+                            VStack(spacing: 2) {
+                                if isFocused || (hoveredHour == nil && isPeak) {
+                                    Circle()
+                                        .fill(isFocused ? palette.coralAccent : palette.goldenChart)
+                                        .frame(width: 4, height: 4)
+                                        .shadow(color: (isFocused ? palette.coralAccent : palette.goldenChart).opacity(0.65), radius: 3)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(
+                                        bucket.totalTokens > 0
+                                            ? LinearGradient(
+                                                colors: isFocused
+                                                    ? [palette.coralAccent, palette.pinkHot]
+                                                    : (isPeak
+                                                        ? [palette.goldenChart, palette.coralAccent.opacity(0.85)]
+                                                        : [palette.goldenChart.opacity(0.95), palette.goldenChart.opacity(0.62)]),
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                            : LinearGradient(
+                                                colors: [palette.progressTrack, palette.progressTrack],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                    )
+                                    .frame(height: displayedH)
+                                    .shadow(
+                                        color: (isFocused ? palette.coralAccent : (isPeak ? palette.goldenChart : .clear))
+                                            .opacity(bucket.totalTokens > 0 ? 0.35 : 0),
+                                        radius: isFocused ? 5 : 3,
+                                        y: 1
+                                    )
+                                    .scaleEffect(x: isFocused ? 1.15 : 1.0, y: isFocused ? 1.04 : 1.0, anchor: .bottom)
+                                    .animation(
+                                        reduceMotion
+                                            ? nil
+                                            : .spring(duration: 0.48, bounce: 0.22).delay(barsRevealed ? Double(bucket.hour) * 0.012 : 0),
+                                        value: barsRevealed
+                                    )
+                            }
+                            .frame(maxWidth: .infinity)
+                            .opacity(isDimmed ? 0.35 : 1.0)
+                            .animation(.spring(duration: 0.22, bounce: 0.12), value: hoveredHour)
+                            .contentShape(Rectangle())
+                            .onHover { hovering in
+                                withAnimation(.spring(duration: 0.2, bounce: 0.1)) {
+                                    if hovering {
+                                        hoveredHour = bucket.hour
+                                    } else if hoveredHour == bucket.hour {
+                                        hoveredHour = nil
                                     }
                                 }
+                            }
                         }
                     }
-                    .frame(height: chartHeight, alignment: .bottom)
+                    .frame(height: chartHeight + 8, alignment: .bottom)
                 }
 
                 // Clean, non-truncating axis ticks
@@ -1300,6 +1371,16 @@ private struct ClaudeBarHourlyChartCard: View {
             }
         }
         .claudeBarCard()
+        .task(id: dataSignature) {
+            if reduceMotion {
+                barsRevealed = true
+                return
+            }
+            barsRevealed = false
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled else { return }
+            barsRevealed = true
+        }
     }
 
     private func dashedGuide(palette: MenuBarPalette) -> some View {

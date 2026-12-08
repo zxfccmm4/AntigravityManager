@@ -22,16 +22,27 @@ struct TelemetryView: View {
             VStack(alignment: .leading, spacing: 20) {
                 headerControls
                 framelessKPIStrip
+                    .staggeredEntrance(index: 0)
 
                 VStack(alignment: .leading, spacing: 10) {
                     SectionBarHeader(
                         title: "24 小时用量分布",
-                        detail: "高亮显示峰值时段，悬停可查任意小时详情"
+                        detail: "支持柱状图、趋势曲线与缓存堆叠切换，悬停查看任意时段明细"
                     )
                     PrecisionSurface(cornerRadius: 12) {
                         HourlyTokenChartView(buckets: snapshot.hourlyBuckets)
                     }
                 }
+                .staggeredEntrance(index: 1)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionBarHeader(
+                        title: "结构与效能透视",
+                        detail: "Token 构成环形分布与近期生成速率波动"
+                    )
+                    analyticsSplitStage
+                }
+                .staggeredEntrance(index: 2)
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -52,11 +63,12 @@ struct TelemetryView: View {
                         padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)
                     ) {
                         breakdownContent
-                            .id(perspective)
+                            .id("\(perspective.rawValue)-\(selectedRange.rawValue)")
                             .transition(.opacity)
                     }
-                    .animation(.easeOut(duration: 0.14), value: perspective)
+                    .animation(.easeOut(duration: 0.16), value: perspective)
                 }
+                .staggeredEntrance(index: 3)
             }
             .padding(.horizontal, 24)
             .padding(.top, 16)
@@ -127,7 +139,9 @@ struct TelemetryView: View {
                 kpiColumn(
                     label: "缓存命中率",
                     value: String(format: "%.1f%%", snapshot.cacheHitRate),
-                    footnote: "复用 \(AppFormatters.compactCount(snapshot.totalCacheTokens))"
+                    footnote: "复用 \(AppFormatters.compactCount(snapshot.totalCacheTokens))",
+                    ringProgress: snapshot.cacheHitRate / 100.0,
+                    ringTint: AppleTokens.healthy
                 )
 
                 HairlineDivider(vertical: true).frame(height: 44)
@@ -153,18 +167,34 @@ struct TelemetryView: View {
         }
     }
 
-    private func kpiColumn(label: String, value: String, footnote: String) -> some View {
+    private func kpiColumn(
+        label: String,
+        value: String,
+        footnote: String,
+        ringProgress: Double? = nil,
+        ringTint: Color = AppleTokens.healthy
+    ) -> some View {
         VStack(spacing: 3) {
             Text(label)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 22, weight: .semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            HStack(spacing: 8) {
+                if let ringProgress {
+                    AnimatedQuotaRingView(
+                        progress: ringProgress,
+                        tint: ringTint,
+                        size: 24,
+                        lineWidth: 3
+                    )
+                }
+                Text(value)
+                    .font(.system(size: 22, weight: .semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             Text(footnote)
                 .font(.caption2)
                 .monospacedDigit()
@@ -172,6 +202,42 @@ struct TelemetryView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Responsive 2-Column Animated Analytics Stage
+
+    private var analyticsSplitStage: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 14) {
+                PrecisionSurface(cornerRadius: 12) {
+                    TokenCompositionDonutView(snapshot: snapshot)
+                }
+                .frame(maxWidth: .infinity)
+
+                PrecisionSurface(cornerRadius: 12) {
+                    ThroughputTrendChartView(
+                        turns: snapshot.recentTurns,
+                        avgTps: snapshot.avgTps,
+                        avgCacheHit: snapshot.cacheHitRate
+                    )
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(minWidth: 740)
+
+            VStack(spacing: 14) {
+                PrecisionSurface(cornerRadius: 12) {
+                    TokenCompositionDonutView(snapshot: snapshot)
+                }
+                PrecisionSurface(cornerRadius: 12) {
+                    ThroughputTrendChartView(
+                        turns: snapshot.recentTurns,
+                        avgTps: snapshot.avgTps,
+                        avgCacheHit: snapshot.cacheHitRate
+                    )
+                }
+            }
+        }
     }
 
     // MARK: - Breakdown Content
@@ -192,7 +258,8 @@ struct TelemetryView: View {
                             subtitle: String(format: "缓存 %.1f%% · 均值 %.1f tok/s (峰值 %.1f) · %llu 轮", m.cacheHitRate, m.avgTps, m.peakTps, m.turns),
                             trailing: AppFormatters.compactCount(m.totalTokens),
                             ratio: Double(m.totalTokens) / Double(maxT),
-                            tint: m.model.lowercased().contains("claude") ? AppleTokens.claudeTint : AppleTokens.geminiTint
+                            tint: m.model.lowercased().contains("claude") ? AppleTokens.claudeTint : AppleTokens.geminiTint,
+                            index: idx
                         )
                     }
                 }
@@ -211,7 +278,8 @@ struct TelemetryView: View {
                             subtitle: t.errors > 0 ? "异常 \(t.errors) 次" : "执行正常",
                             trailing: "\(t.calls) 次",
                             ratio: Double(t.calls) / Double(maxC),
-                            tint: t.errors > 0 ? AppleTokens.warning : Color.primary.opacity(0.45)
+                            tint: t.errors > 0 ? AppleTokens.warning : Color.primary.opacity(0.45),
+                            index: idx
                         )
                     }
                 }
@@ -230,7 +298,8 @@ struct TelemetryView: View {
                             subtitle: "\(w.sessions) 个会话 · \(w.turns) 轮 · 主力 \(w.topModel)",
                             trailing: AppFormatters.compactCount(w.totalTokens),
                             ratio: Double(w.totalTokens) / Double(maxW),
-                            tint: AppleTokens.geminiTint
+                            tint: AppleTokens.geminiTint,
+                            index: idx
                         )
                     }
                 }
@@ -248,7 +317,8 @@ struct TelemetryView: View {
                             subtitle: String(format: "%@ · 缓存 %.1f%% · %.1f tok/s", turn.timeLabel, turn.cacheHitRate, turn.tps),
                             trailing: AppFormatters.compactCount(turn.totalTokens),
                             ratio: turn.cacheHitRate / 100.0,
-                            tint: AppleTokens.healthy
+                            tint: AppleTokens.healthy,
+                            index: idx
                         )
                     }
                 }
@@ -277,6 +347,9 @@ private struct TelemetryProgressRow: View {
     let trailing: String
     let ratio: Double
     let tint: Color
+    var index: Int = 0
+
+    @State private var isHovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -290,11 +363,25 @@ private struct TelemetryProgressRow: View {
                     .font(.callout.weight(.semibold))
                     .monospacedDigit()
             }
-            PrecisionProgressBar(progress: ratio, tint: tint, height: 3.5)
+            PrecisionProgressBar(
+                progress: ratio,
+                tint: tint,
+                height: isHovered ? 5 : 3.8,
+                animateOnAppear: true,
+                animationDelay: min(Double(index) * 0.025, 0.25)
+            )
             Text(subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(isHovered ? AppleTokens.hoverSurface : Color.clear)
+        )
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .onHover { isHovered = $0 }
     }
 }
