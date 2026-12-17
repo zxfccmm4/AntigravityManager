@@ -17,11 +17,6 @@ on:
         description: "GitHub Release tag to attach artifacts to (e.g. v2.5.0); leave empty for artifact-only build"
         required: false
         default: ""
-      skip_macos:
-        description: "Skip macOS runner (useful if macOS artifacts were already uploaded locally)"
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   contents: write
@@ -34,7 +29,6 @@ jobs:
   build-and-publish:
     name: Build & Package (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    if: ${{ !(matrix.platform == 'macos-aarch64' && inputs.skip_macos == true) }}
     strategy:
       fail-fast: false
       matrix:
