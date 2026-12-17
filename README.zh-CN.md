@@ -217,10 +217,8 @@ swift build --package-path Packages/AntigravityCore
 
 ## 致谢
 
-- **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — 核心协议解析、双池配额结构与备份格式兼容参考
-- **[missuo/agyx](https://github.com/missuo/agyx)** — 零弹窗 `/usr/bin/security -i` Keychain 槽位读写、`writer_id` 外部切换同步与 `cdat`/`mdat` 锁定守护架构参考
-- **[zxfccmm4/tamio](https://github.com/zxfccmm4/tamio)** — Apple HIG 视觉风格与 README 排版参考
-- **ClaudeBar** — 菜单栏悬浮控制中心设计灵感
+- **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — 配额协议与备份格式参考
+- **[missuo/agyx](https://github.com/missuo/agyx)** — Keychain 槽位切换与防覆盖守护思路参考
 
 ## 开源协议
 

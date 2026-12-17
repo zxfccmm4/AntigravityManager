@@ -217,10 +217,8 @@ swift build --package-path Packages/AntigravityCore
 
 ## Credits
 
-- **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — Protocol parsing, dual-pool quota model, and backup format compatibility
-- **[missuo/agyx](https://github.com/missuo/agyx)** — Zero-prompt `/usr/bin/security -i` Keychain slot access, `writer_id` external sync, and `cdat`/`mdat` pin-watcher architecture
-- **[zxfccmm4/tamio](https://github.com/zxfccmm4/tamio)** — Apple HIG visual direction and README structure
-- **ClaudeBar** — Floating menu bar control center inspiration
+- **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — Quota protocol and backup format reference
+- **[missuo/agyx](https://github.com/missuo/agyx)** — Keychain slot switching and pin-guard design reference
 
 ## License
 
