@@ -2,6 +2,17 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.5.0 - 2026-12-17
+
+### Features
+- **Cross-Platform Rust + Tauri v2 Desktop App & Standalone `agm` CLI**: Added a full cross-platform Rust workspace (`agm-domain`, `agm-infra`, `agm-core`, `agm-cli`) and Tauri v2 + React 19 desktop app for **macOS / Windows / Linux**, 100% disk-compatible with `~/.antigravity_manager_swift/` (`0700 / 0600` atomic writes). Includes dynamic `tiny-skia` tray icons, floating tray quick-switch panel with inline toast feedback, top low-quota alert HUD, 24h 3-mode interactive telemetry charts with 2x Retina PNG poster export, and a standalone `agm` CLI supporting `--json` and `--masked`.
+- **Slotted Keychain Switching & Background Pin Watcher (`missuo/agyx`-Aligned)**: Implemented full `slottedTokenStorage` support for Antigravity 2.41+ (`language_server`) and `agy` 1.5.30+, routing consumer accounts to `gemini/antigravity` (removing `~/.gemini/antigravity-unified-session` and stale `antigravity-unified` / fallback files) and Unified / Enterprise GCP accounts to `gemini/antigravity-unified` (`"unified": true`). Added `keep_keychain_pinned` (default enabled) with an 8-second `cdat`/`mdat` metadata watcher that restores the pinned account if a running session's background token refresh overwrites Keychain while following deliberate manual sign-ins.
+- **Configurable Quota Display Window (`5h` / `7d` / `Bottleneck`) & macOS Swift UI Redesign**: Added persistent `quota_display_window` selection across Dashboard, Accounts, Menu Bar / Tray icon, and Settings; redesigned the native macOS Swift interface with an AppKit-hosted window/panel architecture and synchronized slotted Keychain switching in `Packages/AntigravityCore`.
+
+### Fixes
+- **Hot-Switch Reliability on Antigravity 2.41+ & `agy` 1.5.30+**: Fixed hot-switching silently sticking to the previous account when `~/.gemini/antigravity-unified-session` existed; switched macOS Keychain writes to in-place `/usr/bin/security -i` without preemptive delete or `-A` (eliminating ACL prompts and preserving `cdat` stamps), added 32-byte random `writer_id` generation, propagated Keychain write errors instead of swallowing them, and ensured at least 10 minutes of access-token freshness before writing a slot.
+- **Active Host Detection, Single-Host Smart Switch & OAuth Scopes**: Updated `detect_active_hosts` and System Doctor to read the active Keychain slot directly (falling back to `state.vscdb` / `google_accounts.json`); fixed single-host `smart_switch` excluding accounts bound to unrelated hosts; expanded OAuth scopes to match `agy` (`openid`, `email`, `profile`, `cloud-platform`, `aicode`, `cclog`, `experimentsandconfigs`) with `prompt=consent select_account`; surfaced toast notifications and live switching state inside the tray panel.
+
 ## 2.4.0 - 2026-12-08
 
 ### Features
