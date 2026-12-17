@@ -1,0 +1,17 @@
+[package]
+name = "agm-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "agm"
+path = "src/main.rs"
+
+[dependencies]
+agm-core.workspace = true
+agm-domain.workspace = true
+agm-infra.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

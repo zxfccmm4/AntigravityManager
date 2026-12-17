@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/agm-domain",
+    "crates/agm-infra",
+    "crates/agm-core",
+    "crates/agm-cli",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "2.5.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+agm-domain = { path = "crates/agm-domain" }
+agm-infra = { path = "crates/agm-infra" }
+agm-core = { path = "crates/agm-core" }
+
+async-trait = "0.1"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+keyring = "3"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+tempfile = "3"
+thiserror = "2"
+tiny-skia = "0.11"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }

@@ -1,0 +1,96 @@
+name: Rust Cross-Platform Build & Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust-release.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+  workflow_dispatch:
+
+jobs:
+  core-test:
+    name: Core Tests & Clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux GTK/WebKit deps
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Run Rust core tests
+        working-directory: rust
+        run: cargo test -p agm-domain -p agm-infra -p agm-core -p agm-cli
+
+      - name: Build agm CLI
+        working-directory: rust
+        run: cargo build --release -p agm-cli
+
+  desktop-bundle:
+    name: Tauri Desktop Bundle (${{ matrix.platform }})
+    needs: core-test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-aarch64
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+          - platform: windows-x86_64
+            os: windows-latest
+            args: ""
+          - platform: linux-x86_64
+            os: ubuntu-latest
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri deps
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: rust/apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri app
+        working-directory: rust/apps/desktop
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigravity-manager-${{ matrix.platform }}
+          path: |
+            rust/target/**/bundle/dmg/*.dmg
+            rust/target/**/bundle/nsis/*.exe
+            rust/target/**/bundle/msi/*.msi
+            rust/target/**/bundle/deb/*.deb
+            rust/target/**/bundle/appimage/*.AppImage
