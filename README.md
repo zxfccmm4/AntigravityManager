@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./App/Assets.xcassets/HostIconApp.imageset/HostIconApp@2x.png" width="104" height="104" alt="Antigravity Manager" />
+<img src="./apps/desktop/public/assets/host-app.png" width="104" height="104" alt="Antigravity Manager" />
 
 # Antigravity Manager
 
@@ -15,7 +15,6 @@
   <a href="https://github.com/zxfccmm4/AntigravityManager/actions/workflows/rust-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/zxfccmm4/AntigravityManager/rust-release.yml?style=flat-square&label=CI" alt="CI Status" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-1C1C1E?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-v2-DE5833?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri v2" />
-  <img src="https://img.shields.io/badge/Swift-6.2%20macOS-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
   <img src="https://img.shields.io/badge/License-MIT-34C759?style=flat-square" alt="MIT License" />
 </p>
 
@@ -33,12 +32,7 @@
 
 ---
 
-Manage all of your Google accounts for **Antigravity** in one lightweight desktop cockpit and CLI — monitor **Gemini** and **Claude** 5h/7d quotas in real time, hot-switch across **Antigravity App**, **Antigravity IDE**, **VS Code / Cursor ACP**, and **`agy` CLI**, protect your chosen Keychain session from background overwrites, and analyze local token usage with **zero proxy and zero traffic interception**.
-
-Antigravity Manager ships in two interoperable editions sharing the exact same isolated data store (`~/.antigravity_manager_swift/`, `0700 / 0600`):
-
-- **Rust + Tauri v2 Desktop App & `agm` CLI (Recommended)** — Cross-platform native installers for **macOS**, **Windows**, and **Linux**.
-- **Native macOS Swift 6 App** — Pure AppKit/SwiftUI edition for macOS 26+ with MacBook Notch Dynamic Island HUD.
+Manage all of your Google accounts for **Antigravity** in one lightweight **Rust + Tauri v2** desktop cockpit and standalone **`agm` CLI** across **macOS**, **Windows**, and **Linux** — monitor **Gemini** and **Claude** 5h/7d quotas in real time, hot-switch across **Antigravity App**, **Antigravity IDE**, **VS Code / Cursor ACP**, and **`agy` CLI**, protect your chosen Keychain session from background overwrites, and analyze local token usage with **zero proxy and zero traffic interception**.
 
 ---
 
@@ -67,7 +61,7 @@ Download prebuilt installers and standalone CLI binaries from **[GitHub Releases
 | **App** | Antigravity Desktop (`2.x` Hub & `1.x`) | Slotted Keychain (`gemini/antigravity` & `gemini/antigravity-unified` + `~/.gemini/antigravity-unified-session`) & atomic SQLite `state.vscdb` | Writes fresh token with random 32-byte `writer_id`, syncs slot flag, restarts `language_server` past 2.x cooldown (clean restart fallback), isolates device fingerprint |
 | **IDE** | Antigravity IDE | Atomic SQLite `state.vscdb` (Protobuf) | Preserves active IDE workspace with isolated device fingerprint |
 | **ACP** | VS Code / Cursor ACP | `~/.gemini/antigravity-acp/acp_token.json` & Keychain | Updates credentials immediately without restarting the editor |
-| **CLI** | `agy` (`1.5.30+`) | Slotted Keychain (`security -i` stdin pipe) & `~/.gemini/` fallback | Instant session switch with zero shell history leakage |
+| **CLI** | `agy` (`1.5.30+`) | Slotted Keychain (`security -i` stdin pipe on macOS, OS keyring on Windows/Linux) & `~/.gemini/` fallback | Instant session switch with zero shell history leakage |
 
 ---
 
@@ -88,7 +82,7 @@ Download prebuilt installers and standalone CLI binaries from **[GitHub Releases
 ### Accounts Workbench, Privacy Masking & Tray Control Center
 - **Master-Detail Accounts View**: Switch between table and card grid views, trigger single-host relay switches inline (`App` / `IDE` / `ACP` / `CLI`), tune priority/tags, manage isolated hardware fingerprints with history rollback, and import/export portable JSON backups.
 - **Global Privacy Masking (`⇧⌘P` / `Ctrl+Shift+P`)**: Hides emails, names, initials, and device IDs everywhere in one click (main window, tray panel, HUD, toasts), with temporary per-account reveal inside the inspector.
-- **Dynamic Tray Icon & Floating Panel**: Live dual-pool tray icon (`tiny-skia` on desktop, template `NSStatusItem` on Swift) with a floating quick-switch popover, per-host scope tabs, inline toast feedback, and compact today's telemetry.
+- **Dynamic Tray Icon & Floating Panel**: Live `tiny-skia` dual-pool tray icon with a floating quick-switch popover, per-host scope tabs, inline toast feedback, and compact today's telemetry.
 
 ### Zero-Proxy Local Telemetry & Retina Posters
 - **Read-Only Local Analytics**: Parses `~/.gemini/antigravity` transcripts directly across **Today**, **7 Days**, **30 Days**, and **All Time** — no local proxy server, no MITM certificates, no data leaves your machine.
@@ -161,8 +155,6 @@ agm backup import ./accounts-backup.json
 
 ## Build from Source
 
-### Rust + Tauri v2 Desktop App & `agm` CLI (macOS / Windows / Linux)
-
 Requires **Rust (stable)**, **Node.js 20+**, and **pnpm**. On Linux (Debian/Ubuntu), install Tauri system packages first:
 
 ```sh
@@ -175,24 +167,14 @@ git clone https://github.com/zxfccmm4/AntigravityManager.git
 cd AntigravityManager
 
 # Run all workspace unit & integration tests
-cargo test --manifest-path rust/Cargo.toml --workspace
+cargo test --workspace
 
 # Start Tauri v2 desktop app in dev mode
-cd rust/apps/desktop && pnpm install && cd ../..
-./rust/scripts/dev.sh
+cd apps/desktop && pnpm install && cd ../..
+./scripts/dev.sh
 
 # Test and build Release CLI + native installer for your current OS
-./rust/scripts/build.sh
-```
-
-### Native macOS Swift 6 Edition (Optional, macOS 26+)
-
-Requires **macOS 26.0+**, **Xcode 26+** (`Swift 6.2`), and optionally **XcodeGen** (`brew install xcodegen`).
-
-```sh
-swift build --package-path Packages/AntigravityCore
-./scripts/run.sh
-./scripts/package-dmg.sh
+./scripts/build.sh
 ```
 
 <details>
@@ -200,16 +182,15 @@ swift build --package-path Packages/AntigravityCore
 
 | Path | Description |
 | :--- | :--- |
-| `rust/crates/agm-domain` | Pure domain models & algorithms (`ProtobufWire`, `QuotaParser`, `SmartPickEngine`, `LowQuotaMonitor`, `AccountPrivacyMask`, `DeviceFingerprintGenerator`, `TelemetryParser`) |
-| `rust/crates/agm-infra` | Atomic `AccountStore`, SQLite `state.vscdb` injector, Google OAuth 2.0 loopback server, CloudCode quota/ban client, read-only JSONL telemetry repo, cross-platform `SystemEnvironment` & Keychain adapter |
-| `rust/crates/agm-core` | `AccountService`, `QuotaService`, slotted Keychain `HostSwitchService`, `TelemetryService`, and integration tests |
-| `rust/crates/agm-cli` | Standalone `agm` CLI (`--json`, `--masked`) |
-| `rust/apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 desktop UI, `tiny-skia` tray icon, Keychain pin watcher, and top alert HUD |
-| `Packages/AntigravityCore` | Native Swift 6 core package (`AntigravityDomain`, `AntigravityInfra`, `AntigravityCore`) |
-| `App/` | Native macOS 26 AppKit/SwiftUI app, floating Menu Bar glass panel, and Notch Dynamic Island HUD |
+| `crates/agm-domain` | Pure domain models & algorithms (`ProtobufWire`, `QuotaParser`, `SmartPickEngine`, `LowQuotaMonitor`, `AccountPrivacyMask`, `DeviceFingerprintGenerator`, `TelemetryParser`) |
+| `crates/agm-infra` | Atomic `AccountStore`, SQLite `state.vscdb` injector, Google OAuth 2.0 loopback server, CloudCode quota/ban client, read-only JSONL telemetry repo, cross-platform `SystemEnvironment` & Keychain adapter |
+| `crates/agm-core` | `AccountService`, `QuotaService`, slotted Keychain `HostSwitchService`, `TelemetryService`, and integration tests |
+| `crates/agm-cli` | Standalone `agm` CLI (`--json`, `--masked`) |
+| `apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 desktop UI, `tiny-skia` tray icon, Keychain pin watcher, and top alert HUD |
+| `scripts/` | `dev.sh` (Tauri dev launch) and `build.sh` (tests, release `agm` CLI & desktop installer) |
 | `.github/workflows/rust-release.yml` | Cross-platform CI test, build & automated GitHub Release upload for macOS, Windows, and Linux |
 
-**Local Privacy Storage**: All saved accounts, configs, and device fingerprint snapshots are stored atomically in `~/.antigravity_manager_swift/` (`0700` directory, `0600` files), shared identically by the Rust and Swift editions and fully isolated from `~/.antigravity_tools/`.
+**Local Privacy Storage**: All saved accounts, configs, and device fingerprint snapshots are stored atomically in `~/.antigravity_manager_swift/` (`0700` directory, `0600` files), fully isolated from `~/.antigravity_tools/`.
 
 </details>
 

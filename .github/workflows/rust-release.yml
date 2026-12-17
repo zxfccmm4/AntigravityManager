@@ -4,13 +4,19 @@ on:
   push:
     branches: [main]
     paths:
-      - "rust/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "apps/**"
       - ".github/workflows/rust-release.yml"
     tags:
       - "v*"
   pull_request:
     paths:
-      - "rust/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "apps/**"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -74,19 +80,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Run Rust core tests
-        working-directory: rust
         run: cargo test -p agm-domain -p agm-infra -p agm-core -p agm-cli
 
       - name: Build release agm CLI
-        working-directory: rust
         run: cargo build --release -p agm-cli
 
       - name: Install frontend dependencies
-        working-directory: rust/apps/desktop
+        working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
 
       - name: Build Tauri v2 desktop bundle
-        working-directory: rust/apps/desktop
+        working-directory: apps/desktop
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: pnpm tauri build ${{ matrix.tauri_args }}
@@ -102,7 +106,7 @@ jobs:
           fi
           VER="${TAG#v}"
           if [ -z "$VER" ]; then
-            VER="$(grep -m1 '^version' rust/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+            VER="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           fi
           echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
           echo "RELEASE_VER=${VER}" >> "$GITHUB_ENV"
@@ -110,23 +114,23 @@ jobs:
           mkdir -p release-assets
 
           if [ "${{ matrix.platform }}" = "macos-aarch64" ]; then
-            DMG="$(find rust/target -path '*/bundle/dmg/*.dmg' | head -n 1)"
+            DMG="$(find target -path '*/bundle/dmg/*.dmg' | head -n 1)"
             cp "$DMG" "release-assets/AntigravityManager-${VER}-arm64.dmg"
-            tar -czf "release-assets/agm-${VER}-macos-arm64.tar.gz" -C rust/target/release agm
+            tar -czf "release-assets/agm-${VER}-macos-arm64.tar.gz" -C target/release agm
           elif [ "${{ matrix.platform }}" = "linux-x86_64" ]; then
-            DEB="$(find rust/target -path '*/bundle/deb/*.deb' | head -n 1 || true)"
+            DEB="$(find target -path '*/bundle/deb/*.deb' | head -n 1 || true)"
             if [ -n "$DEB" ]; then
               cp "$DEB" "release-assets/AntigravityManager-${VER}-linux-amd64.deb"
             fi
-            APPIMG="$(find rust/target -path '*/bundle/appimage/*.AppImage' | head -n 1 || true)"
+            APPIMG="$(find target -path '*/bundle/appimage/*.AppImage' | head -n 1 || true)"
             if [ -n "$APPIMG" ]; then
               cp "$APPIMG" "release-assets/AntigravityManager-${VER}-linux-x86_64.AppImage"
             fi
-            RPM="$(find rust/target -path '*/bundle/rpm/*.rpm' | head -n 1 || true)"
+            RPM="$(find target -path '*/bundle/rpm/*.rpm' | head -n 1 || true)"
             if [ -n "$RPM" ]; then
               cp "$RPM" "release-assets/AntigravityManager-${VER}-linux-x86_64.rpm"
             fi
-            tar -czf "release-assets/agm-${VER}-linux-x86_64.tar.gz" -C rust/target/release agm
+            tar -czf "release-assets/agm-${VER}-linux-x86_64.tar.gz" -C target/release agm
           fi
 
           ls -lh release-assets/
@@ -142,7 +146,7 @@ jobs:
           }
           $ver = $tag -replace '^v', ''
           if ([string]::IsNullOrEmpty($ver)) {
-            $line = Select-String -Path "rust/Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            $line = Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
             $ver = $line.Matches[0].Groups[1].Value
           }
           Add-Content -Path $env:GITHUB_ENV -Value "RELEASE_TAG=$tag"
@@ -150,15 +154,15 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
 
-          $nsis = Get-ChildItem -Path "rust/target" -Recurse -Filter "*-setup.exe" | Select-Object -First 1
+          $nsis = Get-ChildItem -Path "target" -Recurse -Filter "*-setup.exe" | Select-Object -First 1
           if ($nsis) {
             Copy-Item $nsis.FullName "release-assets/AntigravityManager-$ver-windows-x86_64-setup.exe"
           }
-          $msi = Get-ChildItem -Path "rust/target" -Recurse -Filter "*.msi" | Select-Object -First 1
+          $msi = Get-ChildItem -Path "target" -Recurse -Filter "*.msi" | Select-Object -First 1
           if ($msi) {
             Copy-Item $msi.FullName "release-assets/AntigravityManager-$ver-windows-x86_64.msi"
           }
-          Compress-Archive -Path "rust/target/release/agm.exe" -DestinationPath "release-assets/agm-$ver-windows-x86_64.zip" -Force
+          Compress-Archive -Path "target/release/agm.exe" -DestinationPath "release-assets/agm-$ver-windows-x86_64.zip" -Force
 
           Get-ChildItem release-assets/ | Format-Table Name, Length
 

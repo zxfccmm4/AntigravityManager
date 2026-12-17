@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./App/Assets.xcassets/HostIconApp.imageset/HostIconApp@2x.png" width="104" height="104" alt="Antigravity Manager" />
+<img src="./apps/desktop/public/assets/host-app.png" width="104" height="104" alt="Antigravity Manager" />
 
 # Antigravity Manager
 
@@ -15,7 +15,6 @@
   <a href="https://github.com/zxfccmm4/AntigravityManager/actions/workflows/rust-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/zxfccmm4/AntigravityManager/rust-release.yml?style=flat-square&label=CI" alt="CI 状态" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-1C1C1E?style=flat-square" alt="支持平台" />
   <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-v2-DE5833?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri v2" />
-  <img src="https://img.shields.io/badge/Swift-6.2%20macOS-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
   <img src="https://img.shields.io/badge/License-MIT-34C759?style=flat-square" alt="MIT 协议" />
 </p>
 
@@ -33,12 +32,7 @@
 
 ---
 
-在一个轻量桌面控制台与命令行工具中统一管理你的 **Antigravity** 多账号——实时监控 **Gemini** / **Claude** 5h 与 7d 双池余量，在 **Antigravity App**、**Antigravity IDE**、**VS Code / Cursor ACP** 与 **`agy` CLI** 之间无感热切，守护 Keychain 活跃账号不被后台会话覆盖，并以**零代理、零流量劫持**的方式只读分析本地 Token 消耗。
-
-项目提供两套 100% 数据互通的版本，共享同一独立凭据目录（`~/.antigravity_manager_swift/`，`0700 / 0600` 原子落盘）：
-
-- **Rust + Tauri v2 桌面端与 `agm` CLI（推荐）** — 提供 **macOS / Windows / Linux** 三端预编译安装包与独立命令行工具。
-- **原生 macOS Swift 6 版本** — 面向 macOS 26+ 的纯 AppKit/SwiftUI 原生版，带 MacBook 刘海灵动岛 HUD。
+基于 **Rust + Tauri v2** 构建的跨平台 **Antigravity** 多账号控制台与独立 **`agm` CLI**，支持 **macOS / Windows / Linux** 三端——实时监控 **Gemini** / **Claude** 5h 与 7d 双池余量，在 **Antigravity App**、**Antigravity IDE**、**VS Code / Cursor ACP** 与 **`agy` CLI** 之间无感热切，守护 Keychain 活跃账号不被后台会话覆盖，并以**零代理、零流量劫持**的方式只读分析本地 Token 消耗。
 
 ---
 
@@ -67,7 +61,7 @@
 | **App** | Antigravity 桌面端（`2.x` Hub & `1.x`） | 双槽位 Keychain（`gemini/antigravity` 与 `gemini/antigravity-unified` + `~/.gemini/antigravity-unified-session`）及原子 SQLite `state.vscdb` | 写入带 32 字节随机 `writer_id` 的新鲜令牌，同步槽位标记文件，跨过 2.x 冷却期热重载 `language_server`（失败自动干净重启），隔离设备指纹 |
 | **IDE** | Antigravity IDE | 原子 SQLite `state.vscdb`（Protobuf） | 保留当前 IDE 工作区会话，独立设备指纹隔离 |
 | **ACP** | VS Code / Cursor ACP 插件 | `~/.gemini/antigravity-acp/acp_token.json` 与 Keychain | 无需重启编辑器即时生效 |
-| **CLI** | `agy`（`1.5.30+`） | 双槽位 Keychain（`security -i` stdin 管道）与 `~/.gemini/` 回退文件 | 凭据不落命令行历史，即时切换 CLI 会话 |
+| **CLI** | `agy`（`1.5.30+`） | 双槽位 Keychain（macOS 走 `security -i` stdin 管道，Windows/Linux 走系统 Keyring）与 `~/.gemini/` 回退文件 | 凭据不落命令行历史，即时切换 CLI 会话 |
 
 ---
 
@@ -88,7 +82,7 @@
 ### 账号工作台、隐私打码与托盘控制中心
 - **Master-Detail 账号管理**：支持列表与网格双视图、行内四宿主图标直切（`App / IDE / ACP / CLI`）、右侧原位检查器（分模型明细、优先级与标签、硬件指纹历史回滚）以及兼容格式的 JSON 备份导入/导出。
 - **全局一键隐私打码（`⇧⌘P` / `Ctrl+Shift+P`）**：主窗口、托盘面板、预警 HUD 与 Toast 同步打码邮箱、昵称与设备指纹；检查器内支持对单个账号临时明文查看。
-- **动态托盘图标与悬浮切号面板**：实时渲染双池余量图标（Tauri 版采用 `tiny-skia`，Swift 版为模板 `NSStatusItem`），左键呼出悬浮面板，支持分宿主切换、内联 Toast 状态提示与紧凑今日遥测。
+- **动态托盘图标与悬浮切号面板**：基于 `tiny-skia` 实时渲染双池余量图标，左键呼出悬浮面板，支持分宿主切换、内联 Toast 状态提示与紧凑今日遥测。
 
 ### 零代理本地遥测与 2x Retina 海报
 - **只读本地日志分析**：直接解析 `~/.gemini/antigravity` 会话记录，覆盖 **今日 / 7 天 / 30 天 / 全部**——不启动本地代理、不安装证书、不上传任何数据。
@@ -161,8 +155,6 @@ agm backup import ./accounts-backup.json
 
 ## 从源码构建
 
-### Rust + Tauri v2 桌面端与 `agm` CLI（macOS / Windows / Linux）
-
 环境要求：**Rust（stable）**、**Node.js 20+**、**pnpm**。Linux（Debian/Ubuntu）需先安装 Tauri 系统依赖：
 
 ```sh
@@ -175,24 +167,14 @@ git clone https://github.com/zxfccmm4/AntigravityManager.git
 cd AntigravityManager
 
 # 运行全部单元测试与集成测试
-cargo test --manifest-path rust/Cargo.toml --workspace
+cargo test --workspace
 
 # 启动 Tauri v2 桌面端开发模式
-cd rust/apps/desktop && pnpm install && cd ../..
-./rust/scripts/dev.sh
+cd apps/desktop && pnpm install && cd ../..
+./scripts/dev.sh
 
 # 运行测试并构建当前平台的 Release CLI 与桌面安装包
-./rust/scripts/build.sh
-```
-
-### 原生 macOS Swift 6 版本（可选，macOS 26+）
-
-环境要求：**macOS 26.0+**、**Xcode 26+**（`Swift 6.2`），可选 **XcodeGen**（`brew install xcodegen`）。
-
-```sh
-swift build --package-path Packages/AntigravityCore
-./scripts/run.sh
-./scripts/package-dmg.sh
+./scripts/build.sh
 ```
 
 <details>
@@ -200,16 +182,15 @@ swift build --package-path Packages/AntigravityCore
 
 | 路径 | 说明 |
 | :--- | :--- |
-| `rust/crates/agm-domain` | 纯领域模型与无副作用算法（`ProtobufWire`、`QuotaParser`、`SmartPickEngine`、`LowQuotaMonitor`、`AccountPrivacyMask`、`DeviceFingerprintGenerator`、`TelemetryParser`） |
-| `rust/crates/agm-infra` | 原子落盘 `AccountStore`、SQLite `state.vscdb` 注入器、Google OAuth 2.0 回调服务、CloudCode 配额/封禁客户端、只读 JSONL 遥测仓库、跨平台 `SystemEnvironment` 与 Keychain 适配 |
-| `rust/crates/agm-core` | `AccountService`、`QuotaService`、双槽位 Keychain `HostSwitchService`、`TelemetryService` 与集成测试 |
-| `rust/crates/agm-cli` | 独立 `agm` CLI 工具（支持 `--json` 与 `--masked`） |
-| `rust/apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 桌面界面、`tiny-skia` 动态托盘、Keychain 锁定守护与顶部预警 HUD |
-| `Packages/AntigravityCore` | 原生 Swift 6 核心库（`AntigravityDomain`、`AntigravityInfra`、`AntigravityCore`） |
-| `App/` | 原生 macOS 26 AppKit/SwiftUI 界面、悬浮菜单栏玻璃面板与 MacBook 刘海灵动岛 HUD |
+| `crates/agm-domain` | 纯领域模型与无副作用算法（`ProtobufWire`、`QuotaParser`、`SmartPickEngine`、`LowQuotaMonitor`、`AccountPrivacyMask`、`DeviceFingerprintGenerator`、`TelemetryParser`） |
+| `crates/agm-infra` | 原子落盘 `AccountStore`、SQLite `state.vscdb` 注入器、Google OAuth 2.0 回调服务、CloudCode 配额/封禁客户端、只读 JSONL 遥测仓库、跨平台 `SystemEnvironment` 与 Keychain 适配 |
+| `crates/agm-core` | `AccountService`、`QuotaService`、双槽位 Keychain `HostSwitchService`、`TelemetryService` 与集成测试 |
+| `crates/agm-cli` | 独立 `agm` CLI 工具（支持 `--json` 与 `--masked`） |
+| `apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 桌面界面、`tiny-skia` 动态托盘、Keychain 锁定守护与顶部预警 HUD |
+| `scripts/` | `dev.sh`（开发模式启动）与 `build.sh`（测试、构建 Release CLI 与桌面安装包） |
 | `.github/workflows/rust-release.yml` | macOS / Windows / Linux 三端自动化测试、编译与 Release 上传工作流 |
 
-**本地隐私存储**：所有账号凭据、配置与设备指纹快照均以原子替换方式保存在 `~/.antigravity_manager_swift/`（目录 `0700`，文件 `0600`），Rust 版与 Swift 版无缝共享，且与 `~/.antigravity_tools/` 完全隔离。
+**本地隐私存储**：所有账号凭据、配置与设备指纹快照均以原子替换方式保存在 `~/.antigravity_manager_swift/`（目录 `0700`，文件 `0600`），与 `~/.antigravity_tools/` 完全隔离。
 
 </details>
 
