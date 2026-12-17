@@ -6,9 +6,9 @@
 
 - `crates/agm-domain`：纯领域模型与无副作用算法（`ProtobufWire`、`QuotaParser`、`SmartPickEngine`、`LowQuotaMonitor`、`AccountPrivacyMask`、`DeviceFingerprintGenerator`、`TelemetryParser`）。
 - `crates/agm-infra`：基础设施与三端 OS 适配（原子安全落盘 `AccountStore`、`rusqlite` 内置 SQLite `state.vscdb` 注入、Google OAuth 2.0 + `127.0.0.1` 回调服务、CloudCode 配额与封禁探针客户端、只读 JSONL 遥测仓库、macOS/Windows/Linux `SystemEnvironment`）。
-- `crates/agm-core`：`AntigravityServices`（`AccountService`、`QuotaService`、`HostSwitchService`、`TelemetryService`）及全量集成测试。
+- `crates/agm-core`：`AntigravityServices`（`AccountService`、`QuotaService`、支持 `gemini/antigravity` 与 `gemini/antigravity-unified` 双槽位及 `writer_id` 同步的 `HostSwitchService`、`TelemetryService`）及全量集成测试。
 - `crates/agm-cli`：独立 `agm` CLI 工具，支持 `--json` 与 `--masked`。
-- `apps/desktop`：Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 桌面应用（主窗口、动态 `tiny-skia` 系统托盘与悬浮控制面板、顶部低配额预警 HUD、24h 三模交互图表与 2x Retina 海报导出、全局快捷键）。
+- `apps/desktop`：Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 桌面应用（主窗口、动态 `tiny-skia` 系统托盘与带内联 Toast 的悬浮控制面板、8 秒 Keychain 锁定防覆盖守护 `keep_keychain_pinned`、顶部低配额预警 HUD、24h 三模交互图表与 2x Retina 海报导出、全局快捷键）。
 
 ## 常用命令
 

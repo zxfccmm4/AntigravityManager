@@ -4,7 +4,7 @@
 
 # Antigravity Manager
 
-**Native macOS 26 Multi-Account Quota Cockpit, Four-Host Hot Switcher & Zero-Proxy Telemetry Hub**
+**Cross-Platform Multi-Account Quota Cockpit, Slotted Keychain Four-Host Hot Switcher, `agm` CLI & Zero-Proxy Telemetry Hub**
 
 <p>
   <strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a>
@@ -12,15 +12,16 @@
 
 <p>
   <a href="https://github.com/zxfccmm4/AntigravityManager/releases/latest"><img src="https://img.shields.io/github/v/release/zxfccmm4/AntigravityManager?style=flat-square&color=007AFF&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Platform-macOS%2026.0%2B%20%7C%20Apple%20Silicon-1C1C1E?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Swift-6.2%20Strict%20Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
-  <img src="https://img.shields.io/badge/Third--Party%20Deps-0-34C759?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-1C1C1E?style=flat-square" alt="Platform" />
+  <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-v2-DE5833?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri v2" />
+  <img src="https://img.shields.io/badge/Swift-6.2%20Native%20macOS-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
   <img src="https://img.shields.io/badge/License-MIT-34C759?style=flat-square" alt="MIT License" />
 </p>
 
 <p>
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#supported-hosts">Supported Hosts</a> &nbsp;·&nbsp;
+  <a href="#agm-cli">agm CLI</a> &nbsp;·&nbsp;
   <a href="#keyboard-shortcuts">Shortcuts</a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
@@ -31,53 +32,66 @@
 
 ---
 
-Antigravity Manager is a **100% native SwiftUI, AppKit, and Swift 6** desktop workspace built for **macOS 26+** with **zero third-party dependencies** — combining real-time Gemini & Claude 5h/7d dual-pool quota monitoring, hot-switching across four local hosts, global one-click privacy masking (`⇧⌘P`), a ClaudeBar-inspired floating Menu Bar control center, and zero-proxy animated local telemetry with 2x Retina poster export.
+Antigravity Manager is a multi-account quota cockpit, four-host hot switcher, and zero-proxy local telemetry workbench for **Antigravity**. Starting in **v2.5.0**, it ships a **cross-platform Rust + Tauri v2 desktop app** (`macOS / Windows / Linux`) and a standalone **`agm` CLI** alongside the native **macOS Swift 6** edition — both sharing the exact same isolated credential store (`~/.antigravity_manager_swift/`, `0700 / 0600`) with zero migration cost.
 
 > [!NOTE]
-> **Upstream Inspiration**: Inspired by the core protocol parsing and dual-pool quota model of **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)**, completely rewritten from scratch in native Swift 6 (`complete` strict concurrency) and macOS 26 Apple HIG with isolated local credential storage (`~/.antigravity_manager_swift/`, `0700 / 0600`).
+> **Upstream Inspiration**: Inspired by the protocol parsing and dual-pool quota model of **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** and the Keychain slot & pin-guard architecture of **[missuo/agyx](https://github.com/missuo/agyx)**. No local HTTP proxy is ever started, and all credentials stay isolated in `~/.antigravity_manager_swift/`.
 
 ---
 
 ## Supported Hosts
 
-| Host | Target Application / Runtime | Credential Injection | Hot-Switch & Isolation |
+| Host | Target Application / Runtime | Credential Sync | Hot-Switch & Isolation |
 | :--- | :--- | :--- | :--- |
-| **App** | Antigravity Desktop | `state.vscdb` (atomic SQLite + Protobuf) | Restarts `language_server` past 2.x cooldown (clean restart fallback) · Device fingerprint isolation |
+| **App** | Antigravity Desktop (2.x Hub & 1.x) | Slotted Keychain (`gemini/antigravity` & `gemini/antigravity-unified` + `~/.gemini/antigravity-unified-session`) & atomic SQLite `state.vscdb` | Writes fresh token with random 32-byte `writer_id`, synchronizes unified/consumer slot flag, reloads `language_server` past 2.x cooldown (clean restart fallback), device fingerprint isolation |
 | **IDE** | Antigravity IDE | `state.vscdb` (atomic SQLite + Protobuf) | Preserves active IDE workspace on hot-switch · Device fingerprint isolation |
-| **ACP** | VS Code / Cursor ACP Plugin | Local auth config sync | Instant credential update without restarting the editor |
-| **CLI** | `agy` CLI | macOS Keychain (`security -i` stdin pipe) | Immediate CLI session switch with zero shell history exposure |
+| **ACP** | VS Code / Cursor ACP Plugin | Local `acp_token.json` & Keychain sync | Instant credential sync without restarting the editor |
+| **CLI** | `agy` CLI (1.5.30+) | Slotted Keychain (`security -i` stdin pipe, no `-A` prompts) & `~/.gemini/` JSON fallback | Immediate CLI session switch with zero shell history exposure |
 
 ---
 
 ## Highlights
 
-### 1. Overview Cockpit, Animated Gauges & Smart Pick
-- **Live Toolbar Capsule & Split-Host Awareness**: Centered Liquid Glass toolbar pill shows live running state, active account, and Gemini/Claude percentages, automatically detects split-host bindings across `App / IDE / ACP / CLI`, and opens an inline per-host quick-dispatch popover.
-- **Animated Hairline KPI Strip**: Four-column monospaced KPI band featuring animated circular quota rings (`Healthy Accounts`, `Gemini Avg`, `Claude Avg`) and a live animated 24-hour wave sparkline (`Today Tokens`).
-- **Dual-Track Readouts, 6 Smart Pick Strategies & 5h Low-Quota Guard**: Displays 5h and 7d remaining windows with precise low-percentage readouts (`0.1%` / `满额`) and recommends optimal candidates using **Max Quota**, **Expiring Soon**, **Tier First**, **Balanced LRU**, **Custom Priority**, or **Random** combined with `Balanced / Claude / Gemini` pool preference. Adaptive active-account polling (**20s–45s**) continuously monitors bound accounts' **Gemini 5h** and **Claude 5h** quotas against a configurable threshold (default `2%`, customizable `1%–50%`): when reached, a native **macOS Notch Dynamic Island HUD** blooms out of the MacBook notch (or falls back to the Menu Bar panel) with one-click hot-switch and optional countdown auto-switch (`5–30s`, cancellable before switching).
+### 1. Slotted Keychain Hot-Switch & Background Pin Guard (`agyx`-Aligned)
+- **Dual-Slot Antigravity 2.x / `agy` Parity**: Mirrors `slottedTokenStorage` in Antigravity 2.41+ (`language_server`) and `agy` 1.5.30+. Switching to a personal consumer account writes `gemini/antigravity` with a random 32-byte `writer_id` and removes `~/.gemini/antigravity-unified-session` plus stale `antigravity-unified` / fallback files; switching to a Unified / Enterprise GCP account writes `gemini/antigravity-unified` (`"unified": true`) and updates the session flag.
+- **Zero-Prompt Keychain Access**: Updates macOS Keychain in place via `/usr/bin/security -i` stdin without preemptive deletion or `-A`, matching `go-keyring` trust semantics so neither Antigravity nor `agy` triggers permission dialogs.
+- **Background Pin Watcher (`keep_keychain_pinned`)**: Polls Keychain `cdat` / `mdat` metadata every 8 seconds without reading secrets. When a running `language_server` or `agy` session refreshes its token and overwrites the slot (`mdat` change only), the pinned account is automatically restored without killing running sessions; deliberate manual sign-ins (`cdat` change) are followed cleanly.
+- **Accurate Live Slot Detection & Token Freshness**: Active host detection and System Doctor inspect the live Keychain slot directly, ensure at least 10 minutes of token validity before switching, and surface write/revocation errors explicitly instead of failing silently.
 
-### 2. Accounts Master-Detail Workbench & Global Privacy Masking (`⇧⌘P`)
-- **High-Density List & Card Grid + Docked Inspector**: Switch smoothly between tabular list and card grid views. Clicking any row opens the right-hand `AccountInspectorView` in place (auto-collapsing the sidebar on narrow `960×640` windows) to inspect per-model quotas, tune `P1–P100` priority and tags, generate/rollback isolated hardware fingerprints, or run data-plane ban probes.
-- **Inline 4-Host Relay Switching**: Every row embeds crisp real macOS app icons for `App`, `IDE`, `ACP`, and `CLI` — click any icon (or press `⌥1–⌥4` / `⌥0`) to hot-switch a single host with haptic feedback while automatically guarding restricted accounts and uninstalled hosts.
-- **Unified Global Privacy Masking (`⇧⌘P`)**: Toggle masking from the toolbar, Accounts bar, Menu Bar panel, Settings, or `⇧⌘P` to hide account emails, display names, avatar initials, and hardware fingerprint IDs consistently across the main window, sidebar, dispatch menus, toasts, and Menu Bar. The inspector supports per-account temporary reveal without unmasking the rest of the screen.
+### 2. Overview Cockpit, Configurable Quota Window & Smart Pick
+- **Configurable Display Window (`5h` / `7d` / `Bottleneck`)**: Switch seamlessly between 5-hour, 7-day, and bottleneck (`min(5h, 7d)`) views across Dashboard, Accounts, Menu Bar / Tray icon, and Settings.
+- **Live Toolbar Capsule & 6 Smart Pick Strategies**: Displays running hosts, active account, split-host binding awareness, and recommends optimal candidates using **Max Quota**, **Expiring Soon**, **Tier First**, **Balanced LRU**, **Custom Priority**, or **Random** paired with `Balanced / Claude / Gemini` preference. Single-host hot-switch excludes only that target host's active account.
+- **5h Low-Quota Alert HUD & Auto-Switch Guard**: Adaptive background polling (`20s–45s`) watches bound accounts' Gemini 5h & Claude 5h quotas against a customizable threshold (`1%–50%`, default `2%`), presenting a non-activating top alert HUD (MacBook Notch Dynamic Island in the Swift app / floating top HUD in Tauri) with one-click hot-switch and cancellable countdown auto-switch.
 
-### 3. MacBook Notch Dynamic Island HUD & ClaudeBar-Inspired Menu Bar
-- **Native macOS Notch Alert HUD**: Reads physical display notch geometry via `NSScreen.safeAreaInsets` and `auxiliaryTopLeft/RightArea` to bloom smoothly out of the MacBook camera notch (or top-center pill on non-notch screens) as a non-activating, full-screen-compatible floating island with single-click interactive confirm/cancel controls, live countdown bar, and compact completion feedback pill.
-- **Retina Monochrome Status Bar Icon**: Dynamically renders a template brand mark paired with stacked Gemini/Claude micro-gauge bars and a `12pt` monospaced bottleneck readout (`min(Gemini, Claude)`, switching to `G 0.1%` / `C 1.5%` under `20%`) that adapts natively to macOS Light/Dark wallpaper vibrancy.
-- **Borderless Floating Glass Panel (Left Click)**: `400pt`-wide adaptive `MenuBarPanel` with a unified host + telemetry pill strip (`⌘0–⌘5`), synced privacy-masked active account banner with one-click Smart Switch, synchronized **5h low-quota alert card** (auto-pop fallback when Notch HUD is off), 2×2 Bento quota cards, single-scroll quick-switch list, and an animated 24h golden telemetry chart.
-- **Native Layered `NSMenu` (Right Click)**: Features `sectionHeader` dividers, two-line quota subtitles, a privacy masking toggle, and per-host switching submenus.
+### 3. Accounts Master-Detail Workbench & Global Privacy Masking (`⇧⌘P`)
+- **Table & Grid Views + Docked Inspector**: Switch between high-density list and card grid views; click any account to inspect per-model quotas, tune `P1–P100` priority and tags, generate/rollback isolated device fingerprints, or run data-plane ban probes.
+- **Inline 4-Host Relay Switching**: Click any host icon (`App` / `IDE` / `ACP` / `CLI`) directly on a row or card to hot-switch that host while automatically blocking banned, validation-locked, or disabled accounts.
+- **Global Privacy Masking (`⇧⌘P` / `Ctrl+Shift+P`)**: Masks emails, display names, avatar initials, and hardware fingerprint IDs across main window, tray panel, HUD, and toasts, with per-account temporary reveal inside the inspector.
 
-### 4. Zero-Proxy Animated Telemetry & 2x Retina Posters
-- **Read-Only Local Log Analytics**: Inspects local conversation logs directly with **no local HTTP proxy and zero network interception** across `Today`, `7 Days`, `30 Days`, and `All Time`.
-- **Interactive Animated Charts**:
-  - **24-Hour 3-Mode Chart**: Switch smoothly between **Staggered Wave Bars** (peak beacon + floating hover callout), **Smooth Bezier Area Curve** (animated stroke draw-in + continuous hover scrubber), and **Cache vs. Fresh Stacked Bars**.
-  - **Token Composition Donut & Throughput Curve**: Animated multi-segment donut ring (`Cache`, `Input`, `Output`, `Thinking`) with hover expansion and rolling center metrics, paired with a recent-turns **TPS / Cache Hit** spline curve with average benchmark line.
-- **4-Theme Retina Poster Export**: One-click export (`Daylight`, `Obsidian`, `Graphite`, `Midnight`) to clipboard and PNG at `1280×720@2x` (`2560×1440`).
+### 4. Dynamic Tray / Menu Bar Control Center & Zero-Proxy Telemetry
+- **Live Quota Tray Icon & Floating Panel**: Renders dual Gemini/Claude quota bars/rings dynamically (`tiny-skia` on Rust/Tauri, template `NSStatusItem` on Swift) with a floating quick-switch panel, per-host scope tabs, inline toast feedback, and a compact telemetry tab.
+- **Zero-Proxy Read-Only Telemetry & 2x Retina Posters**: Reads local `~/.gemini/antigravity` conversation transcripts directly across `Today`, `7 Days`, `30 Days`, and `All Time`, featuring 24h 3-mode interactive charts (Bars / Area Curve / Cache Stacked), Token Composition Donut, TPS / Cache Hit trend curve, and 4-theme `1280×720@2x` (`2560×1440`) PNG poster export.
 
-### 5. Google OAuth 2.0, Settings, Doctor & Tamio-Style About
-- **Multi-Mode OAuth & Portable Backups**: Built-in `Network.framework` ephemeral loopback callback server for one-click browser OAuth, plus manual redirect URL/code and direct Refresh Token import (supporting standard personal and enterprise GCP/Vertex profiles). Portable JSON backup import/export stays compatible with upstream `Antigravity-Manager` backups.
-- **Polished Settings & System Doctor**: Grouped Apple HIG sections with uniform `30pt` tinted `AppleFeatureBadge` squircle icons, live privacy mask preview, polling interval & default Smart Pick configuration, **5h low-quota threshold (`1%–50%`), countdown auto-switch & one-click alert preview**, custom host path overrides (including `agy` CLI), and a Doctor tab with a top health summary banner and one-click report copy.
-- **Interactive About Screen**: Modeled after Tamio's Apple-native About screen with an ambient-glow interactive App Icon, copyable version capsule, What's New sheet, live 4-host runtime matrix, expandable Core Capabilities, Privacy Commitments, MIT License sheet, and interactive footer.
+### 5. Google OAuth 2.0, Settings & System Doctor
+- **Full-Scope OAuth & Portable Backups**: Built-in `127.0.0.1` ephemeral loopback callback server with full Antigravity/`agy` scopes (`openid`, `email`, `profile`, `cloud-platform`, `aicode`, `cclog`, `experimentsandconfigs`) and `prompt=consent select_account`, plus manual code/URL, direct Refresh Token import, and JSON backup import/export.
+- **System Doctor**: Inspects isolated data storage, local Hub fingerprint (`v2.41.1`), live Keychain slot mode (`Consumer` / `Unified`), all 4 host runtimes, and read-only telemetry sources with one-click report copy.
+
+---
+
+## `agm` CLI
+
+The Rust workspace builds a standalone cross-platform CLI (`agm`) with `--json` and `--masked` global flags:
+
+```sh
+agm --masked status                       # Show all 4 local hosts and live bound accounts
+agm --masked doctor                       # Run storage, Hub fingerprint, Keychain slot & host diagnostics
+agm --masked accounts list                # List saved accounts with quotas and status
+agm switch <id-or-email> --target app     # Hot-switch a specific host (app|ide|acp|cli|all)
+agm smart-switch --target app             # Smart Pick and hot-switch immediately
+agm refresh --all                         # Refresh all account quotas
+agm probe-ban --all                       # Run data-plane ban probe across all accounts
+agm telemetry --range today               # Read-only local transcript telemetry summary
+```
 
 ---
 
@@ -85,70 +99,77 @@ Antigravity Manager is a **100% native SwiftUI, AppKit, and Swift 6** desktop wo
 
 | Scope | Shortcut | Action |
 | :--- | :---: | :--- |
-| **Global** | `⌘1` / `⌘2` / `⌘3` / `⌘4` | Switch between Overview / Accounts / Telemetry / Settings |
-| **Global** | `⇧⌘S` | One-click Smart Switch across all hosts |
-| **Global** | `⇧⌘P` | Toggle Global Account Privacy Masking |
+| **Global** | `⌘1`–`⌘4` / `Ctrl+1`–`4` | Switch between Overview / Accounts / Telemetry / Settings |
+| **Global** | `⇧⌘S` / `Ctrl+Shift+S` | One-click Smart Switch across all hosts |
+| **Global** | `⇧⌘P` / `Ctrl+Shift+P` | Toggle Global Account Privacy Masking |
 | **Global** | `⌘R` / `⌘N` / `⌘,` | Refresh all quotas / Add Google account / Open Settings |
-| **Accounts** | `↑` / `↓` / `Space` / `↩` / `Esc` | Navigate rows / Toggle inspector / Collapse inspector or clear filter |
-| **Accounts** | `⌥1–⌥4` / `⌥0` / `⌥R` | Hot-switch focused account to `App` / `IDE` / `ACP` / `CLI` / `All` / Refresh |
-| **Menu Bar** | `⌘0–⌘5` | Switch panel tabs (`All` / `App` / `IDE` / `ACP` / `CLI` / `Telemetry`) |
+| **Accounts** | `Esc` | Collapse inspector, close modal, or dismiss popover |
 
 ---
 
 ## Install
 
-Prebuilt Apple Silicon disk images are published on **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**:
+Prebuilt macOS Apple Silicon packages and the `agm` CLI binary are published on **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**:
 
-| Platform | Package | Installation |
+| Platform | Artifact | Installation |
 | :--- | :--- | :--- |
-| **macOS 26.0+ (`arm64`)** | `AntigravityManager-<tag>-arm64.dmg` | Open the DMG and drag `AntigravityManager.app` into `/Applications`. |
+| **macOS (`arm64`, Tauri v2)** | `AntigravityManager-<version>-arm64.dmg` | Open the DMG and drag `Antigravity Manager.app` into `/Applications`. |
+| **macOS (`arm64`, CLI)** | `agm-<version>-macos-arm64.tar.gz` | Extract `agm` into `/usr/local/bin` or `~/.local/bin`. |
 
 > [!TIP]
-> Releases are signed ad hoc. On first launch, right-click `AntigravityManager.app` → **Open**, or clear the quarantine flag in Terminal:
+> Releases are signed ad hoc. On first launch on macOS, right-click `Antigravity Manager.app` → **Open**, or clear the quarantine attribute in Terminal:
 > ```sh
-> xattr -dr com.apple.quarantine /Applications/AntigravityManager.app
+> xattr -dr com.apple.quarantine "/Applications/Antigravity Manager.app"
 > ```
 
 ---
 
 ## Build from Source
 
-Requires **macOS 26.0+**, **Xcode 26+** (`Swift 6.2`), and optionally **XcodeGen** (`brew install xcodegen`).
+### Rust + Tauri v2 Desktop App & `agm` CLI (macOS / Windows / Linux)
+
+Requires **Rust (stable)**, **Node.js 20+**, and **pnpm**.
 
 ```sh
 git clone https://github.com/zxfccmm4/AntigravityManager.git
 cd AntigravityManager
 
-# 1. Run Swift 6 core unit tests
-swift test --package-path Packages/AntigravityCore
+# 1. Run all Rust domain & core integration tests
+cargo test --manifest-path rust/Cargo.toml --workspace
 
-# 2. Generate project, build Debug, and launch
-./scripts/run.sh
+# 2. Install frontend deps & start dev mode
+cd rust/apps/desktop && pnpm install && cd ../..
+./rust/scripts/dev.sh
 
-# 3. Build Release, verify signature, and package Retina DMG into dist/
-./scripts/package-dmg.sh
+# 3. Build tests, release `agm` CLI, and native platform desktop installer
+./rust/scripts/build.sh
 ```
 
-After editing `project.yml` or adding source files, run `xcodegen generate` to update `AntigravityManager.xcodeproj`.
+### Native macOS Swift 6 Edition (Optional, macOS 26+)
+
+Requires **macOS 26.0+**, **Xcode 26+** (`Swift 6.2`), and optionally **XcodeGen** (`brew install xcodegen`).
+
+```sh
+swift build --package-path Packages/AntigravityCore
+./scripts/run.sh
+./scripts/package-dmg.sh
+```
 
 <details>
 <summary><strong>Repository Layout & Local Privacy Storage</strong></summary>
 
 | Path | Description |
 | :--- | :--- |
-| `project.yml` | XcodeGen specification targeting native macOS 26 (`SWIFT_STRICT_CONCURRENCY: complete`) |
-| `Packages/AntigravityCore` | Three-layer SwiftPM core (`AntigravityDomain`, `AntigravityInfra`, `AntigravityCore`) with zero third-party dependencies |
-| `App/Application` | `AntigravityManagerApp`, `MacAppDelegate`, `@Observable AppStore`, `MainWindowView` |
-| `App/DesignSystem` | Native macOS 26 semantic tokens, `AppleFeatureBadge`, animated quota rings/sparklines, cached real host icons |
-| `App/Features/Dashboard` | Hairline KPI gauges, active dual-track spotlight, Smart Pick panel, and 4 local host tiles |
-| `App/Features/Accounts` | Master-Detail list/grid, inline 4-host relay strip, docked `AccountInspectorView`, OAuth `AddAccountSheet` |
-| `App/Features/Telemetry` | 3-mode animated 24h chart, Token Donut, Throughput Trend curve, 4-tab breakdown, 2x Retina poster exporter |
-| `App/Features/Settings` | Unified grouped Settings, Doctor Diagnostics summary, and Tamio-inspired About view |
-| `App/Features/MenuBar` | Composite template `NSStatusItem`, borderless floating `MenuBarPanel`, Bento cards, native right-click `NSMenu` |
-| `App/Features/Notch` | Physical notch geometry detection, concave-ear `NotchIslandShape`, and non-activating Dynamic Island alert HUD |
-| `scripts/` | `run.sh` (Debug build & launch) and `package-dmg.sh` (Release build, signature verify, Retina DMG packaging) |
+| `rust/crates/agm-domain` | Pure domain models & algorithms (`ProtobufWire`, `QuotaParser`, `SmartPickEngine`, `LowQuotaMonitor`, `AccountPrivacyMask`, `DeviceFingerprintGenerator`, `TelemetryParser`) |
+| `rust/crates/agm-infra` | Atomic `AccountStore`, SQLite `state.vscdb` injector, Google OAuth 2.0 loopback server, CloudCode quota/ban client, read-only JSONL telemetry repo, cross-platform `SystemEnvironment` & Keychain adapter |
+| `rust/crates/agm-core` | `AccountService`, `QuotaService`, slotted Keychain `HostSwitchService`, `TelemetryService`, and integration tests |
+| `rust/crates/agm-cli` | Standalone `agm` CLI (`--json`, `--masked`) |
+| `rust/apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 desktop UI, `tiny-skia` tray renderer, pin watcher loop, and alert HUD |
+| `Packages/AntigravityCore` | Native Swift 6 core package (`AntigravityDomain`, `AntigravityInfra`, `AntigravityCore`) |
+| `App/` | Native macOS 26 AppKit/SwiftUI interface, Menu Bar glass panel, and Notch Dynamic Island HUD |
+| `.github/workflows/rust-release.yml` | Cross-platform CI build & bundle workflow for macOS, Windows, and Linux |
 
-All local credentials, configs, and fingerprint snapshots live exclusively in `~/.antigravity_manager_swift/` (`0700` directory, `0600` atomic file replacement), completely isolated from `~/.antigravity_tools/`.
+All local credentials, configs, and fingerprint snapshots live exclusively in `~/.antigravity_manager_swift/` (`0700` directory, `0600` atomic file replacement), shared seamlessly between the Rust and Swift editions and completely isolated from `~/.antigravity_tools/`.
 
 </details>
 
@@ -157,6 +178,7 @@ All local credentials, configs, and fingerprint snapshots live exclusively in `~
 ## Credits & Inspiration
 
 - **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — Core protocol parsing, dual-pool quota model, and backup format compatibility
+- **[missuo/agyx](https://github.com/missuo/agyx)** — Zero-prompt `/usr/bin/security -i` Keychain slot handling, `writer_id` session handoff, and `cdat`/`mdat` pin-guard design
 - **[zxfccmm4/tamio](https://github.com/zxfccmm4/tamio)** — Apple HIG Settings badges, interactive About screen structure, and README layout inspiration
 - **ClaudeBar** — Floating Menu Bar control center and Bento card aesthetic inspiration
 

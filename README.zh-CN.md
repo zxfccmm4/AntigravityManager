@@ -4,7 +4,7 @@
 
 # Antigravity Manager
 
-**面向 macOS 26 的原生多账号配额驾驶舱、四宿主无感热切与零代理遥测中心**
+**跨平台多账号配额驾驶舱、双槽位 Keychain 四宿主无感热切、`agm` CLI 与零代理遥测中心**
 
 <p>
   <a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
@@ -12,15 +12,16 @@
 
 <p>
   <a href="https://github.com/zxfccmm4/AntigravityManager/releases/latest"><img src="https://img.shields.io/github/v/release/zxfccmm4/AntigravityManager?style=flat-square&color=007AFF&label=Release" alt="最新版本" /></a>
-  <img src="https://img.shields.io/badge/Platform-macOS%2026.0%2B%20%7C%20Apple%20Silicon-1C1C1E?style=flat-square" alt="支持平台" />
-  <img src="https://img.shields.io/badge/Swift-6.2%20Strict%20Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
-  <img src="https://img.shields.io/badge/Third--Party%20Deps-0-34C759?style=flat-square" alt="零第三方依赖" />
+  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-1C1C1E?style=flat-square" alt="支持平台" />
+  <img src="https://img.shields.io/badge/Rust%20%2B%20Tauri-v2-DE5833?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri v2" />
+  <img src="https://img.shields.io/badge/Swift-6.2%20Native%20macOS-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2" />
   <img src="https://img.shields.io/badge/License-MIT-34C759?style=flat-square" alt="MIT 协议" />
 </p>
 
 <p>
   <a href="#核心亮点">核心亮点</a> &nbsp;·&nbsp;
   <a href="#支持宿主">支持宿主</a> &nbsp;·&nbsp;
+  <a href="#agm-命令行工具">agm CLI</a> &nbsp;·&nbsp;
   <a href="#快捷键一览">快捷键</a> &nbsp;·&nbsp;
   <a href="#安装下载">安装下载</a> &nbsp;·&nbsp;
   <a href="#从源码构建">从源码构建</a> &nbsp;·&nbsp;
@@ -31,53 +32,66 @@
 
 ---
 
-Antigravity Manager 是一款基于 **100% 原生 SwiftUI、AppKit 与 Swift 6 严格并发** 打造的 **macOS 26+** 桌面应用，**零第三方依赖**——融合 Gemini / Claude 5h & 7d 双池实时配额监控、本地四宿主无感热切、全局一键账号隐私打码（`⇧⌘P`）、ClaudeBar 风格悬浮菜单栏控制中心，以及带 2x Retina 海报导出的本地零代理动画遥测工作台。
+Antigravity Manager 是面向 **Antigravity** 的多账号配额驾驶舱、四宿主无感热切与本地零代理遥测工作台。自 **v2.5.0** 起，项目提供 **Rust + Tauri v2 跨平台桌面端**（`macOS / Windows / Linux`）与独立命令行 **`agm` CLI**，并与原生 **macOS Swift 6** 版本并行维护——双版本共享同一独立数据目录（`~/.antigravity_manager_swift/`，`0700 / 0600` 原子落盘），零成本互通。
 
 > [!NOTE]
-> **项目渊源**：本应用参考开源项目 **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** 的核心协议解析与双池配额模型，采用纯原生 Swift 6（`complete` 严格并发）与 macOS 26 Apple HIG 架构完整重构，所有本地数据与凭据独立存放于 `~/.antigravity_manager_swift/`（`0700 / 0600` 原子落盘）。
+> **项目渊源与设计参考**：协议解析与双池配额模型参考 **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)**；Keychain 槽位写入、无弹窗凭据信任与锁定防覆盖守护参考 **[missuo/agyx](https://github.com/missuo/agyx)**。全程不开启本地 HTTP 代理，所有凭据与配置独立保存于 `~/.antigravity_manager_swift/`。
 
 ---
 
 ## 支持宿主
 
-| 宿主 | 目标应用 / 运行时 | 凭据注入方式 | 热切与隔离特性 |
+| 宿主 | 目标应用 / 运行时 | 凭据同步方式 | 热切与隔离特性 |
 | :--- | :--- | :--- | :--- |
-| **App** | Antigravity 桌面端 | `state.vscdb`（原子 SQLite + Protobuf） | 跨过 2.x 冷却窗口热重载 `language_server`（异常自动回退干净重启）· 设备指纹隔离 |
+| **App** | Antigravity 桌面端（2.x Hub & 1.x） | 双槽位 Keychain（`gemini/antigravity` 与 `gemini/antigravity-unified` + `~/.gemini/antigravity-unified-session`）及原子 SQLite `state.vscdb` | 写入带 32 字节随机 `writer_id` 的新鲜令牌，同步切换 unified/consumer 槽位标记并清理旧槽位；跨过 2.x 冷却窗口热重载 `language_server`（异常自动回退干净重启）· 设备指纹隔离 |
 | **IDE** | Antigravity IDE | `state.vscdb`（原子 SQLite + Protobuf） | 热切保留当前 IDE 工作区会话 · 独立设备指纹隔离 |
-| **ACP** | VS Code / Cursor ACP 插件 | 本地认证配置同步 | 无需重启编辑器即时生效 |
-| **CLI** | `agy` 命令行工具 | macOS Keychain（`security -i` stdin 管道） | 凭据不落命令行历史，即时完成 CLI 会话切换 |
+| **ACP** | VS Code / Cursor ACP 插件 | 本地 `acp_token.json` 与 Keychain 同步 | 无需重启编辑器即时生效 |
+| **CLI** | `agy` 命令行工具（1.5.30+） | 双槽位 Keychain（`security -i` stdin 管道，无 `-A` 授权弹窗）与 `~/.gemini/` 回退文件 | 凭据不落命令行历史，即时完成 CLI 会话切换 |
 
 ---
 
 ## 核心亮点
 
-### 1. 总览驾驶舱、动态仪表与 Smart Pick 智能调度
-- **顶部实时状态胶囊与分绑识别**：居中 Liquid Glass 工具栏胶囊实时展示宿主运行态、主力账号与 Gemini/Claude 余量，自动感知四宿主分绑状态并支持下拉按单宿主快捷调度。
-- **动态发丝线 KPI 指标带**：四列等宽核心指标内置动态配额圆环（可用账号、Gemini 均值、Claude 均值）与 24 小时迷你平滑波形图（今日 Token），数据变化自动数字滚动过渡。
-- **双轨读数、6 种智能切号策略与 5h 低配额预警守护**：同步呈现 5h / 7d 双窗口进度条、小数级低余量读数（`0.1%` / `满额`）与重置倒计时，支持 **剩余配额最高**、**临近重置优先**、**订阅等级优先**、**均衡轮换 (LRU)**、**自定义优先级**、**随机均衡** 六种策略，结合 `综合均衡 / Claude 优先 / Gemini 优先` 偏好推荐最佳候选；高频自适应活跃账号监测（**20–45 秒**）持续追踪当前绑定账号的 **Gemini 5h** 与 **Claude 5h** 额度，到达自定义阈值（默认 `2%`，可设 `1%–50%`）时从 MacBook 物理刘海平滑弹出**灵动岛预警 HUD**（或在无刘海屏 / 关闭开关时自动弹出菜单栏），支持一键热切与倒计时自动切号（`5–30 秒` 内随时可取消）。
+### 1. 双槽位 Keychain 无感热切与后台锁定守护（参考 `missuo/agyx`）
+- **完整适配 Antigravity 2.41+ / `agy` 1.5.30+ 双槽位机制**：对齐 `language_server` 与 `agy` 的 `slottedTokenStorage` 逻辑。切换个人版账号时写入 `gemini/antigravity`（附带 32 字节随机 `writer_id`），同时清除 `~/.gemini/antigravity-unified-session`、`gemini/antigravity-unified` 及残留 standalone 回退文件；切换企业 GCP / Unified 账号时写入 `gemini/antigravity-unified`（含 `"unified": true`）并同步创建标记文件、清理旧槽位。
+- **零弹窗 Keychain 就地更新**：macOS 下通过 `/usr/bin/security -i` stdin 管道执行 `add-generic-password -U`（不先删、不带 `-A`），与 `go-keyring` 信任策略一致，避免触发系统钥匙串反复弹窗并完整保留 `cdat` 时间戳。
+- **后台 Keychain 锁定守护（`keep_keychain_pinned`）**：默认开启，每 8 秒仅检查 `cdat`/`mdat` 元数据（不读取密钥）。当运行中的 `language_server` 或 `agy` 会话在后台刷新 token 回写覆盖槽位（仅 `mdat` 变更）时，不杀进程自动将锁定账号写回；当用户主动重新登录新账号（`cdat` 变更）时，自动跟随新登录而不对抗。
+- **真实活跃槽位检测与令牌保鲜**：宿主状态探测与 Doctor 诊断直接读取生效的 Keychain 槽位；切号前确保访问令牌至少剩余 10 分钟有效期，写入或刷新失败明确报错提示而非静默跳过。
 
-### 2. 账号工作台（Master-Detail）与全局隐私打码（`⇧⌘P`）
-- **高密度列表 / 网格 + 原位右侧检查器**：支持表格与卡片网格无缝切换；单击行原位展开 `AccountInspectorView`（窄窗 `960×640` 下自动折叠侧栏），就地查看分模型配额、编辑优先级 `P1–P100` 与标签、生成/回滚硬件指纹或运行数据面封禁探针。
-- **行内四宿主图标直切**：每行右侧嵌入 `App / IDE / ACP / CLI` 真实 macOS 应用图标，单击（或按 `⌥1–⌥4` / `⌥0`）即可对单一宿主完成无感热切与触觉反馈，自动拦截受限账号与未安装宿主。
-- **全应用联动隐私打码（`⇧⌘P`）**：支持主窗口工具栏、账号页操作栏、菜单栏浮窗、右键菜单、设置页与快捷键 `⇧⌘P` 一键开启/关闭，同步隐藏邮箱、昵称、头像首字母、设备指纹 ID 与 Toast 提示；检查器支持对单账号临时明文查看，录屏与演示更安心。
+### 2. 总览驾驶舱、可配置配额周期与 Smart Pick 智能调度
+- **多周期视图切换（`5h` / `7d` / `最低值`）**：支持在概览指标、账号列表、系统托盘图标与设置页间同步切换显示周期。
+- **顶部实时状态胶囊与 6 种智能切号策略**：自动感知四宿主分绑状态，结合 **剩余配额最高**、**临近重置优先**、**订阅等级优先**、**均衡轮换 (LRU)**、**自定义优先级**、**随机均衡** 与 `综合均衡 / Claude 优先 / Gemini 优先` 推荐最佳候选；单宿主热切仅排除该目标宿主当前绑定账号。
+- **5h 低配额预警 HUD 与自动热切守护**：高频自适应监测（`20–45 秒`）持续追踪当前活跃账号的 Gemini 5h 与 Claude 5h 余量，达到阈值（`1%–50%`，默认 `2%`）时弹出无焦点顶部预警 HUD（Swift 版贴合 MacBook 刘海灵动岛，Tauri 版为悬浮预警胶囊），支持一键热切与可随时取消的倒计时自动切号。
 
-### 3. MacBook 刘海灵动岛 HUD 与 ClaudeBar 风格菜单栏
-- **原生 macOS 刘海灵动岛预警**：自动读取 `NSScreen.safeAreaInsets` 与 `auxiliaryTopLeft/RightArea` 贴合 MacBook 物理刘海尺寸与位置（非刘海屏自动降级为顶部居中灵动胶囊），采用无焦点抢占顶层浮窗与单次点击响应，全屏 IDE 下也能平滑展开提示、倒计时条、一键切号/取消与完成反馈胶囊。
-- **Retina 纯单色复合状态栏图标**：实时渲染模板品牌标识 + Gemini / Claude 上下双微轨仪 + `12pt` 等宽瓶颈余量（取 `min(Gemini, Claude)`，低于 `20%` 直接标明 `G 0.1%` / `C 1.5%`），随 macOS 深浅色壁纸原生自适应。
-- **无尖角悬浮毛玻璃面板（左键）**：`400pt` 宽自适应深浅色 `MenuBarPanel`，集成宿主与遥测统一单行胶囊导航（`⌘0–⌘5`）、全局同步隐私打码的活跃账号横幅与一键热切按钮、同步联动的 **5h 低配额询问卡**（关闭刘海提示时自动弹出兜底）、2×2 Bento 配额卡、单滚快切账号列表及带波浪入场动效的 24h 金色遥测图。
-- **原生分层右键菜单（右键）**：提供 `sectionHeader` 分组标题、两行配额 `subtitle` 摘要、隐私打码勾选开关与「按宿主切换」四宿主二级子菜单。
+### 3. 账号工作台（Master-Detail）与全局隐私打码（`⇧⌘P`）
+- **列表 / 网格视图 + 右侧原位检查器**：单击账号即可查看分模型配额明细、调整 `P1–P100` 优先级与标签、生成/回滚独立硬件指纹或运行数据面封禁探针。
+- **行内四宿主直切**：每行嵌入 `App / IDE / ACP / CLI` 真实图标，一键直切单个宿主，自动隔离封禁、人机验证或禁用账号。
+- **全应用联动隐私打码（`⇧⌘P` / `Ctrl+Shift+P`）**：同步隐藏主窗口、托盘面板、预警 HUD 与 Toast 中的邮箱、昵称、头像首字母与设备指纹 ID；检查器内支持单账号临时明文查看。
 
-### 4. 本地零代理动画遥测与 2x Retina 海报
-- **只读本地日志分析**：不启动本地 HTTP 代理、不劫持任何系统流量，只读扫描本地既有会话日志，覆盖 **今日 / 7 天 / 30 天 / 全部** 四个维度。
-- **多维交互式动画图表**：
-  - **24 小时三模切换图**：支持 **柱状图**（级联波浪弹簧升起 + 峰值脉冲点 + 浮动数值气泡）、**平滑趋势曲线**（三次贝塞尔路径绘制动画 + 连续悬停追踪标尺）与 **缓存堆叠图**（缓存复用 vs 新增 Token 双色对比）。
-  - **Token 结构环形图与速率波动曲线**：交互式环形图支持悬停放大分段（缓存复用 / 新增输入 / 模型输出 / 思考推理）并动态更新中心读数；右侧同步绘制近期会话 **生成速率（tok/s）与缓存命中（%）** 趋势曲线及均值参考虚线。
-- **4 套主题 2x Retina 海报导出**：内置 `浅色精密`、`深邃黑曜`、`石墨灰岩`、`午夜石板` 四套排版，一键复制并导出 `1280×720@2x`（`2560×1440`）高清 PNG。
+### 4. 动态托盘控制中心与本地零代理遥测
+- **动态双池托盘图标与悬浮控制面板**：实时渲染 Gemini / Claude 双池余量图标（Tauri 版基于 `tiny-skia`，Swift 版为模板 `NSStatusItem`），左键呼出悬浮切号面板，支持宿主范围切换、内联 Toast 提示与紧凑今日遥测视图。
+- **零代理只读日志分析与 2x Retina 海报**：直接只读解析 `~/.gemini/antigravity` 本地会话日志，覆盖 **今日 / 7 天 / 30 天 / 全部**，提供 24 小时三模交互图表（柱状图 / 平滑面积曲线 / 缓存堆叠）、Token 结构环形图、速率与缓存命中趋势曲线，以及 4 套主题的 `1280×720@2x`（`2560×1440`）高清 PNG 海报导出。
 
-### 5. Google OAuth 2.0、焕新设置、Doctor 诊断与 Tamio 风格关于页
-- **多方式授权与便携备份**：基于 `Network.framework` 实现一次性本地端口自动回调登录，同时支持手动授权码、Refresh Token 导入（兼容个人版与企业 GCP / Vertex 配置）及兼容原版格式的 JSON 备份导入/导出。
-- **统一视觉设置与系统诊断（Doctor）**：采用 Apple 风格 `30pt` 彩色圆角方徽章（`AppleFeatureBadge`）分组卡片，内置账号打码实时预览胶囊、内联主题切换、后台轮询与默认智能切号配置、**5h 低配额阈值（`1%–50%`）与倒计时自动切号（含一键弹窗预览）**、四宿主（含 `agy` CLI）路径覆盖，以及带顶部健康汇总卡与一键复制报告的 Doctor 探针。
-- **交互式关于页面**：参考 Tamio 关于页打造居中径向光晕交互图标、可点击复制版本号胶囊、更新日志弹窗、本地四宿主运行矩阵、可展开详情的 6 项核心能力、隐私承诺、MIT 许可与互动底栏。
+### 5. Google OAuth 2.0、焕新设置与系统诊断（Doctor）
+- **全量 Scope OAuth 登录与便携备份**：内置 `127.0.0.1` 一次性本地回调服务，对齐 `agy` 所需完整 scopes（`openid`、`email`、`profile`、`cloud-platform`、`aicode`、`cclog`、`experimentsandconfigs`）与 `prompt=consent select_account`，同时支持手动授权码、Refresh Token 导入及兼容格式的 JSON 备份导入/导出。
+- **系统诊断（Doctor）**：一站式检测独立数据目录、本地 Hub 指纹（`v2.41.1`）、当前 Keychain 槽位与模式（`Consumer` / `Unified`）、四宿主运行状态与遥测目录，并支持一键复制诊断报告。
+
+---
+
+## `agm` 命令行工具
+
+Rust Workspace 内置独立跨平台 CLI 工具 `agm`，全局支持 `--json` 与 `--masked` 参数：
+
+```sh
+agm --masked status                       # 查看本地四宿主状态与当前绑定账号
+agm --masked doctor                       # 运行目录、Hub 指纹、Keychain 槽位与四宿主诊断
+agm --masked accounts list                # 列出已保存账号与双池配额
+agm switch <id-or-email> --target app     # 热切指定宿主（app|ide|acp|cli|all）
+agm smart-switch --target app             # 按策略智能选号并立即热切
+agm refresh --all                         # 刷新全部账号配额
+agm probe-ban --all                       # 批量运行数据面封禁探针
+agm telemetry --range today               # 查看本地只读遥测汇总
+```
 
 ---
 
@@ -85,70 +99,77 @@ Antigravity Manager 是一款基于 **100% 原生 SwiftUI、AppKit 与 Swift 6 �
 
 | 作用域 | 快捷键 | 功能 |
 | :--- | :---: | :--- |
-| **全局** | `⌘1` / `⌘2` / `⌘3` / `⌘4` | 切换 概览 / 账号 / 遥测 / 设置与诊断 |
-| **全局** | `⇧⌘S` | 一键智能热切全部宿主 |
-| **全局** | `⇧⌘P` | 开关全局账号隐私打码 |
-| **全局** | `⌘R` / `⌘N` / `⌘,` | 刷新全部配额 / 添加 Google 账号 / 打开独立设置窗口 |
-| **账号工作台** | `↑` / `↓` / `Space` / `↩` / `Esc` | 移动焦点行 / 开关检查器 / 收起检查器或清空筛选 |
-| **账号工作台** | `⌥1–⌥4` / `⌥0` / `⌥R` | 将焦点账号直切至 `App` / `IDE` / `ACP` / `CLI` / 全部宿主 / 刷新配额 |
-| **菜单栏面板** | `⌘0–⌘5` | 切换面板视图（全部 / App / IDE / ACP / CLI / 遥测） |
+| **全局** | `⌘1`–`⌘4` / `Ctrl+1`–`4` | 切换 概览 / 账号 / 遥测 / 设置与诊断 |
+| **全局** | `⇧⌘S` / `Ctrl+Shift+S` | 一键智能热切全部宿主 |
+| **全局** | `⇧⌘P` / `Ctrl+Shift+P` | 开关全局账号隐私打码 |
+| **全局** | `⌘R` / `⌘N` / `⌘,` | 刷新全部配额 / 添加 Google 账号 / 打开设置 |
+| **账号工作台** | `Esc` | 收起检查器、关闭弹窗或菜单 |
 
 ---
 
 ## 安装下载
 
-预编译的 Apple Silicon 安装镜像发布在 **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**：
+预编译的 macOS Apple Silicon 安装镜像与 `agm` 命令行二进制发布在 **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**：
 
-| 平台 | 安装包 | 安装说明 |
+| 平台 | 发布产物 | 安装说明 |
 | :--- | :--- | :--- |
-| **macOS 26.0+（`arm64`）** | `AntigravityManager-<tag>-arm64.dmg` | 打开 DMG 后将 `AntigravityManager.app` 拖入 `/Applications` 即可。 |
+| **macOS（`arm64`，Tauri v2）** | `AntigravityManager-<version>-arm64.dmg` | 打开 DMG 后将 `Antigravity Manager.app` 拖入 `/Applications` 即可。 |
+| **macOS（`arm64`，CLI）** | `agm-<version>-macos-arm64.tar.gz` | 解压后将 `agm` 放入 `/usr/local/bin` 或 `~/.local/bin`。 |
 
 > [!TIP]
-> 发布的安装包为 ad-hoc 签名。首次打开如遇到系统安全提示，请右键 `AntigravityManager.app` → **打开**，或在终端执行：
+> 发布的 macOS 安装包为 ad-hoc 签名。首次打开如遇到系统安全提示，请右键 `Antigravity Manager.app` → **打开**，或在终端执行：
 > ```sh
-> xattr -dr com.apple.quarantine /Applications/AntigravityManager.app
+> xattr -dr com.apple.quarantine "/Applications/Antigravity Manager.app"
 > ```
 
 ---
 
 ## 从源码构建
 
-环境要求：**macOS 26.0+**、**Xcode 26+**（`Swift 6.2`），可选 **XcodeGen**（`brew install xcodegen`）。
+### Rust + Tauri v2 跨平台桌面端与 `agm` CLI（macOS / Windows / Linux）
+
+环境要求：**Rust（stable）**、**Node.js 20+**、**pnpm**。
 
 ```sh
 git clone https://github.com/zxfccmm4/AntigravityManager.git
 cd AntigravityManager
 
-# 1. 运行 Swift 6 核心单元测试
-swift test --package-path Packages/AntigravityCore
+# 1. 运行全部 Rust 单元测试与集成测试
+cargo test --manifest-path rust/Cargo.toml --workspace
 
-# 2. 生成工程、编译 Debug 并启动应用
-./scripts/run.sh
+# 2. 安装前端依赖并启动开发模式
+cd rust/apps/desktop && pnpm install && cd ../..
+./rust/scripts/dev.sh
 
-# 3. 编译 Release、校验代码签名并打包 Retina DMG（输出至 dist/）
-./scripts/package-dmg.sh
+# 3. 一键运行测试、构建 Release 版 agm CLI 与当前平台桌面安装包
+./rust/scripts/build.sh
 ```
 
-修改 `project.yml` 或新增源码文件后，运行 `xcodegen generate` 同步更新 `AntigravityManager.xcodeproj`。
+### 原生 macOS Swift 6 版本（可选，macOS 26+）
+
+环境要求：**macOS 26.0+**、**Xcode 26+**（`Swift 6.2`），可选 **XcodeGen**（`brew install xcodegen`）。
+
+```sh
+swift build --package-path Packages/AntigravityCore
+./scripts/run.sh
+./scripts/package-dmg.sh
+```
 
 <details>
 <summary><strong>目录结构与本地隐私存储说明</strong></summary>
 
 | 路径 | 说明 |
 | :--- | :--- |
-| `project.yml` | XcodeGen 工程声明（单一原生 macOS 26 Target，`SWIFT_STRICT_CONCURRENCY: complete`） |
-| `Packages/AntigravityCore` | 三层 SwiftPM 核心库（`AntigravityDomain`、`AntigravityInfra`、`AntigravityCore`），零第三方依赖 |
-| `App/Application` | `AntigravityManagerApp`、`MacAppDelegate`、`@Observable AppStore`、`MainWindowView` |
-| `App/DesignSystem` | macOS 26 原生语义 Token、`AppleFeatureBadge`、动态配额圆环与波形组件、真实宿主图标缓存 |
-| `App/Features/Dashboard` | 发丝线动态 KPI、主力账号双轨焦点、Smart Pick 调度面板与四宿主实况槽位 |
-| `App/Features/Accounts` | Master-Detail 列表/网格、行内四宿主直切条、右侧原位检查器与 OAuth 接入面板 |
-| `App/Features/Telemetry` | 24h 三模动画图、Token 环形图、速率趋势曲线、四维明细与 2x Retina 海报导出器 |
-| `App/Features/Settings` | 统一分组设置页、Doctor 健康汇总与诊断探针、Tamio 风格交互式关于页 |
-| `App/Features/MenuBar` | 复合模板 `NSStatusItem`、无尖角悬浮面板 `MenuBarPanel`、Bento 配额卡与原生右键菜单 |
-| `App/Features/Notch` | 物理刘海几何检测、凹耳 `NotchIslandShape` 与无焦点抢占灵动岛预警 HUD |
-| `scripts/` | `run.sh`（Debug 编译启动）与 `package-dmg.sh`（Release 编译、签名校验与 Retina DMG 打包） |
+| `rust/crates/agm-domain` | 纯领域模型与无副作用算法（`ProtobufWire`、`QuotaParser`、`SmartPickEngine`、`LowQuotaMonitor`、`AccountPrivacyMask`、`DeviceFingerprintGenerator`、`TelemetryParser`） |
+| `rust/crates/agm-infra` | 原子 `AccountStore`、SQLite `state.vscdb` 注入器、Google OAuth 2.0 回调服务、CloudCode 配额/封禁探针客户端、只读 JSONL 遥测仓库、跨平台 `SystemEnvironment` 与 Keychain 适配 |
+| `rust/crates/agm-core` | `AccountService`、`QuotaService`、双槽位 Keychain `HostSwitchService`、`TelemetryService` 及集成测试 |
+| `rust/crates/agm-cli` | 独立 `agm` CLI 工具（支持 `--json` 与 `--masked`） |
+| `rust/apps/desktop` | Tauri v2 + React 19 + TypeScript + Tailwind CSS v4 桌面界面、`tiny-skia` 动态托盘、Keychain 锁定守护与预警 HUD |
+| `Packages/AntigravityCore` | 原生 Swift 6 核心库（`AntigravityDomain`、`AntigravityInfra`、`AntigravityCore`） |
+| `App/` | 原生 macOS 26 AppKit/SwiftUI 界面、悬浮菜单栏玻璃面板与 MacBook 刘海灵动岛 HUD |
+| `.github/workflows/rust-release.yml` | macOS / Windows / Linux 三端 CI 测试与构建工作流 |
 
-所有本地账号凭据、配置与指纹快照均独立保存在 `~/.antigravity_manager_swift/`（目录权限 `0700`，文件 `0600` 原子替换写入），与原版 `~/.antigravity_tools/` 互不干扰。
+所有本地账号凭据、配置与指纹快照均独立保存在 `~/.antigravity_manager_swift/`（目录权限 `0700`，文件 `0600` 原子替换写入），Rust 版与 Swift 版 100% 互通，并与 `~/.antigravity_tools/` 完全隔离。
 
 </details>
 
@@ -157,6 +178,7 @@ swift test --package-path Packages/AntigravityCore
 ## 致谢与灵感参考
 
 - **[lbjlaq/Antigravity-Manager](https://github.com/lbjlaq/Antigravity-Manager)** — 核心协议解析、双池配额结构与备份格式兼容参考
+- **[missuo/agyx](https://github.com/missuo/agyx)** — 无弹窗 `/usr/bin/security -i` Keychain 槽位写入、`writer_id` 外部切换同步与 `cdat`/`mdat` 锁定守护设计参考
 - **[zxfccmm4/tamio](https://github.com/zxfccmm4/tamio)** — Apple HIG 设置徽章、关于页交互结构与 README 排版风格参考
 - **ClaudeBar** — 菜单栏悬浮控制中心与 Bento 卡片美学参考
 
