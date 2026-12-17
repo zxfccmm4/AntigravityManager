@@ -109,12 +109,13 @@ agm telemetry --range today               # 查看本地只读遥测汇总
 
 ## 安装下载
 
-预编译的 macOS Apple Silicon 安装镜像与 `agm` 命令行二进制发布在 **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**：
+**macOS / Windows / Linux** 三端预编译桌面安装包与独立 `agm` CLI 二进制发布在 **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**：
 
-| 平台 | 发布产物 | 安装说明 |
+| 平台 | 桌面安装包 | 独立 CLI |
 | :--- | :--- | :--- |
-| **macOS（`arm64`，Tauri v2）** | `AntigravityManager-<version>-arm64.dmg` | 打开 DMG 后将 `Antigravity Manager.app` 拖入 `/Applications` 即可。 |
-| **macOS（`arm64`，CLI）** | `agm-<version>-macos-arm64.tar.gz` | 解压后将 `agm` 放入 `/usr/local/bin` 或 `~/.local/bin`。 |
+| **macOS（`arm64`）** | `AntigravityManager-<version>-arm64.dmg` | `agm-<version>-macos-arm64.tar.gz` |
+| **Windows（`x86_64`）** | `AntigravityManager-<version>-windows-x86_64-setup.exe` / `.msi` | `agm-<version>-windows-x86_64.zip` |
+| **Linux（`x86_64`）** | `AntigravityManager-<version>-linux-amd64.deb` / `.AppImage` / `.rpm` | `agm-<version>-linux-x86_64.tar.gz` |
 
 > [!TIP]
 > 发布的 macOS 安装包为 ad-hoc 签名。首次打开如遇到系统安全提示，请右键 `Antigravity Manager.app` → **打开**，或在终端执行：

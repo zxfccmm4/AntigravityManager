@@ -109,12 +109,13 @@ agm telemetry --range today               # Read-only local transcript telemetry
 
 ## Install
 
-Prebuilt macOS Apple Silicon packages and the `agm` CLI binary are published on **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**:
+Prebuilt installers and standalone `agm` CLI binaries for **macOS, Windows, and Linux** are published on **[GitHub Releases](https://github.com/zxfccmm4/AntigravityManager/releases/latest)**:
 
-| Platform | Artifact | Installation |
+| Platform | Desktop Installer | Standalone CLI |
 | :--- | :--- | :--- |
-| **macOS (`arm64`, Tauri v2)** | `AntigravityManager-<version>-arm64.dmg` | Open the DMG and drag `Antigravity Manager.app` into `/Applications`. |
-| **macOS (`arm64`, CLI)** | `agm-<version>-macos-arm64.tar.gz` | Extract `agm` into `/usr/local/bin` or `~/.local/bin`. |
+| **macOS (`arm64`)** | `AntigravityManager-<version>-arm64.dmg` | `agm-<version>-macos-arm64.tar.gz` |
+| **Windows (`x86_64`)** | `AntigravityManager-<version>-windows-x86_64-setup.exe` / `.msi` | `agm-<version>-windows-x86_64.zip` |
+| **Linux (`x86_64`)** | `AntigravityManager-<version>-linux-amd64.deb` / `.AppImage` / `.rpm` | `agm-<version>-linux-x86_64.tar.gz` |
 
 > [!TIP]
 > Releases are signed ad hoc. On first launch on macOS, right-click `Antigravity Manager.app` → **Open**, or clear the quarantine attribute in Terminal:
