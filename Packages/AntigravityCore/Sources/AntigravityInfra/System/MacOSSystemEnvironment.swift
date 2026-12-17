@@ -188,18 +188,51 @@ public struct MacOSSystemEnvironment: SystemEnvironmentProtocol {
         return res.exitCode == 0
     }
 
-    /// Writes Keychain entry via `/usr/bin/security -i` stdin pipe with `-A` ACL so `go-keyring` / CLI tools
-    /// can read credentials seamlessly even when Antigravity Manager is Ad-hoc signed.
+    /// Writes Keychain entry via `/usr/bin/security -i` stdin pipe matching `missuo/agyx` & `go-keyring`:
+    /// no `-A` and no preemptive delete, preserving `cdat` stamps and avoiding Keychain prompts.
     public func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool {
-        _ = await runCommand("/usr/bin/security", arguments: ["delete-generic-password", "-s", service, "-a", accountName], stdin: nil)
-        let escaped = secret
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\r", with: "")
-            .replacingOccurrences(of: "\n", with: "")
-        let cmd = "add-generic-password -U -s \"\(service)\" -a \"\(accountName)\" -w \"\(escaped)\" -A\n"
+        for s in [service, accountName, secret] where s.contains("'") || s.contains("\n") || s.contains("\r") {
+            return false
+        }
+        let cmd = "add-generic-password -U -s '\(service)' -a '\(accountName)' -w '\(secret)'\n"
         let res = await runCommand("/usr/bin/security", arguments: ["-i"], stdin: cmd)
-        return res.exitCode == 0
+        return res.exitCode == 0 && res.stderr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public func readKeychainGenericPassword(service: String, accountName: String) async -> String? {
+        let res = await runCommand(
+            "/usr/bin/security",
+            arguments: ["find-generic-password", "-s", service, "-a", accountName, "-w"],
+            stdin: nil
+        )
+        guard res.exitCode == 0 else { return nil }
+        let trimmed = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    public func deleteKeychainGenericPassword(service: String, accountName: String) async -> Bool {
+        let res = await runCommand(
+            "/usr/bin/security",
+            arguments: ["delete-generic-password", "-s", service, "-a", accountName],
+            stdin: nil
+        )
+        return res.exitCode == 0 || res.exitCode == 44
+    }
+
+    public func readKeychainItemStamps(service: String, accountName: String) async -> KeychainStamps? {
+        let res = await runCommand(
+            "/usr/bin/security",
+            arguments: ["find-generic-password", "-s", service, "-a", accountName],
+            stdin: nil
+        )
+        guard res.exitCode == 0 else { return nil }
+        var created: String?
+        var modified: String?
+        for line in res.stdout.split(separator: "\n") {
+            if line.contains("\"cdat\"") { created = String(line) }
+            else if line.contains("\"mdat\"") { modified = String(line) }
+        }
+        return KeychainStamps(created: created, modified: modified)
     }
 
     public func openFolderInFinder(_ path: String) async {

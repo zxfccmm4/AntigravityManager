@@ -1,6 +1,7 @@
 import AntigravityDomain
 import AntigravityInfra
 import Foundation
+import Security
 
 public enum SwitchError: LocalizedError, Sendable {
     case hostStorageNotFound(String)
@@ -323,7 +324,7 @@ public actor HostSwitchService {
         let isRunning = !initialPIDs.isEmpty || isWorkspaceRunning
 
         if isRunning && !forceRestart {
-            try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+            try await applyAllDesktopCredentials(host: host, storageDir: storageDir, account: account)
 
             let killedPIDs = await system.findProcessPIDs(matchingPattern: lsPattern)
             if !killedPIDs.isEmpty {
@@ -339,8 +340,10 @@ public actor HostSwitchService {
                     forceKillAfterMs: timing.languageServerForceKillAfterMs
                 )
 
-                // Re-assert credentials during Antigravity's 2000ms RESTART_COOLDOWN_MS window.
-                try? await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+                // Re-apply only if exiting language_server clobbered the Keychain slot or slot is unreadable.
+                if await shouldReapplyAfterExit(host: host, account: account) {
+                    try await applyAllDesktopCredentials(host: host, storageDir: storageDir, account: account)
+                }
 
                 // Poll past Antigravity 2.x's 2000ms RESTART_COOLDOWN_MS + startup latency.
                 let respawned = await waitForLanguageServerRespawn(
@@ -360,6 +363,7 @@ public actor HostSwitchService {
             // (e.g. host hit MAX_RESTARTS=3 within 60s or language_server wasn't present).
             try await performCleanDesktopRestart(
                 account: account,
+                host: host,
                 storageDir: storageDir,
                 appName: appName,
                 bundleIdentifier: bundleId,
@@ -369,6 +373,7 @@ public actor HostSwitchService {
         } else if isRunning && forceRestart {
             try await performCleanDesktopRestart(
                 account: account,
+                host: host,
                 storageDir: storageDir,
                 appName: appName,
                 bundleIdentifier: bundleId,
@@ -376,7 +381,7 @@ public actor HostSwitchService {
                 mainProcessPattern: mainProcessPattern
             )
         } else {
-            try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+            try await applyAllDesktopCredentials(host: host, storageDir: storageDir, account: account)
             if await system.installedApplicationURL(named: appName, bundleIdentifier: bundleId) != nil {
                 _ = await launchAndVerifyApplication(
                     appName: appName,
@@ -387,10 +392,22 @@ public actor HostSwitchService {
         }
     }
 
-    private func applyAllDesktopCredentials(storageDir: URL, account: Account) async throws {
+    private func shouldReapplyAfterExit(host: TargetHost, account: Account) async -> Bool {
+        guard host == .app else { return true }
+        guard let slot = await readActiveKeychainSlot() else { return true }
+        let expectedUnified = Self.accountUsesUnifiedSlot(account)
+        let emailMatches = slot.email?.caseInsensitiveCompare(account.email) == .orderedSame
+        return !emailMatches || slot.unified != expectedUnified
+    }
+
+    private func applyAllDesktopCredentials(host: TargetHost, storageDir: URL, account: Account) async throws {
         try await applyHostCredentials(storageDir: storageDir, account: account)
-        try writeCliFileCredentials(account: account)
-        _ = await writeSystemKeychain(account: account)
+        let shouldWriteKeychain = host == .app
+            || !FileManager.default.fileExists(atPath: storageDir.appendingPathComponent("state.vscdb").path)
+        if shouldWriteKeychain {
+            try await writeSystemKeychain(account: account)
+            try writeCliFileCredentials(account: account)
+        }
     }
 
     /// Terminates a desktop Electron host cleanly (NSRunningApplication.terminate first,
@@ -400,6 +417,7 @@ public actor HostSwitchService {
     /// relaunches with startup verification.
     private func performCleanDesktopRestart(
         account: Account,
+        host: TargetHost,
         storageDir: URL,
         appName: String,
         bundleIdentifier: String?,
@@ -453,7 +471,7 @@ public actor HostSwitchService {
             try? await Task.sleep(for: .milliseconds(timing.postExitSettleMs))
         }
 
-        try await applyAllDesktopCredentials(storageDir: storageDir, account: account)
+        try await applyAllDesktopCredentials(host: host, storageDir: storageDir, account: account)
 
         _ = await launchAndVerifyApplication(
             appName: appName,
@@ -645,8 +663,93 @@ public actor HostSwitchService {
     }
 
     private func switchCliAgy(account: Account) async throws {
+        try await writeSystemKeychain(account: account)
         try writeCliFileCredentials(account: account)
-        _ = await writeSystemKeychain(account: account)
+    }
+
+    private struct KeychainSlotInfo: Sendable {
+        let slotAccount: String
+        let email: String?
+        let unified: Bool
+    }
+
+    private static let keychainService = "gemini"
+    private static let legacyKeychainAccount = "antigravity"
+    private static let unifiedKeychainAccount = "antigravity-unified"
+    private static let goKeyringBase64Prefix = "go-keyring-base64:"
+    private static let goKeyringHexPrefix = "go-keyring-encoded:"
+
+    private nonisolated var unifiedSessionFlagURL: URL {
+        homeDir.appendingPathComponent(".gemini/antigravity-unified-session")
+    }
+
+    private nonisolated var cliUnifiedSessionFlagURL: URL {
+        homeDir.appendingPathComponent(".gemini/antigravity-cli-unified-session")
+    }
+
+    private static func accountUsesUnifiedSlot(_ account: Account) -> Bool {
+        OAuthClientProfile.from(key: account.token.oauthClientKey) == .enterpriseGcp || account.token.isGcpTos
+    }
+
+    private static func generateWriterId() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        return Data(bytes)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private static func decodeGoKeyringSecret(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix(goKeyringBase64Prefix) {
+            let b64 = String(trimmed.dropFirst(goKeyringBase64Prefix.count))
+            guard let data = Data(base64Encoded: b64) else { return nil }
+            return String(decoding: data, as: UTF8.self)
+        }
+        if trimmed.hasPrefix(goKeyringHexPrefix) {
+            let hex = Array(trimmed.dropFirst(goKeyringHexPrefix.count).utf8)
+            var out: [UInt8] = []
+            var i = 0
+            while i + 1 < hex.count {
+                guard let b = UInt8(String(decoding: hex[i...i + 1], as: UTF8.self), radix: 16) else { return nil }
+                out.append(b)
+                i += 2
+            }
+            return String(decoding: out, as: UTF8.self)
+        }
+        return trimmed
+    }
+
+    private static func parseKeychainSlot(account: String, raw: String) -> KeychainSlotInfo? {
+        guard let decoded = decodeGoKeyringSecret(raw),
+              let data = decoded.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        let email = (obj["id_token_email"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let validEmail = (email?.contains("@") == true) ? email : nil
+        let unified = (obj["unified"] as? Bool) ?? (account == unifiedKeychainAccount)
+        return KeychainSlotInfo(slotAccount: account, email: validEmail, unified: unified)
+    }
+
+    private func readActiveKeychainSlot() async -> KeychainSlotInfo? {
+        let flagExists = FileManager.default.fileExists(atPath: unifiedSessionFlagURL.path)
+        let primary = flagExists ? Self.unifiedKeychainAccount : Self.legacyKeychainAccount
+        let fallback = flagExists ? Self.legacyKeychainAccount : Self.unifiedKeychainAccount
+
+        if let raw = await system.readKeychainGenericPassword(service: Self.keychainService, accountName: primary),
+           let parsed = Self.parseKeychainSlot(account: primary, raw: raw) {
+            return parsed
+        }
+        if let raw = await system.readKeychainGenericPassword(service: Self.keychainService, accountName: fallback),
+           let parsed = Self.parseKeychainSlot(account: fallback, raw: raw) {
+            return parsed
+        }
+        return nil
     }
 
     private func writeCliFileCredentials(account: Account) throws {
@@ -675,36 +778,74 @@ public actor HostSwitchService {
         }
     }
 
-    @discardableResult
-    private func writeSystemKeychain(account: Account) async -> Bool {
-        let rawExpiry = account.token.expiryTimestamp > 0
-            ? account.token.expiryTimestamp
-            : Int64(Date().timeIntervalSince1970) + 3600
+    private func writeSystemKeychain(account: Account) async throws {
+        let now = Int64(Date().timeIntervalSince1970)
+        let rawExpiry = account.token.expiryTimestamp > 0 ? account.token.expiryTimestamp : now + 3600
         let expirySecs = rawExpiry > 10_000_000_000 ? rawExpiry / 1000 : rawExpiry
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        formatter.formatOptions = [.withInternetDateTime]
         let expiryStr = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(expirySecs)))
+        let expiresIn = max(60, expirySecs - now)
+        let tokenType = account.token.tokenType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Bearer"
+            : account.token.tokenType
 
+        let isUnified = Self.accountUsesUnifiedSlot(account)
         var payload: [String: Any] = [
             "token": [
                 "access_token": account.token.accessToken,
-                "token_type": "Bearer",
+                "token_type": tokenType,
                 "refresh_token": account.token.refreshToken,
                 "expiry": expiryStr,
-                "expires_in": 3599
+                "expires_in": expiresIn
             ],
             "auth_method": "consumer",
-            "id_token_email": account.email
+            "id_token_email": account.email,
+            "writer_id": Self.generateWriterId()
         ]
-        if let idToken = account.token.idToken {
-            payload["id_token"] = idToken
+        if isUnified {
+            payload["unified"] = true
         }
 
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
-            return false
+        let jsonData: Data
+        do {
+            jsonData = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        } catch {
+            throw SwitchError.keychainWriteFailed("序列化槽位凭据失败: \(error.localizedDescription)")
         }
-        let encoded = "go-keyring-base64:\(jsonData.base64EncodedString())"
-        return await system.writeKeychainGenericPassword(service: "gemini", accountName: "antigravity", secret: encoded)
+
+        let encoded = "\(Self.goKeyringBase64Prefix)\(jsonData.base64EncodedString())"
+        let targetSlot = isUnified ? Self.unifiedKeychainAccount : Self.legacyKeychainAccount
+        let staleSlot = isUnified ? Self.legacyKeychainAccount : Self.unifiedKeychainAccount
+
+        let wrote = await system.writeKeychainGenericPassword(
+            service: Self.keychainService,
+            accountName: targetSlot,
+            secret: encoded
+        )
+        guard wrote else {
+            throw SwitchError.keychainWriteFailed("无法写入 Keychain 槽位 \(Self.keychainService)/\(targetSlot)")
+        }
+
+        let fm = FileManager.default
+        if isUnified {
+            try AccountStore.atomicWriteSecure(Data(), to: unifiedSessionFlagURL)
+        } else {
+            for flagURL in [unifiedSessionFlagURL, cliUnifiedSessionFlagURL] {
+                if fm.fileExists(atPath: flagURL.path) {
+                    try fm.removeItem(at: flagURL)
+                }
+            }
+        }
+
+        _ = await system.deleteKeychainGenericPassword(service: Self.keychainService, accountName: staleSlot)
+
+        for fallback in [
+            homeDir.appendingPathComponent(".gemini/jetski-standalone-oauth-token"),
+            homeDir.appendingPathComponent(".gemini/jetski-standalone-oauth-token-unified")
+        ] where fm.fileExists(atPath: fallback.path) {
+            try? fm.removeItem(at: fallback)
+        }
     }
 
     // MARK: - Host Active Account Detection & Doctor
@@ -723,10 +864,12 @@ public actor HostSwitchService {
         async let agyRunning = !system.findProcessPIDs(matchingPattern: "(^|/)agy( |$)").isEmpty
         async let appInstalledURL = system.installedApplicationURL(named: "Antigravity", bundleIdentifier: "com.google.antigravity")
         async let ideInstalledURL = system.installedApplicationURL(named: "Antigravity IDE", bundleIdentifier: nil)
+        async let activeKeychainSlot = readActiveKeychainSlot()
 
-        let (appHasPIDs, appInWorkspace, ideHasPIDs, ideInWorkspace, isAcpRunning, isAgyRunning, resolvedAppURL, resolvedIdeURL) = await (
-            appPIDsRunning, appWorkspaceRunning, idePIDsRunning, ideWorkspaceRunning, acpRunning, agyRunning, appInstalledURL, ideInstalledURL
+        let (appHasPIDs, appInWorkspace, ideHasPIDs, ideInWorkspace, isAcpRunning, isAgyRunning, resolvedAppURL, resolvedIdeURL, keychainSlot) = await (
+            appPIDsRunning, appWorkspaceRunning, idePIDsRunning, ideWorkspaceRunning, acpRunning, agyRunning, appInstalledURL, ideInstalledURL, activeKeychainSlot
         )
+        let keychainEmail = keychainSlot?.email
         let isAppRunning = appHasPIDs || appInWorkspace
         let isIdeRunning = ideHasPIDs || ideInWorkspace
 
@@ -738,13 +881,14 @@ public actor HostSwitchService {
                     || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
                 let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
                 let fallbackEmail = index.currentClassicAccountId.flatMap { idMap[$0] }
-                let email = dbEmail ?? fallbackEmail
+                let email = keychainEmail ?? dbEmail ?? fallbackEmail
+                let matched = email != nil ? email.flatMap { emailMap[$0.lowercased()] } : index.currentClassicAccountId
                 return HostActiveStatus(
                     host: .app,
                     installed: appExists,
                     running: isAppRunning,
                     activeEmail: email,
-                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentClassicAccountId,
+                    matchedAccountId: matched,
                     storagePath: dir?.path
                 )
 
@@ -753,13 +897,14 @@ public actor HostSwitchService {
                     || (dir.map { fm.fileExists(atPath: $0.appendingPathComponent("state.vscdb").path) } ?? false)
                 let dbEmail = dir.flatMap { SQLiteStateInjector.readActiveEmail(fromSQLite: $0.appendingPathComponent("state.vscdb")) }
                 let fallbackEmail = index.currentIdeAccountId.flatMap { idMap[$0] }
-                let email = dbEmail ?? fallbackEmail
+                let email = dbEmail ?? keychainEmail ?? fallbackEmail
+                let matched = email != nil ? email.flatMap { emailMap[$0.lowercased()] } : index.currentIdeAccountId
                 return HostActiveStatus(
                     host: .ide,
                     installed: ideExists,
                     running: isIdeRunning,
                     activeEmail: email,
-                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentIdeAccountId,
+                    matchedAccountId: matched,
                     storagePath: dir?.path
                 )
 
@@ -788,13 +933,14 @@ public actor HostSwitchService {
                     || fm.fileExists(atPath: "/usr/local/bin/agy")
                     || fm.fileExists(atPath: "/opt/homebrew/bin/agy")
                     || fm.fileExists(atPath: homeDir.appendingPathComponent(".local/bin/agy").path)
-                let email = fileEmail ?? index.currentAgyAccountId.flatMap { idMap[$0] }
+                let email = keychainEmail ?? fileEmail ?? index.currentAgyAccountId.flatMap { idMap[$0] }
+                let matched = email != nil ? email.flatMap { emailMap[$0.lowercased()] } : index.currentAgyAccountId
                 return HostActiveStatus(
                     host: .agy,
                     installed: cliInstalled,
                     running: isAgyRunning,
                     activeEmail: email,
-                    matchedAccountId: email.flatMap { emailMap[$0.lowercased()] } ?? index.currentAgyAccountId,
+                    matchedAccountId: matched,
                     storagePath: dir?.path
                 )
 

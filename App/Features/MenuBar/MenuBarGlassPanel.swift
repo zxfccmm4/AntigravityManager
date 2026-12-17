@@ -1,23 +1,20 @@
 import AppKit
-import SwiftUI
 
-/// Borderless floating menu bar panel modeled after ClaudeBar's `MenuBarPanel`:
-/// sits directly below the status item with zero arrow-beak chrome, adapts its height
-/// smoothly to its SwiftUI content, and dismisses cleanly on outside click, Escape,
-/// or active macOS Space change.
+/// Authentic macOS 26 (Tahoe) Control Center-style borderless floating Liquid Glass panel.
+/// Sits 6pt below the menu bar status item with zero legacy arrow chrome,
+/// dismisses cleanly on outside click, Escape, resign key, or Space change.
 @MainActor
-final class MenuBarPanel: NSPanel, NSWindowDelegate {
+final class MenuBarGlassPanel: NSPanel, NSWindowDelegate {
     private static let verticalGap: CGFloat = 6
 
-    private var contentBuilder: (() -> AnyView)?
     private weak var anchorView: NSView?
-    private var spaceObserver: NSObjectProtocol?
     private var outsideClickMonitor: Any?
+    private var spaceObserver: NSObjectProtocol?
     private var suppressAutoCloseUntil: Date?
 
-    init() {
+    init(contentViewController: NSViewController, size: NSSize) {
         super.init(
-            contentRect: .zero,
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: true
@@ -32,38 +29,25 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
         hidesOnDeactivate = false
         animationBehavior = .utilityWindow
         delegate = self
-    }
-
-    func setContent(_ builder: @escaping () -> AnyView) {
-        self.contentBuilder = builder
+        self.contentViewController = contentViewController
     }
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     override func cancelOperation(_ sender: Any?) {
-        close()
+        closePanel()
     }
 
     var isShown: Bool { isVisible }
 
     func show(below anchor: NSView?, suppressAutoCloseDuration: TimeInterval = 0) {
-        guard let contentBuilder else { return }
-        self.anchorView = anchor
-        self.suppressAutoCloseUntil = suppressAutoCloseDuration > 0
+        anchorView = anchor
+        suppressAutoCloseUntil = suppressAutoCloseDuration > 0
             ? Date().addingTimeInterval(suppressAutoCloseDuration)
             : nil
 
-        let hosting = NSHostingView(rootView: contentBuilder())
-        hosting.sizingOptions = [.intrinsicContentSize, .minSize, .maxSize]
-        contentView = hosting
-
-        let fitted = hosting.fittingSize
-        if fitted.width > 0, fitted.height > 0 {
-            setContentSize(fitted)
-        }
         place()
-
         NSApp.activate(ignoringOtherApps: true)
         makeKeyAndOrderFront(nil)
 
@@ -73,24 +57,13 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.close()
-                }
+                MainActor.assumeIsolated { self?.closePanel() }
             }
         }
         startOutsideClickMonitor()
     }
 
-    func bringToFront(suppressAutoCloseDuration: TimeInterval = 0) {
-        if suppressAutoCloseDuration > 0 {
-            suppressAutoCloseUntil = Date().addingTimeInterval(suppressAutoCloseDuration)
-        }
-        place()
-        NSApp.activate(ignoringOtherApps: true)
-        makeKeyAndOrderFront(nil)
-    }
-
-    override func close() {
+    func closePanel() {
         suppressAutoCloseUntil = nil
         stopOutsideClickMonitor()
         if let spaceObserver {
@@ -98,17 +71,12 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
             self.spaceObserver = nil
         }
         orderOut(nil)
-        contentView = nil
     }
 
     private func closeUnlessClickIsOnAnchor(_ event: NSEvent) {
-        if let until = suppressAutoCloseUntil, Date() < until {
-            return
-        }
-        if let anchorWindow = anchorView?.window, event.window === anchorWindow {
-            return
-        }
-        close()
+        if let until = suppressAutoCloseUntil, Date() < until { return }
+        if let anchorWindow = anchorView?.window, event.window === anchorWindow { return }
+        closePanel()
     }
 
     private func startOutsideClickMonitor() {
@@ -129,25 +97,15 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
         }
     }
 
-    // MARK: - NSWindowDelegate
-
     func windowDidResignKey(_ notification: Notification) {
-        if let until = suppressAutoCloseUntil, Date() < until {
-            return
-        }
+        if let until = suppressAutoCloseUntil, Date() < until { return }
         if let event = NSApp.currentEvent,
            event.type == .leftMouseDown || event.type == .rightMouseDown {
             closeUnlessClickIsOnAnchor(event)
             return
         }
-        close()
+        closePanel()
     }
-
-    func windowDidResize(_ notification: Notification) {
-        place()
-    }
-
-    // MARK: - Placement
 
     private func place() {
         guard let anchorView, let anchorWindow = anchorView.window else {
@@ -159,12 +117,9 @@ final class MenuBarPanel: NSPanel, NSWindowDelegate {
         let visible = screen?.visibleFrame ?? itemFrame
         let size = frame.size
 
-        var x = itemFrame.midX - size.width / 2
-        x = min(max(x, visible.minX + Self.verticalGap), visible.maxX - size.width - Self.verticalGap)
-        let y = itemFrame.minY - Self.verticalGap - size.height
-        let origin = NSPoint(x: x, y: max(visible.minY + Self.verticalGap, y))
-
-        guard frame.origin != origin else { return }
-        setFrameOrigin(origin)
+        var x = itemFrame.midX - size.width / 2.0
+        x = min(max(x, visible.minX + 8), visible.maxX - size.width - 8)
+        let y = max(visible.minY + 8, itemFrame.minY - Self.verticalGap - size.height)
+        setFrameOrigin(NSPoint(x: x, y: y))
     }
 }

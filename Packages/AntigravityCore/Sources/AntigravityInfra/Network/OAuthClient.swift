@@ -97,9 +97,13 @@ public final class OAuthClient: Sendable {
     public static let defaultManualRedirectURI = "http://localhost:1/oauth-callback"
 
     public static let scopes: [String] = [
-        "https://www.googleapis.com/auth/userinfo.email",
-        "https://www.googleapis.com/auth/userinfo.profile",
-        "https://www.googleapis.com/auth/cloud-platform"
+        "openid",
+        "email",
+        "profile",
+        "https://www.googleapis.com/auth/cloud-platform",
+        "https://www.googleapis.com/auth/aicode",
+        "https://www.googleapis.com/auth/cclog",
+        "https://www.googleapis.com/auth/experimentsandconfigs"
     ]
 
     public static func isPermanentRevocationError(status: Int, body: String) -> Bool {
@@ -132,7 +136,7 @@ public final class OAuthClient: Sendable {
             URLQueryItem(name: "scope", value: scopes.joined(separator: " ")),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "access_type", value: "offline"),
-            URLQueryItem(name: "prompt", value: "consent")
+            URLQueryItem(name: "prompt", value: "consent select_account")
         ]
         return components?.url
     }

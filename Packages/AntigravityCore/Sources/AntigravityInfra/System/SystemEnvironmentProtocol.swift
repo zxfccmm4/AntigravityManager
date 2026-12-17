@@ -29,6 +29,16 @@ public struct ProcessExecutionResult: Equatable, Sendable {
     }
 }
 
+public struct KeychainStamps: Equatable, Sendable {
+    public let created: String?
+    public let modified: String?
+
+    public init(created: String? = nil, modified: String? = nil) {
+        self.created = created
+        self.modified = modified
+    }
+}
+
 /// Abstracts native macOS process, Keychain, and workspace operations for testability.
 public protocol SystemEnvironmentProtocol: Sendable {
     func runCommand(_ executable: String, arguments: [String], stdin: String?) async -> ProcessExecutionResult
@@ -40,11 +50,17 @@ public protocol SystemEnvironmentProtocol: Sendable {
     func installedApplicationURL(named appName: String, bundleIdentifier: String?) async -> URL?
     func launchApplication(named appName: String) async -> Bool
     func writeKeychainGenericPassword(service: String, accountName: String, secret: String) async -> Bool
+    func readKeychainGenericPassword(service: String, accountName: String) async -> String?
+    func deleteKeychainGenericPassword(service: String, accountName: String) async -> Bool
+    func readKeychainItemStamps(service: String, accountName: String) async -> KeychainStamps?
     func openFolderInFinder(_ path: String) async
     func openURLInBrowser(_ url: URL) async
 }
 
 public extension SystemEnvironmentProtocol {
+    func readKeychainGenericPassword(service: String, accountName: String) async -> String? { nil }
+    func deleteKeychainGenericPassword(service: String, accountName: String) async -> Bool { true }
+    func readKeychainItemStamps(service: String, accountName: String) async -> KeychainStamps? { nil }
     func requestGracefulQuit(appName: String, bundleIdentifier: String?) async -> Bool { false }
     func forceTerminateApplication(appName: String, bundleIdentifier: String?) async {}
     func isApplicationRunning(appName: String, bundleIdentifier: String?) async -> Bool { false }

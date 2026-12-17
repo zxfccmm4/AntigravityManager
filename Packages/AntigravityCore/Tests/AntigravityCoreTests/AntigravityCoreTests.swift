@@ -545,7 +545,7 @@ final class AntigravityCoreTests: XCTestCase {
         XCTAssertEqual(decodedStyled.menuBarIconStyle, .colorSpectrum)
         XCTAssertEqual(decodedStyled.quotaDisplayWindow, .weekly)
         styledCfg.menuBarIconStyle = .dualRings
-        XCTAssertEqual(MenuBarIconStyle.allCases.count, 7)
+        XCTAssertEqual(MenuBarIconStyle.allCases.count, 13)
         XCTAssertEqual(QuotaDisplayWindow.allCases, [.fiveHour, .weekly, .bottleneck])
 
         let snap = DualPoolWindowSnapshot(

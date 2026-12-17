@@ -123,10 +123,16 @@ public enum QuotaDisplayWindow: String, Codable, CaseIterable, Identifiable, Has
 
 public enum MenuBarIconStyle: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case dualBars = "dual-bars"
+    case colorSpectrum = "color-spectrum"
+    case colorPills = "color-pills"
+    case dualWindowMatrix = "dual-window-matrix"
+    case multiAccountStrip = "multi-account-strip"
+    case fleetOverview = "fleet-overview"
+    case dualPercent = "dual-percent"
     case dualRings = "dual-rings"
     case batteryCapsule = "battery-capsule"
-    case dualPercent = "dual-percent"
-    case colorSpectrum = "color-spectrum"
+    case verticalColumns = "vertical-columns"
+    case segmentedBlocks = "segmented-blocks"
     case ringOnly = "ring-only"
     case minimalIcon = "minimal-icon"
 
@@ -134,24 +140,36 @@ public enum MenuBarIconStyle: String, Codable, CaseIterable, Identifiable, Hasha
 
     public var displayName: String {
         switch self {
-        case .dualBars: return "经典双轨"
-        case .dualRings: return "双环仪表"
-        case .batteryCapsule: return "电量胶囊"
-        case .dualPercent: return "双池数字"
-        case .colorSpectrum: return "彩色双轨"
-        case .ringOnly: return "极简圆环"
+        case .dualBars: return "双行进度"
+        case .colorSpectrum: return "彩色双行"
+        case .colorPills: return "彩色胶囊"
+        case .dualWindowMatrix: return "四格全览"
+        case .multiAccountStrip: return "多账号对比"
+        case .fleetOverview: return "账号池总览"
+        case .dualPercent: return "单行双池"
+        case .dualRings: return "双环数字"
+        case .batteryCapsule: return "双槽电量"
+        case .verticalColumns: return "双柱电平"
+        case .segmentedBlocks: return "分段格栅"
+        case .ringOnly: return "紧凑双轨"
         case .minimalIcon: return "纯图标"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .dualBars: return "品牌图标 + 双池微轨 + 最低余量"
-        case .dualRings: return "Gemini / Claude 双进度圆环 + 余量"
-        case .batteryCapsule: return "双层胶囊电量槽 + 余量数字"
-        case .dualPercent: return "直接展示 G / C 双池百分比"
-        case .colorSpectrum: return "蓝/橙语义配色双轨，低额自动变色"
-        case .ringOnly: return "紧凑单圆环进度，无文字省空间"
+        case .dualBars: return "上下双行 G / C 进度条 + 精确百分比"
+        case .colorSpectrum: return "蓝/橙语义配色双行进度，低额自动警示"
+        case .colorPills: return "双色柔和胶囊徽章，一眼分辨 G / C 余量"
+        case .dualWindowMatrix: return "同时展示 G / C 的 5h 与 7d 全部四项额度"
+        case .multiAccountStrip: return "横向并排展示最多 3 个账号的 G / C 余量"
+        case .fleetOverview: return "活跃账号余量 + 健康账号池均额与数量"
+        case .dualPercent: return "单行横向 G / C 百分比 + 底部微轨"
+        case .dualRings: return "G / C 独立圆环 + 各自剩余百分比"
+        case .batteryCapsule: return "G / C 双槽电量胶囊 + 精确百分比"
+        case .verticalColumns: return "竖向双柱电平表 + 精确百分比"
+        case .segmentedBlocks: return "5 格分段方块仪表（每格 20%）+ 百分比"
+        case .ringOnly: return "仅显示带 G / C 标识的紧凑双轨，无数字"
         case .minimalIcon: return "仅显示极简品牌模板图标"
         }
     }

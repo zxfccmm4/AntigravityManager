@@ -1,7 +1,7 @@
 import AntigravityCore
+import AppKit
 import Foundation
 import Observation
-import SwiftUI
 
 /// 统一响应式状态容器（`@MainActor @Observable`），由主窗口与菜单栏浮窗直接共享。
 @MainActor
@@ -165,11 +165,11 @@ final class AppStore {
         )
     }
 
-    var preferredColorScheme: ColorScheme? {
+    var preferredAppearance: NSAppearance? {
         switch config.theme {
         case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
         }
     }
 
@@ -414,15 +414,11 @@ final class AppStore {
 
     func showToast(_ message: String, symbol: String = "checkmark.circle.fill", tone: ToastMessage.Tone = .success) {
         toastDismissTask?.cancel()
-        withAnimation(.spring(duration: 0.36, bounce: 0.22)) {
-            currentToast = ToastMessage(message: message, symbol: symbol, tone: tone)
-        }
+        currentToast = ToastMessage(message: message, symbol: symbol, tone: tone)
         toastDismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.8))
             guard !Task.isCancelled, let self else { return }
-            withAnimation(.spring(duration: 0.28, bounce: 0)) {
-                self.currentToast = nil
-            }
+            self.currentToast = nil
         }
     }
 
@@ -499,15 +495,11 @@ final class AppStore {
 
     func showNotchFeedback(_ message: String, symbol: String = "checkmark.circle.fill", tone: ToastMessage.Tone = .success) {
         notchFeedbackDismissTask?.cancel()
-        withAnimation(.spring(duration: 0.34, bounce: 0.2)) {
-            notchFeedbackMessage = ToastMessage(message: message, symbol: symbol, tone: tone)
-        }
+        notchFeedbackMessage = ToastMessage(message: message, symbol: symbol, tone: tone)
         notchFeedbackDismissTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.2))
             guard !Task.isCancelled, let self else { return }
-            withAnimation(.spring(duration: 0.30, bounce: 0)) {
-                self.notchFeedbackMessage = nil
-            }
+            self.notchFeedbackMessage = nil
         }
     }
 
@@ -629,12 +621,10 @@ final class AppStore {
         lowQuotaCountdownTask?.cancel()
         lowQuotaCountdownTask = nil
 
-        withAnimation(.spring(duration: 0.28, bounce: 0.14)) {
-            activeLowQuotaAlert = alert
-            lowQuotaCountdownRemaining = (alert.autoSwitchEnabled && alert.recommendedCandidate != nil)
-                ? alert.autoSwitchDelaySeconds
-                : nil
-        }
+        activeLowQuotaAlert = alert
+        lowQuotaCountdownRemaining = (alert.autoSwitchEnabled && alert.recommendedCandidate != nil)
+            ? alert.autoSwitchDelaySeconds
+            : nil
 
         if popMenuBar {
             lowQuotaPanelPopTrigger += 1
@@ -651,9 +641,7 @@ final class AppStore {
                         return
                     }
                     remaining -= 1
-                    withAnimation(.linear(duration: 0.2)) {
-                        self.lowQuotaCountdownRemaining = remaining
-                    }
+                    self.lowQuotaCountdownRemaining = remaining
                 }
                 guard !Task.isCancelled, let self, self.activeLowQuotaAlert?.id == alertId else {
                     return
@@ -666,10 +654,8 @@ final class AppStore {
     private func clearLowQuotaAlertState() {
         lowQuotaCountdownTask?.cancel()
         lowQuotaCountdownTask = nil
-        withAnimation(.easeOut(duration: 0.18)) {
-            activeLowQuotaAlert = nil
-            lowQuotaCountdownRemaining = nil
-        }
+        activeLowQuotaAlert = nil
+        lowQuotaCountdownRemaining = nil
     }
 
     // MARK: - Account Management

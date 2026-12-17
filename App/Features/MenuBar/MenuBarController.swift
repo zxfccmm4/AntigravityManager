@@ -1,18 +1,19 @@
 import AntigravityCore
 import AppKit
 import Observation
-import SwiftUI
 
-/// 原生 macOS 26 菜单栏控制器（参考 ClaudeBar 交互与浮窗架构）：
-/// - 状态栏展示模板品牌图标 + 双池微轨仪（Gemini / Claude 实时余量）与 12pt 系统等宽数字
-/// - 左键展开无尖角悬浮毛玻璃面板 `MenuBarPanel`（动态高度自适应，支持 Esc / 点击外部 / 切换空间关闭）
-/// - 右键展示原生 macOS 分组菜单（支持 `NSMenuItem.sectionHeader`、`subtitle` 与单宿主子菜单）
+/// Pure AppKit macOS Menu Bar Controller:
+/// - `NSStatusItem` displaying explicit Gemini & Claude dual-pool meters
+/// - Left-click toggles native macOS `NSPopover` (`MenuBarPopoverViewController`)
+/// - Right-click opens native macOS `NSMenu` with section headers, subtitles & per-host submenus
 @MainActor
 final class MenuBarController: NSObject {
     private let store: AppStore
     private let onOpenMainWindow: () -> Void
     private var statusItem: NSStatusItem?
-    private var panel: MenuBarPanel?
+    private var glassPanel: MenuBarGlassPanel?
+    private var popoverVC: MenuBarPopoverViewController?
+    private var appearanceObservation: NSKeyValueObservation?
     private var isObserving = true
     private var lastObservedPopTrigger = 0
 
@@ -53,21 +54,18 @@ final class MenuBarController: NSObject {
         if store.lowQuotaPanelPopTrigger != lastObservedPopTrigger {
             lastObservedPopTrigger = store.lowQuotaPanelPopTrigger
             if store.activeLowQuotaAlert != nil, !store.config.notchAlertEnabled {
-                presentPanelForLowQuotaAlert()
+                presentPopoverForLowQuotaAlert()
             }
         }
     }
 
-    private func presentPanelForLowQuotaAlert() {
+    private func presentPopoverForLowQuotaAlert() {
         if store.config.menuBarEnabled {
             installStatusItemIfNeeded()
-            if let panel, let button = statusItem?.button {
+            if let glassPanel, let button = statusItem?.button {
                 NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-                if panel.isShown {
-                    panel.bringToFront(suppressAutoCloseDuration: 0.45)
-                } else {
-                    panel.show(below: button, suppressAutoCloseDuration: 0.45)
-                }
+                popoverVC?.refreshContent()
+                glassPanel.show(below: button, suppressAutoCloseDuration: 0.45)
                 return
             }
         }
@@ -78,7 +76,9 @@ final class MenuBarController: NSObject {
         if enabled {
             installStatusItemIfNeeded()
         } else {
-            panel?.close()
+            glassPanel?.closePanel()
+            appearanceObservation?.invalidate()
+            appearanceObservation = nil
             if let item = statusItem {
                 NSStatusBar.system.removeStatusItem(item)
                 statusItem = nil
@@ -95,50 +95,88 @@ final class MenuBarController: NSObject {
             button.target = self
             button.action = #selector(handleStatusBarClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            appearanceObservation?.invalidate()
+            appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in
+                    self?.updateStatusBarButton()
+                }
+            }
         }
         statusItem = item
 
-        let floatingPanel = MenuBarPanel()
-        floatingPanel.setContent { [weak self] in
-            guard let self else { return AnyView(EmptyView()) }
-            return AnyView(
-                MenuBarPopoverView(
-                    onOpenMain: { [weak self] in
-                        self?.panel?.close()
-                        self?.onOpenMainWindow()
-                    },
-                    onOpenSettings: { [weak self] in
-                        self?.panel?.close()
-                        self?.store.selectedSection = .settings
-                        self?.onOpenMainWindow()
-                    },
-                    onClose: { [weak self] in
-                        self?.panel?.close()
-                    },
-                    onQuit: { [weak self] in
-                        self?.panel?.close()
-                        self?.store.stopBackgroundServices()
-                        NSApplication.shared.terminate(nil)
-                    }
-                )
-                .environment(self.store)
-            )
-        }
-        panel = floatingPanel
+        let vc = MenuBarPopoverViewController(
+            store: store,
+            onOpenMain: { [weak self] in
+                self?.glassPanel?.closePanel()
+                self?.onOpenMainWindow()
+            },
+            onOpenSettings: { [weak self] in
+                self?.glassPanel?.closePanel()
+                self?.store.selectedSection = .settings
+                self?.onOpenMainWindow()
+            },
+            onQuit: { [weak self] in
+                self?.glassPanel?.closePanel()
+                self?.store.stopBackgroundServices()
+                NSApplication.shared.terminate(nil)
+            }
+        )
+        popoverVC = vc
+        glassPanel = MenuBarGlassPanel(contentViewController: vc, size: NSSize(width: 344, height: 596))
     }
 
-    // MARK: - Apple-Native Status Item Rendering
+    // MARK: - Status Item Rendering
+
+    private func makeRenderContext(isDark: Bool) -> MenuBarStatusIconRenderer.RenderContext {
+        let active = store.primaryActiveAccount
+        let window = store.config.quotaDisplayWindow
+        let gSnap = active?.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
+        let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
+
+        // Active account first, followed by highest-quota healthy standby accounts
+        var orderedAccounts: [Account] = []
+        if let active {
+            orderedAccounts.append(active)
+        }
+        for acc in store.healthyAccountsSorted where acc.id != active?.id {
+            orderedAccounts.append(acc)
+        }
+        let slots: [MenuBarStatusIconRenderer.AccountQuotaSlot] = orderedAccounts.prefix(3).map { acc in
+            let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
+            let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
+            let initial = acc.email.first.map { String($0).uppercased() } ?? "A"
+            return MenuBarStatusIconRenderer.AccountQuotaSlot(
+                shortLabel: initial,
+                geminiPercent: gs.percent(for: window),
+                claudePercent: cs.percent(for: window),
+                isActive: acc.id == active?.id
+            )
+        }
+
+        return MenuBarStatusIconRenderer.RenderContext(
+            geminiPercent: gSnap.percent(for: window),
+            claudePercent: cSnap.percent(for: window),
+            geminiFiveHour: gSnap.fiveHourPercent,
+            geminiWeekly: gSnap.weeklyPercent,
+            claudeFiveHour: cSnap.fiveHourPercent,
+            claudeWeekly: cSnap.weeklyPercent,
+            healthyCount: store.healthyAccountCount,
+            totalCount: store.accounts.count,
+            fleetAvgGemini: store.accounts.isEmpty ? nil : store.avgGeminiPercentage,
+            fleetAvgClaude: store.accounts.isEmpty ? nil : store.avgClaudePercentage,
+            topAccounts: slots,
+            hasAccounts: !store.accounts.isEmpty,
+            isDarkAppearance: isDark
+        )
+    }
 
     private func updateStatusBarButton() {
         guard let button = statusItem?.button else { return }
 
         let active = store.primaryActiveAccount
-        let gSnap = active?.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
-        let cSnap = active?.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
         let window = store.config.quotaDisplayWindow
-
-        let gDisplayed = gSnap.percent(for: window) ?? store.avgGeminiPercentage
-        let cDisplayed = cSnap.percent(for: window) ?? store.avgClaudePercentage
+        let isDarkMenuBar = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let renderCtx = makeRenderContext(isDark: isDarkMenuBar)
 
         if let switching = store.switchingHost {
             button.image = symbolTemplateImage("bolt.fill", pointSize: 13)
@@ -157,91 +195,79 @@ final class MenuBarController: NSObject {
         } else if store.isRefreshingAll {
             button.image = symbolTemplateImage("arrow.trianglehead.2.clockwise", pointSize: 13)
             button.attributedTitle = makeMenuBarAttributedTitle("")
-        } else if !store.accounts.isEmpty {
-            let presentation = MenuBarStatusIconRenderer.render(
-                style: store.config.menuBarIconStyle,
-                geminiPercent: gDisplayed,
-                claudePercent: cDisplayed,
-                hasAccounts: true
-            )
-            button.image = presentation.image
-            button.attributedTitle = makeMenuBarAttributedTitle(presentation.title)
         } else {
             let presentation = MenuBarStatusIconRenderer.render(
                 style: store.config.menuBarIconStyle,
-                geminiPercent: 0,
-                claudePercent: 0,
-                hasAccounts: false
+                context: renderCtx
             )
             button.image = presentation.image
-            button.attributedTitle = makeMenuBarAttributedTitle("")
+            button.attributedTitle = makeMenuBarAttributedTitle(presentation.title)
         }
 
-        let email = store.menuBarDisplayEmail(active?.email) ?? "尚未绑定账号"
-        let g5 = formatPct(gSnap.fiveHourPercent)
-        let g7 = formatPct(gSnap.weeklyPercent)
-        let c5 = formatPct(cSnap.fiveHourPercent)
-        let c7 = formatPct(cSnap.weeklyPercent)
-        let hostLine = store.isSplitHostBound
-            ? "宿主：\(store.runningHostsCount) 运行中（分绑模式）"
-            : "宿主：\(store.runningHostsCount) 运行中"
-        var lines = ["Antigravity Manager · \(email)"]
+        // Rich multi-account hover tooltip
+        var lines = ["Antigravity Manager · \(store.healthyAccountCount)/\(store.accounts.count) 账号可用 · 显示周期 \(window.displayName)"]
         if let reason = active?.restrictionReason {
             lines.append("⚠ 当前账号受限：\(reason)")
         }
-        if store.bannedAccountCount > 0 {
-            lines.append("账号池：\(store.healthyAccountCount)/\(store.accounts.count) 可用 · \(store.bannedAccountCount) 已封禁")
+        let healthy = store.healthyAccountsSorted
+        if !healthy.isEmpty {
+            lines.append("— 账号余量（G 5h/7d · C 5h/7d）—")
+            for acc in healthy.prefix(6) {
+                let gs = acc.quota?.dualPoolSnapshot(for: .gemini) ?? DualPoolWindowSnapshot()
+                let cs = acc.quota?.dualPoolSnapshot(for: .claude) ?? DualPoolWindowSnapshot()
+                let mark = acc.id == active?.id ? "● " : "○ "
+                let mail = store.menuBarDisplayEmail(acc.email)
+                lines.append("\(mark)\(mail)  G \(AppFormatters.quotaPercent(gs.fiveHourPercent))/\(AppFormatters.quotaPercent(gs.weeklyPercent))  C \(AppFormatters.quotaPercent(cs.fiveHourPercent))/\(AppFormatters.quotaPercent(cs.weeklyPercent))")
+            }
+            if healthy.count > 6 {
+                lines.append("… 另有 \(healthy.count - 6) 个可用账号")
+            }
         }
-        lines.append(hostLine)
-        lines.append("当前显示周期：\(window.displayName)")
-        lines.append("Gemini：5h \(g5) · 7d \(g7)")
-        lines.append("Claude：5h \(c5) · 7d \(c7)")
-        lines.append("左键打开控制中心 · 右键快速切号")
+        lines.append("左键打开控制中心 · 右键快速切号与切换样式")
         button.toolTip = lines.joined(separator: "\n")
     }
 
     private func makeMenuBarAttributedTitle(_ text: String) -> NSAttributedString {
         guard !text.isEmpty else { return NSAttributedString(string: "") }
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-            .baselineOffset: 0.4
-        ]
-        return NSAttributedString(string: text, attributes: attrs)
+        return NSAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+                .baselineOffset: 0.4
+            ]
+        )
     }
 
     private func symbolTemplateImage(_ symbolName: String, pointSize: CGFloat) -> NSImage? {
         MenuBarStatusIconRenderer.symbolTemplateImage(symbolName, pointSize: pointSize)
     }
 
-    private func formatPct(_ value: Double?) -> String {
-        AppFormatters.quotaPercent(value)
-    }
-
     // MARK: - Click Handling
 
     @objc private func handleStatusBarClick(_ sender: AnyObject?) {
         guard let event = NSApp.currentEvent else {
-            togglePanel()
+            togglePopover()
             return
         }
         if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
-            panel?.close()
+            glassPanel?.closePanel()
             showQuickContextMenu()
         } else {
-            togglePanel()
+            togglePopover()
         }
     }
 
-    private func togglePanel() {
-        guard let panel, let button = statusItem?.button else { return }
-        if panel.isShown {
-            panel.close()
+    private func togglePopover() {
+        guard let glassPanel, let button = statusItem?.button else { return }
+        if glassPanel.isShown {
+            glassPanel.closePanel()
         } else {
-            panel.show(below: button)
+            popoverVC?.refreshContent()
+            glassPanel.show(below: button)
         }
     }
 
-    // MARK: - Native macOS Right-Click Context Menu (Section Headers, Subtitles, Per-Host Submenus)
+    // MARK: - Native Right-Click Context Menu
 
     private func showQuickContextMenu() {
         guard let button = statusItem?.button, let item = statusItem else { return }
@@ -273,11 +299,7 @@ final class MenuBarController: NSObject {
             let running = status?.running == true
 
             let hostItem = NSMenuItem(title: host.fullTitle, action: nil, keyEquivalent: "")
-            if let icon = AppIconResolver.icon(for: host) {
-                let smallIcon = (icon.copy() as? NSImage) ?? icon
-                smallIcon.size = NSSize(width: 16, height: 16)
-                hostItem.image = smallIcon
-            }
+            hostItem.image = AppIconResolver.icon(for: host, size: 16)
             let stateLabel = running ? "运行中" : (installed ? "已安装" : "未检测到")
             hostItem.subtitle = store.menuBarDisplayEmail(status?.activeEmail).map { "\($0) · \(stateLabel)" } ?? stateLabel
             hostItem.isEnabled = installed && !healthy.isEmpty
@@ -291,7 +313,7 @@ final class MenuBarController: NSObject {
                     let accItem = NSMenuItem(title: store.menuBarDisplayEmail(acc.email), action: #selector(contextSwitchSingleHost(_:)), keyEquivalent: "")
                     accItem.target = self
                     accItem.representedObject = HostSwitchPayload(accountId: acc.id, host: host)
-                    accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
+                    accItem.subtitle = "\(acc.tier.rawValue) · G \(AppFormatters.quotaPercent(gs.fiveHourPercent))/\(AppFormatters.quotaPercent(gs.weeklyPercent)) · C \(AppFormatters.quotaPercent(cs.fiveHourPercent))/\(AppFormatters.quotaPercent(cs.weeklyPercent))"
                     accItem.state = (currentEmail == acc.email.lowercased()) ? .on : .off
                     sub.addItem(accItem)
                 }
@@ -314,23 +336,9 @@ final class MenuBarController: NSObject {
                 let accItem = NSMenuItem(title: store.menuBarDisplayEmail(acc.email), action: #selector(contextSwitchAccount(_:)), keyEquivalent: "")
                 accItem.target = self
                 accItem.representedObject = acc.id
-                accItem.subtitle = "\(acc.tier.rawValue) · G \(formatPct(gs.fiveHourPercent))/\(formatPct(gs.weeklyPercent)) · C \(formatPct(cs.fiveHourPercent))/\(formatPct(cs.weeklyPercent))"
+                accItem.subtitle = "\(acc.tier.rawValue) · G \(AppFormatters.quotaPercent(gs.fiveHourPercent))/\(AppFormatters.quotaPercent(gs.weeklyPercent)) · C \(AppFormatters.quotaPercent(cs.fiveHourPercent))/\(AppFormatters.quotaPercent(cs.weeklyPercent))"
                 accItem.state = (!store.isSplitHostBound && acc.id == active?.id) ? .on : .off
                 accItem.isEnabled = store.switchingHost == nil
-                menu.addItem(accItem)
-            }
-        }
-
-        let restricted = store.restrictedAccountsSorted
-        if !restricted.isEmpty {
-            menu.addItem(.separator())
-            menu.addItem(.sectionHeader(title: "已封禁 / 受限（不可切换）"))
-            for acc in restricted.prefix(6) {
-                let badge = acc.restrictionBadgeText ?? "受限"
-                let accItem = NSMenuItem(title: "\(store.menuBarDisplayEmail(acc.email))  [\(badge)]", action: nil, keyEquivalent: "")
-                accItem.image = symbolTemplateImage("exclamationmark.shield.fill", pointSize: 12)
-                accItem.subtitle = acc.bannedCode ?? acc.restrictionReason
-                accItem.isEnabled = false
                 menu.addItem(accItem)
             }
         }
@@ -343,36 +351,32 @@ final class MenuBarController: NSObject {
         windowMenuItem.subtitle = currentWindow.displayName
         let windowSubmenu = NSMenu()
         for window in QuotaDisplayWindow.allCases {
-            let item = NSMenuItem(title: window.displayName, action: #selector(contextSelectQuotaDisplayWindow(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = window.rawValue
-            item.subtitle = window.subtitle
-            item.state = (window == currentWindow) ? .on : .off
-            windowSubmenu.addItem(item)
+            let mItem = NSMenuItem(title: window.displayName, action: #selector(contextSelectQuotaDisplayWindow(_:)), keyEquivalent: "")
+            mItem.target = self
+            mItem.representedObject = window.rawValue
+            mItem.subtitle = window.subtitle
+            mItem.state = (window == currentWindow) ? .on : .off
+            windowSubmenu.addItem(mItem)
         }
         windowMenuItem.submenu = windowSubmenu
         menu.addItem(windowMenuItem)
 
-        let styleMenuItem = NSMenuItem(title: "菜单栏图标样式", action: nil, keyEquivalent: "")
+        let styleMenuItem = NSMenuItem(title: "菜单栏显示样式", action: nil, keyEquivalent: "")
         styleMenuItem.image = symbolTemplateImage("menubar.rectangle", pointSize: 13)
         styleMenuItem.subtitle = store.config.menuBarIconStyle.displayName
         let styleSubmenu = NSMenu()
-        let gPreview = active?.quota?.dualPoolSnapshot(for: .gemini).percent(for: currentWindow) ?? 68
-        let cPreview = active?.quota?.dualPoolSnapshot(for: .claude).percent(for: currentWindow) ?? 92
+        let isDarkMenu = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let previewCtx = store.accounts.isEmpty
+            ? MenuBarStatusIconRenderer.RenderContext.preview(isDarkAppearance: isDarkMenu)
+            : makeRenderContext(isDark: isDarkMenu)
         for style in MenuBarIconStyle.allCases {
-            let item = NSMenuItem(title: style.displayName, action: #selector(contextSelectIconStyle(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = style.rawValue
-            item.subtitle = style.subtitle
-            item.state = (style == store.config.menuBarIconStyle) ? .on : .off
-            let rendered = MenuBarStatusIconRenderer.render(
-                style: style,
-                geminiPercent: gPreview,
-                claudePercent: cPreview,
-                hasAccounts: true
-            )
-            item.image = rendered.image
-            styleSubmenu.addItem(item)
+            let mItem = NSMenuItem(title: style.displayName, action: #selector(contextSelectIconStyle(_:)), keyEquivalent: "")
+            mItem.target = self
+            mItem.representedObject = style.rawValue
+            mItem.subtitle = style.subtitle
+            mItem.state = (style == store.config.menuBarIconStyle) ? .on : .off
+            mItem.image = MenuBarStatusIconRenderer.render(style: style, context: previewCtx).image
+            styleSubmenu.addItem(mItem)
         }
         styleMenuItem.submenu = styleSubmenu
         menu.addItem(styleMenuItem)

@@ -1,4 +1,5 @@
-import SwiftUI
+import AppKit
+import Foundation
 
 enum NavigationSection: String, CaseIterable, Identifiable, Hashable, Sendable {
     case dashboard
@@ -26,7 +27,7 @@ enum NavigationSection: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    var shortcutKey: KeyEquivalent {
+    var shortcutKey: String {
         switch self {
         case .dashboard: return "1"
         case .accounts: return "2"
@@ -59,12 +60,12 @@ struct ToastMessage: Identifiable, Equatable {
         case warning
         case error
 
-        var color: Color {
+        var nsColor: NSColor {
             switch self {
-            case .info: return .blue
-            case .success: return .green
-            case .warning: return .orange
-            case .error: return .red
+            case .info: return .systemBlue
+            case .success: return .systemGreen
+            case .warning: return .systemOrange
+            case .error: return .systemRed
             }
         }
     }
