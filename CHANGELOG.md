@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.6.1 - 2026-12-19
+
+### Fixes
+- **Per-Model Quota Breakdown & Active `quota_groups` Ordering**: Added `buildModelQuotaBreakdown` to filter `tab_*`, `*-disabled`, and unnamed internal routing aliases (`-tiered` / `-sonar`), deduplicate reasoning-tier variants (`(XHigh|High|Medium|Low)`) by model family (using minimum percentage and earliest reset time), and order active models dynamically from `quota_groups[].description` without the fixed `.slice(0, 8)` cutoff; legacy and auxiliary models (e.g. `Gemini 3.5 Flash Lite`) are now collapsed under an expand toggle. Also widened model bar color matching to include `gpt`.
+- **Disabled Model Filtering in Quota Parser**: Skipped `*-disabled` entries and entries flagged `disabled` / `isDisabled` / `is_disabled` when parsing `fetchAvailableModels` dictionaries so accounts without access to a model no longer report phantom `100%` quota rows.
+
 ## 2.6.0 - 2026-12-19
 
 ### Features

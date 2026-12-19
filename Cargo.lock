@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "agm-cli"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "agm-core",
  "agm-domain",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "agm-core"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "agm-domain",
  "agm-infra",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "agm-domain"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "agm-infra"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "agm-domain",
  "async-trait",
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "antigravity-manager-desktop"
-version = "2.6.0"
+version = "2.6.1"
 dependencies = [
  "agm-core",
  "agm-domain",
