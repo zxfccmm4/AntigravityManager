@@ -757,7 +757,18 @@ async fn test_quota_service_batch_refresh_detects_ban_and_revocation_and_batch_s
 #[tokio::test]
 async fn test_host_switch_blocks_restricted_and_pre_switch_detects_new_ban() {
     let base = spawn_mock_http_server(|path, _auth, _body| {
-        if path.contains("generateContent") {
+        if path == "/token" {
+            (
+                200,
+                json!({
+                    "access_token": "ya29.test-access-b1",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                    "scope": "openid email profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/aicode"
+                })
+                .to_string(),
+            )
+        } else if path.contains("generateContent") {
             (
                 403,
                 r#"{"error":{"message":"Account has been suspended","details":[{"reason":"ACCOUNT_SUSPENDED"}]}}"#
@@ -787,10 +798,11 @@ async fn test_host_switch_blocks_restricted_and_pre_switch_detects_new_ban() {
         },
     );
 
+    let oauth = OAuthClient::with_endpoints(format!("{base}/token"), format!("{base}/userinfo"));
     let switcher = HostSwitchService::new(
         store.clone(),
         Arc::new(MockSystemEnvironment::new(|_| {})),
-        OAuthClient::new(),
+        oauth,
         Some(quota_client),
         Some(dir.path().to_path_buf()),
         fast_timing(),
@@ -974,6 +986,7 @@ async fn test_slotted_keychain_switch_transitions_unified_and_legacy_slots_with_
     let decoded_u = HostSwitchService::decode_go_keyring_secret(raw_unified).unwrap();
     let json_u: serde_json::Value = serde_json::from_str(&decoded_u).unwrap();
     assert_eq!(json_u["id_token_email"], "corp@company.com");
+    assert_eq!(json_u["auth_method"], "gcp");
     assert_eq!(json_u["unified"], true);
     assert!(json_u["writer_id"].as_str().is_some_and(|s| s.len() >= 32));
 
@@ -1043,4 +1056,132 @@ async fn test_keychain_write_failure_propagates_and_pin_restore_rewrites_without
     assert!(snap.terminated_pids.is_empty(), "pin restore must not kill running processes");
     let slot = switcher.read_active_keychain_slot().await.unwrap();
     assert_eq!(slot.email.as_deref(), Some("pinned@gmail.com"));
+}
+
+#[tokio::test]
+async fn test_switch_rejects_consumer_missing_aicode_scope_and_detects_signed_out_tombstone() {
+    let dir = TempDir::new().unwrap();
+    let store = Arc::new(AccountStore::new(Some(dir.path().to_path_buf())).unwrap());
+    let app_storage = dir.path().join("app_storage");
+    fs::create_dir_all(&app_storage).unwrap();
+
+    let mut cfg = AppConfig::default();
+    cfg.custom_paths.app_storage_dir = Some(app_storage.to_string_lossy().into_owned());
+    store.save_config(&cfg).await.unwrap();
+
+    let mut legacy_acc = sample_account(
+        "acc-legacy-scope",
+        "legacy@gmail.com",
+        90.0,
+        90.0,
+        "PRO",
+        50,
+        1000,
+        Some("p1"),
+        false,
+        vec![],
+    );
+    legacy_acc.token.expiry_timestamp = Utc::now().timestamp() + 3000;
+    legacy_acc.token.granted_scopes = None;
+    store.save_account(&legacy_acc).await.unwrap();
+
+    let token_calls = Arc::new(AtomicUsize::new(0));
+    let tc = token_calls.clone();
+    let base = spawn_mock_http_server(move |path, _auth, _body| {
+        if path == "/token" {
+            let n = tc.fetch_add(1, Ordering::SeqCst);
+            let scope = if n == 0 {
+                "https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/cloud-platform"
+            } else {
+                "openid email profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/aicode"
+            };
+            (
+                200,
+                json!({
+                    "access_token": "ya29.refreshed",
+                    "expires_in": 3600,
+                    "token_type": "Bearer",
+                    "scope": scope
+                })
+                .to_string(),
+            )
+        } else {
+            (200, "{}".to_string())
+        }
+    })
+    .await;
+
+    let oauth = OAuthClient::with_endpoints(format!("{base}/token"), format!("{base}/userinfo"));
+    let mock_sys = Arc::new(MockSystemEnvironment::new(|st| {
+        st.keychain_store.insert(
+            ("gemini".to_string(), "antigravity".to_string()),
+            r#"{"aicode_scope_sign_out_attempted_at":"2026-12-19T06:29:07Z"}"#.to_string(),
+        );
+    }));
+    let switcher = HostSwitchService::new(
+        store.clone(),
+        mock_sys.clone(),
+        oauth,
+        None,
+        Some(dir.path().to_path_buf()),
+        fast_timing(),
+    );
+
+    // 1. Keychain tombstone must be reported as signed-out (not masked by index/db fallback).
+    let slot = switcher.read_active_keychain_slot().await.unwrap();
+    assert!(!slot.has_token);
+    assert!(slot.aicode_scope_sign_out_attempted);
+
+    store
+        .record_active_account("acc-legacy-scope", TargetHost::All)
+        .await
+        .unwrap();
+    let hosts = switcher
+        .detect_active_hosts(&[legacy_acc.clone()], &cfg)
+        .await;
+    assert!(hosts.iter().find(|h| h.host == TargetHost::App).unwrap().active_email.is_none());
+    assert!(hosts.iter().find(|h| h.host == TargetHost::Agy).unwrap().active_email.is_none());
+
+    let diags = switcher
+        .run_diagnostics(&cfg, &HubFingerprint::baseline())
+        .await;
+    let kc_diag = diags
+        .iter()
+        .find(|d| d.title.contains("Keychain"))
+        .expect("keychain diagnostic");
+    assert_eq!(kc_diag.severity, agm_domain::DiagnosticSeverity::Warning);
+    assert!(kc_diag.detail.contains("aicode"));
+
+    // 2. Switching with verify_health=true learns missing scope on first refresh and refuses switch.
+    let err = switcher
+        .switch_account("acc-legacy-scope", TargetHost::App, Some(false), true)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, SwitchError::MissingRequiredScope { .. }));
+    assert_eq!(token_calls.load(Ordering::SeqCst), 1);
+
+    let saved = store.load_account("acc-legacy-scope").await.unwrap();
+    assert_eq!(saved.token.has_aicode_scope(), Some(false));
+
+    // 3. Pin restore must also refuse to re-inject a known missing-scope consumer token.
+    let restore_err = switcher
+        .restore_keychain_slot_only("acc-legacy-scope")
+        .await
+        .unwrap_err();
+    assert!(matches!(restore_err, SwitchError::MissingRequiredScope { .. }));
+
+    // 4. Once re-authorized with aicode scope, switch succeeds normally.
+    let mut fixed = saved;
+    fixed.token.granted_scopes = Some(vec![
+        "https://www.googleapis.com/auth/userinfo.email".to_string(),
+        "https://www.googleapis.com/auth/aicode".to_string(),
+    ]);
+    store.save_account(&fixed).await.unwrap();
+    switcher
+        .switch_account("acc-legacy-scope", TargetHost::App, Some(false), false)
+        .await
+        .unwrap();
+    let slot_after = switcher.read_active_keychain_slot().await.unwrap();
+    assert!(slot_after.has_token);
+    assert_eq!(slot_after.email.as_deref(), Some("legacy@gmail.com"));
 }

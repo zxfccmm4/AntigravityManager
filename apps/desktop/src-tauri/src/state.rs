@@ -347,6 +347,16 @@ impl AppState {
         };
 
         let slot = self.services.switch_service.read_active_keychain_slot().await;
+        if slot
+            .as_ref()
+            .is_some_and(|s| !s.has_token && s.aicode_scope_sign_out_attempted)
+        {
+            Self::emit_toast(
+                app,
+                "检测到 Antigravity 因缺少 aicode 授权作用域自动退出登录，请在「添加账号」中重新授权该账号后再切换",
+                "warning",
+            );
+        }
         let Some(slot_email) = slot.and_then(|s| s.email) else {
             self.reload_local_state(app).await;
             return;
@@ -1192,6 +1202,12 @@ impl AppState {
                 let label = AccountPrivacyMask::mask_email(&email, masked);
                 let msg = format!("无法切换 {label}：{reason}");
                 Self::emit_toast(app, &msg, "error");
+                Err(msg)
+            }
+            Err(e @ SwitchError::MissingRequiredScope { .. }) => {
+                self.reload_local_state(app).await;
+                let msg = e.to_string();
+                Self::emit_toast(app, &msg, "warning");
                 Err(msg)
             }
             Err(e) => {

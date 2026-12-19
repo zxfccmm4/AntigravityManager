@@ -35,6 +35,8 @@ pub enum SwitchError {
     NoHealthyAccountAvailable,
     #[error("账号 {email} 无法切换：{reason}")]
     AccountRestricted { email: String, reason: String },
+    #[error("账号 {email} 的 OAuth 授权缺少 {scope}，切换后会被 Antigravity 自动退出登录，请在「添加账号」中重新授权该邮箱")]
+    MissingRequiredScope { email: String, scope: String },
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
@@ -90,6 +92,8 @@ pub struct KeychainSlotData {
     pub auth_method: Option<String>,
     pub unified: bool,
     pub writer_id: Option<String>,
+    pub has_token: bool,
+    pub aicode_scope_sign_out_attempted: bool,
 }
 
 /// 零代理四宿主无感热切服务（Mutex 串行化切号防竞态，支持 macOS / Windows / Linux）。
@@ -272,7 +276,15 @@ impl HostSwitchService {
         }
 
         let profile = OAuthClientProfile::from_key(acc.token.oauth_client_key.as_deref());
-        let did_refresh_token = self.ensure_fresh_token_for_switch(&mut acc, now).await?;
+        let needs_scope_probe = verify_health
+            && profile == OAuthClientProfile::Standard
+            && !acc.token.is_gcp_tos
+            && acc.token.granted_scopes.is_none()
+            && !acc.token.refresh_token.trim().is_empty();
+        let did_refresh_token = self
+            .ensure_fresh_token_for_switch(&mut acc, now, needs_scope_probe)
+            .await?;
+        Self::ensure_required_consumer_scope(&acc, profile)?;
 
         if verify_health
             && let Some(quota_client) = &self.quota_client
@@ -308,6 +320,11 @@ impl HostSwitchService {
                             if let Some(idt) = refreshed.id_token {
                                 acc.token.id_token = Some(idt);
                             }
+                            if refreshed.granted_scopes.is_some() {
+                                acc.token.granted_scopes = refreshed.granted_scopes;
+                                let _ = self.store.save_account(&acc).await;
+                            }
+                            Self::ensure_required_consumer_scope(&acc, profile)?;
                             outcome = quota_client
                                 .probe_account_ban(
                                     &acc.token.access_token,
@@ -394,18 +411,37 @@ impl HostSwitchService {
             });
         }
 
-        let _ = self.ensure_fresh_token_for_switch(&mut acc, now).await?;
+        let profile = OAuthClientProfile::from_key(acc.token.oauth_client_key.as_deref());
+        let _ = self.ensure_fresh_token_for_switch(&mut acc, now, false).await?;
+        Self::ensure_required_consumer_scope(&acc, profile)?;
         self.write_system_keychain(&acc).await?;
         let _ = self.write_cli_file_credentials(&acc);
         Ok(acc)
+    }
+
+    fn ensure_required_consumer_scope(
+        acc: &Account,
+        profile: OAuthClientProfile,
+    ) -> Result<(), SwitchError> {
+        if profile == OAuthClientProfile::Standard
+            && !acc.token.is_gcp_tos
+            && acc.token.has_aicode_scope() == Some(false)
+        {
+            return Err(SwitchError::MissingRequiredScope {
+                email: acc.email.clone(),
+                scope: agm_domain::TokenInfo::AICODE_SCOPE.to_string(),
+            });
+        }
+        Ok(())
     }
 
     async fn ensure_fresh_token_for_switch(
         &self,
         acc: &mut Account,
         now: i64,
+        force_refresh: bool,
     ) -> Result<bool, SwitchError> {
-        if acc.token.is_fresh_for_slot(Self::SLOT_FRESH_MIN_SECONDS) {
+        if !force_refresh && acc.token.is_fresh_for_slot(Self::SLOT_FRESH_MIN_SECONDS) {
             return Ok(false);
         }
         if acc.token.refresh_token.trim().is_empty() {
@@ -433,6 +469,9 @@ impl HostSwitchService {
                 acc.token.expiry_timestamp = refreshed.expiry_timestamp;
                 if let Some(idt) = refreshed.id_token {
                     acc.token.id_token = Some(idt);
+                }
+                if refreshed.granted_scopes.is_some() {
+                    acc.token.granted_scopes = refreshed.granted_scopes;
                 }
                 let _ = self.store.save_account(acc).await;
                 Ok(true)
@@ -654,7 +693,7 @@ impl HostSwitchService {
                     .email
                     .as_deref()
                     .is_some_and(|e| e.eq_ignore_ascii_case(&account.email));
-                !email_matches || slot.unified != expected_unified
+                !email_matches || slot.unified != expected_unified || !slot.has_token
             }
             None => true,
         }
@@ -1065,12 +1104,26 @@ impl HostSwitchService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_string);
+        let has_token = value.get("token").is_some_and(|t| {
+            t.get("access_token")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.trim().is_empty())
+                || t.get("refresh_token")
+                    .and_then(Value::as_str)
+                    .is_some_and(|s| !s.trim().is_empty())
+        });
+        let aicode_scope_sign_out_attempted = value
+            .get("aicode_scope_sign_out_attempted_at")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
         Some(KeychainSlotData {
             slot_account: slot_account.to_string(),
             email,
             auth_method,
             unified,
             writer_id,
+            has_token,
+            aicode_scope_sign_out_attempted,
         })
     }
 
@@ -1178,6 +1231,7 @@ impl HostSwitchService {
         };
 
         let is_unified = Self::account_uses_unified_slot(account);
+        let auth_method = if is_unified { "gcp" } else { "consumer" };
         let mut payload = json!({
             "token": {
                 "access_token": account.token.access_token,
@@ -1186,7 +1240,7 @@ impl HostSwitchService {
                 "expiry": expiry_str,
                 "expires_in": expires_in
             },
-            "auth_method": "consumer",
+            "auth_method": auth_method,
             "id_token_email": account.email,
             "writer_id": Self::generate_writer_id()
         });
@@ -1296,6 +1350,7 @@ impl HostSwitchService {
             self.read_active_keychain_slot(),
         );
 
+        let keychain_signed_out = keychain_slot.as_ref().is_some_and(|s| !s.has_token);
         let keychain_email = keychain_slot.and_then(|s| s.email);
         let is_app_running = !app_pids.is_empty() || app_ws;
         let is_ide_running = !ide_pids.is_empty() || ide_ws;
@@ -1319,11 +1374,17 @@ impl HostSwitchService {
                             .as_ref()
                             .and_then(|id| id_map.get(id).cloned());
                         // Antigravity 2.x Hub reads auth exclusively from the Keychain slot;
-                        // fall back to state.vscdb (1.x) and index.json when unavailable.
-                        let email = keychain_email.clone().or(db_email).or(fallback);
-                        let matched = match email.as_ref() {
-                            Some(e) => email_map.get(&e.to_lowercase()).cloned(),
-                            None => index.current_classic_account_id.clone(),
+                        // if Keychain holds a signed-out tombstone, report unauthenticated instead
+                        // of masking it with stale state.vscdb / index.json entries.
+                        let (email, matched) = if keychain_signed_out {
+                            (None, None)
+                        } else {
+                            let email = keychain_email.clone().or(db_email).or(fallback);
+                            let matched = match email.as_ref() {
+                                Some(e) => email_map.get(&e.to_lowercase()).cloned(),
+                                None => index.current_classic_account_id.clone(),
+                            };
+                            (email, matched)
                         };
                         HostActiveStatus {
                             host,
@@ -1393,18 +1454,23 @@ impl HostSwitchService {
                             || Path::new("/opt/homebrew/bin/agy").exists()
                             || self.home_dir.join(".local/bin/agy").exists()
                             || self.home_dir.join(".local/bin/agy.exe").exists();
-                        let email = keychain_email
-                            .clone()
-                            .or(file_email)
-                            .or_else(|| {
-                                index
-                                    .current_agy_account_id
-                                    .as_ref()
-                                    .and_then(|id| id_map.get(id).cloned())
-                            });
-                        let matched = match email.as_ref() {
-                            Some(e) => email_map.get(&e.to_lowercase()).cloned(),
-                            None => index.current_agy_account_id.clone(),
+                        let (email, matched) = if keychain_signed_out {
+                            (None, None)
+                        } else {
+                            let email = keychain_email
+                                .clone()
+                                .or(file_email)
+                                .or_else(|| {
+                                    index
+                                        .current_agy_account_id
+                                        .as_ref()
+                                        .and_then(|id| id_map.get(id).cloned())
+                                });
+                            let matched = match email.as_ref() {
+                                Some(e) => email_map.get(&e.to_lowercase()).cloned(),
+                                None => index.current_agy_account_id.clone(),
+                            };
+                            (email, matched)
                         };
                         HostActiveStatus {
                             host,
@@ -1431,7 +1497,7 @@ impl HostSwitchService {
         items.push(DiagnosticCheckItem::new(
             "独立数据目录",
             format!(
-                "{}（独立原子落盘存储，0700/0600）",
+                "{}（原子落盘存储，0700/0600）",
                 self.store.base_dir().display()
             ),
             if data_exists {
@@ -1444,7 +1510,7 @@ impl HostSwitchService {
         items.push(DiagnosticCheckItem::new(
             "出站 Hub 指纹",
             format!(
-                "v{} · CL {}（来源: {}）",
+                "v{} · CL {}（来源：{}）",
                 fingerprint.version, fingerprint.changelist, fingerprint.source
             ),
             if fingerprint.source == "local" {
@@ -1457,10 +1523,22 @@ impl HostSwitchService {
         let slot = self.read_active_keychain_slot().await;
         let unified_flag = self.unified_session_flag_path().exists();
         items.push(DiagnosticCheckItem::new(
-            "系统凭据槽位 (Keychain)",
+            "系统凭据槽位（Keychain）",
             match &slot {
+                Some(s) if !s.has_token && s.aicode_scope_sign_out_attempted => format!(
+                    "{}/{} · 模式：{} · 已退出登录（检测到缺少 aicode 作用域触发自动登出）",
+                    Self::KEYCHAIN_SERVICE,
+                    s.slot_account,
+                    if unified_flag { "Unified" } else { "Consumer" },
+                ),
+                Some(s) if !s.has_token => format!(
+                    "{}/{} · 模式：{} · 未包含有效令牌（可能已退出登录）",
+                    Self::KEYCHAIN_SERVICE,
+                    s.slot_account,
+                    if unified_flag { "Unified" } else { "Consumer" },
+                ),
                 Some(s) => format!(
-                    "{}/{} · 模式: {} · 邮箱: {}",
+                    "{}/{} · 模式：{} · 邮箱：{}",
                     Self::KEYCHAIN_SERVICE,
                     s.slot_account,
                     if unified_flag { "Unified" } else { "Consumer" },
@@ -1470,12 +1548,12 @@ impl HostSwitchService {
                     )
                 ),
                 None => format!(
-                    "未读取到 {}/antigravity* 凭据（unified 标记: {}）",
+                    "未读取到 {}/antigravity* 凭据（unified 标记：{}）",
                     Self::KEYCHAIN_SERVICE,
                     if unified_flag { "存在" } else { "不存在" }
                 ),
             },
-            if slot.is_some() {
+            if slot.as_ref().is_some_and(|s| s.has_token) {
                 DiagnosticSeverity::Ok
             } else {
                 DiagnosticSeverity::Warning
@@ -1493,7 +1571,7 @@ impl HostSwitchService {
                     .map(|e| agm_domain::AccountPrivacyMask::mask_email(e, config.mask_account_info))
                     .unwrap_or_else(|| "未绑定账号".to_string());
                 let path = status.storage_path.as_deref().unwrap_or("-");
-                format!("{run_label} · 当前: {acc_label} · 路径: {path}")
+                format!("{run_label} · 当前：{acc_label} · 路径：{path}")
             } else {
                 format!(
                     "未检测到安装或配置目录（{}）",

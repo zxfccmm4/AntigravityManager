@@ -164,6 +164,9 @@ impl QuotaService {
                     if let Some(idt) = refreshed.id_token {
                         acc.token.id_token = Some(idt);
                     }
+                    if refreshed.granted_scopes.is_some() {
+                        acc.token.granted_scopes = refreshed.granted_scopes;
+                    }
                     did_refresh_token = true;
                 }
                 Err(OAuthError::HttpError(status, body))
@@ -530,6 +533,9 @@ impl QuotaService {
                     acc.token.expiry_timestamp = refreshed.expiry_timestamp;
                     if let Some(idt) = refreshed.id_token {
                         acc.token.id_token = Some(idt);
+                    }
+                    if refreshed.granted_scopes.is_some() {
+                        acc.token.granted_scopes = refreshed.granted_scopes;
                     }
                     did_refresh_token = true;
                 }

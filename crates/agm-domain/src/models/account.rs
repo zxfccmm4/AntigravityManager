@@ -81,9 +81,13 @@ pub struct TokenInfo {
     pub oauth_client_key: Option<String>,
     #[serde(default)]
     pub is_gcp_tos: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granted_scopes: Option<Vec<String>>,
 }
 
 impl TokenInfo {
+    pub const AICODE_SCOPE: &'static str = "https://www.googleapis.com/auth/aicode";
+
     pub fn new(access_token: impl Into<String>, refresh_token: impl Into<String>) -> Self {
         let now = Utc::now().timestamp();
         Self {
@@ -96,7 +100,14 @@ impl TokenInfo {
             id_token: None,
             oauth_client_key: Some("antigravity".to_string()),
             is_gcp_tos: false,
+            granted_scopes: None,
         }
+    }
+
+    pub fn has_aicode_scope(&self) -> Option<bool> {
+        self.granted_scopes
+            .as_ref()
+            .map(|scopes| scopes.iter().any(|s| s == Self::AICODE_SCOPE))
     }
 
     pub fn is_expired_or_expiring_soon(&self) -> bool {

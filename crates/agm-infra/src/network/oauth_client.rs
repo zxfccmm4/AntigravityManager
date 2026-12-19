@@ -128,6 +128,7 @@ struct GoogleTokenResponse {
     expires_in: Option<i64>,
     token_type: Option<String>,
     id_token: Option<String>,
+    scope: Option<String>,
 }
 
 #[derive(Clone)]
@@ -191,6 +192,18 @@ impl OAuthClient {
             || lower.contains("account_disabled")
             || lower.contains("user_disabled")
             || lower.contains("deleted_client")
+    }
+
+    pub fn parse_granted_scopes(raw: Option<&str>) -> Option<Vec<String>> {
+        let scopes: Vec<String> = raw?
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        if scopes.is_empty() {
+            None
+        } else {
+            Some(scopes)
+        }
     }
 
     pub fn build_auth_url(
@@ -285,6 +298,7 @@ impl OAuthClient {
             id_token: payload.id_token,
             oauth_client_key: Some(profile.as_str().to_string()),
             is_gcp_tos: profile.is_gcp_tos(),
+            granted_scopes: Self::parse_granted_scopes(payload.scope.as_deref()),
         })
     }
 
@@ -330,6 +344,7 @@ impl OAuthClient {
             id_token: payload.id_token,
             oauth_client_key: Some(profile.as_str().to_string()),
             is_gcp_tos: profile.is_gcp_tos(),
+            granted_scopes: Self::parse_granted_scopes(payload.scope.as_deref()),
         })
     }
 
