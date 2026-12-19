@@ -73,16 +73,17 @@ Download prebuilt installers and standalone CLI binaries from **[GitHub Releases
 - **5h Low-Quota Alert HUD & Auto-Switch**: Adaptive background polling (`20s–45s`) watches active bound accounts against your threshold (`1%–50%`, default `2%`). When breached, a non-activating top alert HUD pops up with one-click hot-switch and cancellable countdown auto-switch.
 
 ### Slotted Keychain Hot-Switch & Pin Guard
-- **Antigravity 2.41+ & `agy` 1.5.30+ Ready**: Syncs both Keychain slots and the `~/.gemini/antigravity-unified-session` marker file so `language_server` and `agy` always load the intended account on hot-switch.
+- **Antigravity 2.41+ & `agy` 1.5.30+ Ready**: Syncs both Keychain slots and the `~/.gemini/antigravity-unified-session` marker file so `language_server` and `agy` always load the intended account on hot-switch, writing `"auth_method": "gcp"` for Unified/Enterprise accounts and `"consumer"` for personal accounts.
 - **Stays on Your Chosen Account (`keep_keychain_pinned`)**: Running `language_server` / `agy` sessions refresh their tokens roughly once per hour and write their own account back to Keychain. A lightweight 8-second watcher polls Keychain `cdat`/`mdat` timestamps without touching secrets:
   - Background token refresh (`mdat` changed) → immediately restores your pinned account without killing running sessions.
   - Deliberate manual sign-in (`cdat` changed) → follows the new account cleanly.
-- **Pre-Switch Health & Ban Guard**: Ensures at least 10 minutes of token freshness before switching and probes the data plane to isolate banned, revoked, or validation-locked accounts automatically.
+  - `aicode` scope sign-out tombstone detected (`2.42+`) → surfaces a clear warning instead of masking the signed-out slot with stale `state.vscdb` / `index.json` state.
+- **Pre-Switch Health & Ban Guard**: Ensures at least 10 minutes of token freshness before switching, probes missing `aicode` scopes for older authorizations, and isolates banned, revoked, or validation-locked accounts automatically.
 
 ### Accounts Workbench, Privacy Masking & Tray Control Center
 - **Master-Detail Accounts View**: Switch between table and card grid views, trigger single-host relay switches inline (`App` / `IDE` / `ACP` / `CLI`), tune priority/tags, manage isolated hardware fingerprints with history rollback, and import/export portable JSON backups.
 - **Global Privacy Masking (`⇧⌘P` / `Ctrl+Shift+P`)**: Hides emails, names, initials, and device IDs everywhere in one click (main window, tray panel, HUD, toasts), with temporary per-account reveal inside the inspector.
-- **Dynamic Tray Icon & Floating Panel**: Live `tiny-skia` dual-pool tray icon with a floating quick-switch popover, per-host scope tabs, inline toast feedback, and compact today's telemetry.
+- **13 Dynamic Tray Icons & Floating Panel**: Live `tiny-skia` rendering across **13 distinct styles** (Dual Bars, Color Spectrum, Color Pills, Dual Percent, Battery Capsule, Segmented Blocks, Dual Rings, Vertical Columns, Dual-Window Matrix, Multi-Account Strip, Fleet Overview, Ring Only, and Minimal Icon) with a live visual picker in Settings. Left-click opens an edge-to-edge opaque popover (no background bleed-through, aligned to macOS `10pt` corners) featuring quick host-scoped switching, inline toast feedback, and a compact Today's Telemetry view (24h interactive bar histogram, Token composition bar, top models, and frequent tools). On macOS, closing the main window automatically hides the app from the Dock while resident in the menu bar and restores it on reopen.
 
 ### Zero-Proxy Local Telemetry & Retina Posters
 - **Read-Only Local Analytics**: Parses `~/.gemini/antigravity` transcripts directly across **Today**, **7 Days**, **30 Days**, and **All Time** — no local proxy server, no MITM certificates, no data leaves your machine.
