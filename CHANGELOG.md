@@ -2,6 +2,24 @@
 
 All notable changes to **Antigravity Manager** are documented in this file.
 
+## 2.6.0 - 2026-12-19
+
+### Features
+- **13 Dynamic `tiny-skia` Menu Bar Icon Styles & Visual Picker**: Implemented 13 distinct tray icon renderers (`Dual Bars`, `Color Spectrum`, `Color Pills`, `Dual Percent` with `G{g} C{c}` title, `Battery Capsule`, `Segmented Blocks`, `Dual Rings`, `Vertical Columns`, `Dual-Window Matrix`, `Multi-Account Strip`, `Fleet Overview`, `Ring Only`, and `Minimal Icon`) matched 1:1 with a `6 + 7` live preview picker in Settings.
+- **Redesigned Tray Control Center Popover**: Replaced the translucent popover background with an edge-to-edge opaque shell aligned to macOS's `10pt` window corner mask (fixing WKWebView background text bleed-through and outer border gaps), redesigned **Today's Telemetry** with a 24h interactive bar histogram, Token composition bar, top-3 model share bars, and top-4 frequent tool chips, and improved **Quick Switch** hierarchy and contrast.
+- **macOS Dock Auto-Hide & Continuous Squircle Icons**: Automatically hides the app from the macOS Dock (`ActivationPolicy::Accessory`) when closing the main window in menu bar resident mode and restores it on reopen (`ActivationPolicy::Regular`); regenerated rounded squircle `.icns` / `.ico` / `.png` app icons.
+- **Unified UI Polish**: Standardized typography, status dots, punctuation, and contrast across Dashboard, Accounts, Telemetry, Settings, Tray Panel, and Alert HUD.
+
+### Fixes
+- **Antigravity `2.42+` `aicode` Scope Probing, `gcp` `auth_method` & Keychain Tombstones**: Probed legacy accounts missing `https://www.googleapis.com/auth/aicode`, stopped hardcoding `"auth_method": "consumer"` for Unified/Enterprise GCP accounts (now `"gcp"`), parsed `has_token` and `aicode_scope_sign_out_attempted` from Keychain slots so tombstones are not masked by stale `state.vscdb` / `index.json`, and surfaced a warning toast on `aicode` sign-out tombstones.
+- **Release Workflow Matrix**: Fixed invalid job-level matrix expression in `.github/workflows/rust-release.yml` so cross-platform macOS, Windows, and Linux builds run cleanly.
+
+### Refactor
+- **Rust-Only Root Workspace**: Removed the legacy macOS Swift edition and promoted the cross-platform Rust + Tauri v2 workspace to the repository root while preserving `~/.antigravity_manager_swift/` disk compatibility.
+
+### Documentation
+- **Bilingual README Refresh**: Rewrote and updated `README.md` and `README.zh-CN.md` with host matrix, hot-switch architecture, 13 tray icon styles, popover redesign, Dock auto-hide, and `aicode` scope handling.
+
 ## 2.5.0 - 2026-12-17
 
 ### Features

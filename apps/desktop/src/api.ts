@@ -347,7 +347,7 @@ function makePreviewSnapshot(): AppSnapshot {
     },
     dataDir: "~/.antigravity_manager_swift",
     platform: "macos",
-    appVersion: "2.5.0",
+    appVersion: "2.6.0",
   };
 }
 
