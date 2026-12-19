@@ -189,6 +189,150 @@ export function getPoolPercent(
   return r.fiveHour ?? r.weekly;
 }
 
+export interface ModelQuotaBreakdownItem {
+  key: string;
+  label: string;
+  percentage: number;
+  reset_time?: string | null;
+  isClaude: boolean;
+}
+
+export interface ModelQuotaBreakdown {
+  primary: ModelQuotaBreakdownItem[];
+  secondary: ModelQuotaBreakdownItem[];
+}
+
+function stripModelTierSuffix(label: string): string {
+  return label.replace(/\s*\((?:xhigh|high|medium|low)\)\s*$/i, "").trim();
+}
+
+function extractGroupModelOrder(quota: QuotaSummary): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const group of quota.quota_groups ?? []) {
+    const desc = group.description?.trim();
+    if (!desc) continue;
+    const match = desc.match(/(?:models\s+within\s+this\s+group|models)\s*:\s*(.+)$/i);
+    if (!match) continue;
+    for (const part of match[1].split(",")) {
+      const normalized = stripModelTierSuffix(part.trim()).toLowerCase();
+      if (normalized && !seen.has(normalized)) {
+        seen.add(normalized);
+        ordered.push(normalized);
+      }
+    }
+  }
+  return ordered;
+}
+
+function isLegacyOrAuxiliaryModelLabel(label: string): boolean {
+  const lower = label.toLowerCase();
+  return (
+    /(?:^|\b)(?:gemini\s+)?(?:2\.\d|3(?:\.\d+)?)\b/.test(lower) ||
+    lower.includes("flash lite") ||
+    lower.includes("flash image") ||
+    lower.includes("nano banana") ||
+    lower.includes("(orchestrator)")
+  );
+}
+
+/**
+ * Normalizes raw `fetchAvailableModels` rows into deduplicated model families,
+ * prioritizing active models declared in `quota_groups` over legacy aliases.
+ */
+export function buildModelQuotaBreakdown(
+  quota: QuotaSummary | null | undefined,
+): ModelQuotaBreakdown {
+  if (!quota?.models?.length) {
+    return { primary: [], secondary: [] };
+  }
+
+  const grouped = new Map<string, ModelQuotaBreakdownItem>();
+  for (const m of quota.models) {
+    const lowerId = m.name.toLowerCase();
+    const rawDisplay = m.display_name?.trim() ?? "";
+    if (lowerId.startsWith("tab_") || lowerId.endsWith("-disabled")) continue;
+    if (!rawDisplay && (lowerId.includes("-tiered") || lowerId.endsWith("-sonar"))) continue;
+
+    const label = stripModelTierSuffix(rawDisplay || m.name);
+    const key = label.toLowerCase();
+    const isClaude = lowerId.includes("claude") || lowerId.includes("gpt");
+    const existing = grouped.get(key);
+
+    if (!existing) {
+      grouped.set(key, {
+        key,
+        label,
+        percentage: m.percentage,
+        reset_time: m.reset_time,
+        isClaude,
+      });
+      continue;
+    }
+
+    existing.isClaude = existing.isClaude || isClaude;
+    if (m.percentage < existing.percentage) {
+      existing.percentage = m.percentage;
+      if (m.reset_time) existing.reset_time = m.reset_time;
+    } else if (!existing.reset_time && m.reset_time) {
+      existing.reset_time = m.reset_time;
+    } else if (m.percentage === existing.percentage && m.reset_time && existing.reset_time) {
+      const candidateMs = Date.parse(m.reset_time);
+      const currentMs = Date.parse(existing.reset_time);
+      if (!Number.isNaN(candidateMs) && !Number.isNaN(currentMs) && candidateMs < currentMs) {
+        existing.reset_time = m.reset_time;
+      }
+    }
+  }
+
+  const allItems = [...grouped.values()];
+  if (allItems.length === 0) {
+    return { primary: [], secondary: [] };
+  }
+
+  const compareFallback = (a: ModelQuotaBreakdownItem, b: ModelQuotaBreakdownItem) => {
+    const aLegacy = isLegacyOrAuxiliaryModelLabel(a.label) ? 1 : 0;
+    const bLegacy = isLegacyOrAuxiliaryModelLabel(b.label) ? 1 : 0;
+    if (aLegacy !== bLegacy) return aLegacy - bLegacy;
+    if (a.isClaude !== b.isClaude) return a.isClaude ? 1 : -1;
+    return a.label.localeCompare(b.label);
+  };
+
+  const groupOrder = extractGroupModelOrder(quota);
+  let primary: ModelQuotaBreakdownItem[] = [];
+  let secondary: ModelQuotaBreakdownItem[] = [];
+
+  if (groupOrder.length > 0) {
+    const rank = new Map(groupOrder.map((k, idx) => [k, idx]));
+    for (const item of allItems) {
+      if (rank.has(item.key)) {
+        primary.push(item);
+      } else {
+        secondary.push(item);
+      }
+    }
+    primary.sort((a, b) => (rank.get(a.key) ?? 0) - (rank.get(b.key) ?? 0));
+    secondary.sort(compareFallback);
+  } else {
+    for (const item of allItems) {
+      if (isLegacyOrAuxiliaryModelLabel(item.label)) {
+        secondary.push(item);
+      } else {
+        primary.push(item);
+      }
+    }
+    primary.sort(compareFallback);
+    secondary.sort(compareFallback);
+  }
+
+  if (primary.length === 0) {
+    primary = secondary;
+    secondary = [];
+  }
+
+  return { primary, secondary };
+}
+
 export function getAccountTier(account: Account): SubscriptionTier {
   const raw = (account.quota?.subscription_tier ?? account.quota?.raw_tier ?? "").toUpperCase();
   if (raw.includes("ULTRA") || raw.includes("HELIUM")) return "ULTRA";

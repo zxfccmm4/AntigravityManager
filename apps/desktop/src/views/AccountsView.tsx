@@ -2,6 +2,8 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   Ban,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Download,
   Eye,
@@ -37,6 +39,7 @@ import type {
   IndividualHost,
 } from "../types";
 import {
+  buildModelQuotaBreakdown,
   formatQuotaPercent,
   formatRelativeTimestamp,
   formatResetCountdown,
@@ -69,6 +72,7 @@ export function AccountsView({
   const [sortOrder, setSortOrder] = useState<AccountSortOrder>("quota-desc");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [revealInInspector, setRevealInInspector] = useState(false);
+  const [showAllModels, setShowAllModels] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [editPriority, setEditPriority] = useState(50);
@@ -83,8 +87,14 @@ export function AccountsView({
     [snap.accounts, selectedAccountId],
   );
 
+  const modelBreakdown = useMemo(
+    () => buildModelQuotaBreakdown(selectedAccount?.quota),
+    [selectedAccount?.quota],
+  );
+
   useEffect(() => {
     setRevealInInspector(false);
+    setShowAllModels(false);
     setConfirmDeleteId(null);
     if (!selectedAccount) {
       setDeviceHistory([]);
@@ -724,44 +734,62 @@ export function AccountsView({
                   上次使用 {formatRelativeTimestamp(selectedAccount.last_used)}
                 </span>
               </div>
-              {selectedAccount.quota?.models?.length ? (
+              {modelBreakdown.primary.length ? (
                 <div className="divide-y divide-[var(--border-hairline)] rounded-[9px] border border-[var(--border-hairline)]">
-                  {selectedAccount.quota.models
-                    .filter((m) => !m.name.toLowerCase().startsWith("tab_"))
-                    .slice(0, 8)
-                    .map((m) => (
-                      <div key={m.name} className="px-2.5 py-1.5">
-                        <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <span className="truncate font-medium">{m.display_name || m.name}</span>
-                          <span className="apple-numeric font-semibold">
-                            {formatQuotaPercent(m.percentage)}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-center gap-2">
-                          <div className="h-[3.5px] flex-1 overflow-hidden rounded-full bg-slate-500/15">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${Math.min(Math.max(m.percentage, 0), 100)}%`,
-                                backgroundColor:
-                                  m.percentage < 15
-                                    ? "var(--accent-danger)"
-                                    : m.percentage < 35
-                                      ? "var(--accent-warning-bar)"
-                                      : m.name.toLowerCase().includes("claude")
-                                        ? "var(--accent-claude-bar)"
-                                        : "var(--accent-gemini-bar)",
-                              }}
-                            />
-                          </div>
-                          {m.reset_time && (
-                            <span className="apple-numeric text-[11px] text-[var(--text-muted)]">
-                              {formatResetCountdown(m.reset_time)}
-                            </span>
-                          )}
-                        </div>
+                  {(showAllModels
+                    ? [...modelBreakdown.primary, ...modelBreakdown.secondary]
+                    : modelBreakdown.primary
+                  ).map((m) => (
+                    <div key={m.key} className="px-2.5 py-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="truncate font-medium">{m.label}</span>
+                        <span className="apple-numeric font-semibold">
+                          {formatQuotaPercent(m.percentage)}
+                        </span>
                       </div>
-                    ))}
+                      <div className="mt-1 flex items-center gap-2">
+                        <div className="h-[3.5px] flex-1 overflow-hidden rounded-full bg-slate-500/15">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.min(Math.max(m.percentage, 0), 100)}%`,
+                              backgroundColor:
+                                m.percentage < 15
+                                  ? "var(--accent-danger)"
+                                  : m.percentage < 35
+                                    ? "var(--accent-warning-bar)"
+                                    : m.isClaude
+                                      ? "var(--accent-claude-bar)"
+                                      : "var(--accent-gemini-bar)",
+                            }}
+                          />
+                        </div>
+                        {m.reset_time && (
+                          <span className="apple-numeric text-[11px] text-[var(--text-muted)]">
+                            {formatResetCountdown(m.reset_time)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {modelBreakdown.secondary.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllModels((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                    >
+                      <span>
+                        {showAllModels
+                          ? "收起兼容 / 辅助模型"
+                          : `展开其余 ${modelBreakdown.secondary.length} 个兼容 / 辅助模型`}
+                      </span>
+                      {showAllModels ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="text-[12px] text-[var(--text-muted)]">暂无分模型数据</div>

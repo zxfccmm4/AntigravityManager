@@ -360,6 +360,22 @@ impl QuotaParser {
                     .and_then(Value::as_str)
                     .map(str::to_string);
                 let lower = model_id.to_lowercase();
+                let is_disabled = lower.ends_with("-disabled")
+                    || item
+                        .get("disabled")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                    || item
+                        .get("isDisabled")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                    || item
+                        .get("is_disabled")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                if is_disabled {
+                    continue;
+                }
                 let is_internal_unmetered = lower.starts_with("tab_");
                 let mut pct = 100.0;
                 let mut reset: Option<String> = None;

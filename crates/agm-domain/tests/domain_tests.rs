@@ -165,6 +165,13 @@ fn test_quota_merge_and_ban_classification() {
             "gemini-exhausted": {
                 "displayName": "Gemini Exhausted",
                 "quotaInfo": { "resetTime": soon1 }
+            },
+            "claude-opus-5-5-disabled": {
+                "displayName": "Claude Opus 5.5"
+            },
+            "gemini-4-neon-hidden": {
+                "displayName": "Gemini Neon",
+                "isDisabled": true
             }
         }
     });

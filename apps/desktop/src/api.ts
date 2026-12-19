@@ -73,6 +73,8 @@ function makePreviewSnapshot(): AppSnapshot {
       quota_groups: [
         {
           display_name: "Gemini Pool",
+          description:
+            "Models within this group: Gemini Neon, Gemini Carbon, Gemini Helium, Gemini Hydrogen, Orchestrator (Neon), Orchestrator (Carbon)",
           buckets: [
             {
               bucket_id: "gemini-5h",
@@ -90,6 +92,7 @@ function makePreviewSnapshot(): AppSnapshot {
         },
         {
           display_name: "Claude 3P",
+          description: "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
           buckets: [
             {
               bucket_id: "claude-5h",
@@ -107,10 +110,15 @@ function makePreviewSnapshot(): AppSnapshot {
         },
       ],
       models: [
-        { name: "gemini-4-neon-xhigh", display_name: "Gemini 4 Neon", percentage: g5, reset_time: in3h },
-        { name: "gemini-4-hydrogen", display_name: "Gemini 4 Hydrogen", percentage: g7, reset_time: in5d },
-        { name: "claude-sonnet-4-6", display_name: "Claude Sonnet 4.6", percentage: c5, reset_time: in4h },
-        { name: "claude-opus-4-6", display_name: "Claude Opus 4.6", percentage: c7, reset_time: in5d },
+        { name: "claude-opus-5-5-high", display_name: "Claude Opus 5.5 (High)", percentage: c7, reset_time: in5d },
+        { name: "claude-sonnet-5-5-high", display_name: "Claude Sonnet 5.5 (High)", percentage: c5, reset_time: in4h },
+        { name: "gemini-2.5-flash", display_name: "Gemini 3.5 Flash Lite", percentage: g5, reset_time: in3h },
+        { name: "gemini-4-carbon-high", display_name: "Gemini Carbon (High)", percentage: g5, reset_time: in3h },
+        { name: "gemini-4-hydrogen-high", display_name: "Gemini Hydrogen (High)", percentage: g7, reset_time: in5d },
+        { name: "gemini-4-neon-xhigh", display_name: "Gemini Neon (XHigh)", percentage: g5, reset_time: in3h },
+        { name: "gemini-helium-high", display_name: "Gemini Helium (High)", percentage: g5, reset_time: in3h },
+        { name: "gemini-pro-orchestrator", display_name: "Orchestrator (Carbon)", percentage: g5, reset_time: in3h },
+        { name: "gemini-pro-orchestrator-neon", display_name: "Orchestrator (Neon)", percentage: g5, reset_time: in3h },
       ],
       last_updated: now - 19,
     },
@@ -228,7 +236,7 @@ function makePreviewSnapshot(): AppSnapshot {
           avg_ttft_ms: 392,
         },
         {
-          model: "claude-sonnet-4-6",
+          model: "claude-sonnet-5-5-high",
           turns: 19,
           input_tokens: 580_000,
           output_tokens: 195_000,
@@ -265,7 +273,7 @@ function makePreviewSnapshot(): AppSnapshot {
           turns: 39,
           total_tokens: 7_463_000,
           cache_tokens: 5_353_000,
-          top_model: "claude-sonnet-4-6",
+          top_model: "claude-sonnet-5-5-high",
         },
       ],
       tools: [
@@ -282,7 +290,7 @@ function makePreviewSnapshot(): AppSnapshot {
         timestamp_ms: Date.now() - (18 - i) * 180_000,
         hour: 14 + (i % 6),
         time_label: `2026-12-15 ${14 + (i % 6)}:${String((i * 7) % 60).padStart(2, "0")}:12`,
-        model: i % 4 === 0 ? "claude-sonnet-4-6" : "gemini-4-neon-xhigh",
+        model: i % 4 === 0 ? "claude-sonnet-5-5-high" : "gemini-4-neon-xhigh",
         input_tokens: 42_000 + i * 3200,
         output_tokens: 1800 + i * 190,
         cache_tokens: 280_000 + i * 19_000,
