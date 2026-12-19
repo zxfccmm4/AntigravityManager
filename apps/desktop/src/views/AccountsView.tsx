@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   Ban,
@@ -242,15 +242,28 @@ export function AccountsView({
               ))}
             </div>
 
-            <div className={`relative min-w-[110px] ${selectedAccount ? "w-[128px]" : "w-[184px]"}`}>
+            <div className={`relative min-w-[110px] ${selectedAccount ? "w-[136px]" : "w-[188px]"}`}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
+                aria-label="搜索邮箱"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="搜索邮箱…"
-                className="h-[32px] w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-8 pr-2.5 text-[12px] shadow-[inset_0_1px_1.5px_rgba(0,0,0,0.04)] outline-none transition focus:border-[var(--apple-accent)]/55"
+                className={`h-[32px] w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-8 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] shadow-[inset_0_1px_1.5px_rgba(0,0,0,0.04)] outline-none transition focus:border-[var(--apple-accent)] focus:ring-2 focus:ring-[var(--apple-accent)]/20 ${
+                  search ? "pr-7" : "pr-2.5"
+                }`}
               />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setSearch("")}
+                  className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -422,6 +435,7 @@ export function AccountsView({
 
                       {restricted ? (
                         <div
+                          title={acc.banned_reason || acc.disabled_reason || "受限不可切换"}
                           className="col-span-2 truncate text-[12px]"
                           style={{ color: "var(--accent-danger)" }}
                         >
@@ -482,9 +496,9 @@ export function AccountsView({
                   <div
                     key={acc.id}
                     onClick={() => onSelectAccount(isSelected ? null : acc.id)}
-                    className={`surface-card cursor-pointer rounded-[12px] p-4 transition ${
+                    className={`surface-card cursor-pointer rounded-[14px] p-4 transition ${
                       isSelected
-                        ? "border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]"
+                        ? "border-[var(--apple-accent)]/55 ring-2 ring-[var(--apple-accent)]/20"
                         : "hover:border-[var(--border-strong)]"
                     }`}
                   >
@@ -526,7 +540,7 @@ export function AccountsView({
                           />
                         ))}
                       </div>
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      <span className="apple-numeric text-[11px] font-medium text-[var(--text-muted)]">
                         P{acc.priority}
                       </span>
                     </div>
@@ -719,7 +733,7 @@ export function AccountsView({
                       <div key={m.name} className="px-2.5 py-1.5">
                         <div className="flex items-center justify-between gap-2 text-[12px]">
                           <span className="truncate font-medium">{m.display_name || m.name}</span>
-                          <span className="font-mono font-semibold tabular-nums">
+                          <span className="apple-numeric font-semibold">
                             {formatQuotaPercent(m.percentage)}
                           </span>
                         </div>
@@ -741,7 +755,7 @@ export function AccountsView({
                             />
                           </div>
                           {m.reset_time && (
-                            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                            <span className="apple-numeric text-[11px] text-[var(--text-muted)]">
                               {formatResetCountdown(m.reset_time)}
                             </span>
                           )}
@@ -755,30 +769,35 @@ export function AccountsView({
             </div>
 
             {/* Priority & Tags */}
-            <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold">优先级与标签</span>
-                <span className="font-mono font-semibold tabular-nums">P{editPriority}</span>
+                <span className="apple-numeric min-w-[40px] rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] px-1.5 py-[1px] text-center text-[11.5px] font-semibold">
+                  P{editPriority}
+                </span>
               </div>
               <input
                 type="range"
+                aria-label="账号优先级"
                 min={1}
                 max={100}
                 value={editPriority}
                 onChange={(e) => setEditPriority(Number(e.target.value))}
+                style={{ "--slider-pct": `${((editPriority - 1) / 99) * 100}%` } as CSSProperties}
                 className="apple-slider w-full"
               />
               <input
                 type="text"
+                aria-label="账号标签"
                 value={editTags}
                 onChange={(e) => setEditTags(e.target.value)}
                 placeholder="标签（逗号分隔）"
-                className="w-full rounded-[9px] border border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] px-2.5 py-1.5 text-[12px] outline-none focus:border-[var(--apple-accent)]/50"
+                className="w-full rounded-[9px] border border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition focus:border-[var(--apple-accent)] focus:ring-2 focus:ring-[var(--apple-accent)]/20"
               />
               <button
                 type="button"
                 onClick={() => handleSaveInspectorMeta(selectedAccount)}
-                className="btn-secondary mt-2 w-full rounded-[9px] py-1.5 text-[12px] font-medium"
+                className="btn-secondary mt-1.5 w-full cursor-pointer rounded-[9px] py-1.5 text-[12px] font-medium"
               >
                 保存更改
               </button>
@@ -800,19 +819,25 @@ export function AccountsView({
                     );
                     setDeviceHistory(next);
                   }}
-                  className="text-[12px] font-medium hover:underline"
+                  className="cursor-pointer text-[12px] font-medium hover:underline"
                   style={{ color: "var(--accent-gemini)" }}
                 >
                   生成新指纹
                 </button>
               </div>
               {selectedAccount.device_profile ? (
-                <div className="space-y-1 rounded-[8px] bg-[var(--bg-surface-subtle)] p-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                  <div className="truncate">
-                    machine: {maskIdentifier(selectedAccount.device_profile.machine_id, inspectorMasked)}
+                <div className="space-y-1 rounded-[9px] border border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] p-2.5 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-[var(--text-muted)]">Machine ID</span>
+                    <span className="truncate font-mono text-[var(--text-secondary)]">
+                      {maskIdentifier(selectedAccount.device_profile.machine_id, inspectorMasked)}
+                    </span>
                   </div>
-                  <div className="truncate">
-                    devId: {maskIdentifier(selectedAccount.device_profile.dev_device_id, inspectorMasked)}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="shrink-0 text-[var(--text-muted)]">Device ID</span>
+                    <span className="truncate font-mono text-[var(--text-secondary)]">
+                      {maskIdentifier(selectedAccount.device_profile.dev_device_id, inspectorMasked)}
+                    </span>
                   </div>
                 </div>
               ) : (

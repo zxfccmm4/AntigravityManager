@@ -30,10 +30,12 @@ export function AlertHudView({ snap }: { snap: AppSnapshot }) {
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
               </span>
-              <div className="truncate text-[12.5px] font-semibold tracking-[-0.01em]">
-                5h 配额预警 · {compactMenuBarEmail(alert.account.email, masked)}
+              <div className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold tracking-[-0.01em]">
+                <span className="truncate">
+                  5h 配额预警 · {compactMenuBarEmail(alert.account.email, masked)}
+                </span>
                 {alert.is_preview && (
-                  <span className="ml-1.5 rounded-full bg-white/12 px-2 py-0.5 text-[11px] font-normal text-[#aeaeb2]">
+                  <span className="shrink-0 rounded-full bg-white/14 px-2 py-[1px] text-[11px] font-medium text-[#d1d1d6]">
                     预览
                   </span>
                 )}
@@ -42,18 +44,18 @@ export function AlertHudView({ snap }: { snap: AppSnapshot }) {
             <div className="flex shrink-0 items-center gap-1.5">
               {remaining != null && (
                 <span
-                  className={`apple-numeric text-[12px] font-semibold ${
+                  className={`apple-numeric min-w-[32px] text-right text-[12px] font-semibold ${
                     isCritical ? "text-[#ff6961]" : "text-[#ffb340]"
                   }`}
                 >
-                  {remaining}s
+                  {remaining} 秒
                 </span>
               )}
               <button
                 type="button"
                 aria-label="关闭预警"
                 onClick={() => api.dismissLowQuotaAlert()}
-                className="rounded-full p-1 text-[#98989d] hover:bg-white/10 hover:text-white"
+                className="cursor-pointer rounded-full p-1 text-[#a8a8ae] outline-none transition hover:bg-white/12 hover:text-white focus-visible:ring-2 focus-visible:ring-[#0a84ff]/55"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -76,7 +78,7 @@ export function AlertHudView({ snap }: { snap: AppSnapshot }) {
                   .join(" · ")}
               </div>
               {alert.recommended_candidate && (
-                <div className="mt-0.5 truncate text-[11.5px] text-[#aeaeb2]">
+                <div className="mt-0.5 truncate text-[11.5px] text-[#b8b8be]">
                   切换至{" "}
                   <span className="font-medium text-white">
                     {compactMenuBarEmail(alert.recommended_candidate.account.email, masked)}
@@ -89,14 +91,14 @@ export function AlertHudView({ snap }: { snap: AppSnapshot }) {
               <button
                 type="button"
                 onClick={() => api.dismissLowQuotaAlert()}
-                className="rounded-full border border-white/16 bg-white/8 px-3 py-1.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/14"
+                className="cursor-pointer rounded-full border border-white/16 bg-white/10 px-3 py-1.5 text-[11.5px] font-medium text-[#f5f5f7] outline-none transition hover:bg-white/16 focus-visible:ring-2 focus-visible:ring-[#0a84ff]/55"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={() => api.confirmLowQuotaSwitch()}
-                className="btn-primary inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold"
+                className="btn-primary inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]/65"
               >
                 <Zap className="h-3.5 w-3.5" />
                 <span>立即热切</span>

@@ -366,15 +366,15 @@ export function TelemetryView({
   return (
     <div className="animate-fade-up space-y-3.5">
       {/* Apple Top Segmented Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="apple-segmented flex text-[12px] font-medium">
+          <div className="apple-segmented flex h-[32px] items-center text-[12px] font-medium">
             {RANGE_OPTIONS.map(([r, label]) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => loadRange(r)}
-                className={`rounded-[7px] px-3 py-1 transition ${
+                className={`h-full cursor-pointer rounded-[7px] px-3 transition ${
                   range === r
                     ? "apple-segmented-active font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -394,7 +394,7 @@ export function TelemetryView({
             type="button"
             onClick={() => loadRange(range)}
             disabled={loading}
-            className="btn-secondary inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium"
+            className="btn-secondary inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] font-medium"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>重新扫描</span>
@@ -402,7 +402,7 @@ export function TelemetryView({
           <button
             type="button"
             onClick={() => setPosterOpen(true)}
-            className="btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-semibold"
+            className="btn-primary inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold"
           >
             <ImageIcon className="h-3.5 w-3.5" />
             <span>导出 2x 海报</span>
@@ -499,8 +499,8 @@ export function TelemetryView({
 
         <div className="relative mt-2.5">
           {hoveredHour != null && data.hourly_buckets[hoveredHour] && (
-            <div className="surface-card pointer-events-none absolute right-2 top-0 z-10 rounded-[9px] px-3 py-1.5 text-[12px] shadow-md tabular-nums">
-              <span className="font-mono font-semibold">
+            <div className="glass-pill apple-numeric pointer-events-none absolute right-2 top-0 z-10 rounded-[9px] px-3 py-1.5 text-[12px]">
+              <span className="font-semibold">
                 {String(hoveredHour).padStart(2, "0")}:00
               </span>{" "}
               · 总计 {formatCompactNumber(data.hourly_buckets[hoveredHour].total_tokens)} · 缓存{" "}
@@ -510,11 +510,11 @@ export function TelemetryView({
           )}
 
           {chartMode === "curve" ? (
-            <svg viewBox="0 0 720 190" className="h-[146px] w-full">
+            <svg viewBox="0 0 720 190" className="h-[136px] w-full">
               <defs>
                 <linearGradient id="curveAreaCalm" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#007aff" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#007aff" stopOpacity="0.01" />
                 </linearGradient>
               </defs>
               <path
@@ -524,7 +524,7 @@ export function TelemetryView({
               <path
                 d={buildSmoothPath(curvePoints)}
                 fill="none"
-                stroke="#3b82f6"
+                stroke="#007aff"
                 strokeWidth="2.2"
                 strokeLinecap="round"
               />
@@ -548,7 +548,7 @@ export function TelemetryView({
                       y1={14}
                       x2={pt.x}
                       y2={166}
-                      stroke="#3b82f6"
+                      stroke="#007aff"
                       strokeDasharray="3 3"
                       strokeOpacity={0.5}
                     />
@@ -559,7 +559,7 @@ export function TelemetryView({
                       cx={pt.x}
                       cy={pt.y}
                       r={hoveredHour === idx ? 4.5 : 3.5}
-                      fill={idx === peakBucket.hour ? "#d97757" : "#2563eb"}
+                      fill={idx === peakBucket.hour ? "#ff9500" : "#007aff"}
                     />
                   )}
                   {idx % 3 === 0 && (
@@ -568,17 +568,16 @@ export function TelemetryView({
                       y={184}
                       textAnchor="middle"
                       fontSize="11"
-                      fill="currentColor"
-                      opacity={0.6}
+                      fill="var(--text-muted)"
                     >
-                      {String(idx).padStart(2, "0")}h
+                      {String(idx).padStart(2, "0")}
                     </text>
                   )}
                 </g>
               ))}
             </svg>
           ) : (
-            <div className="flex h-[146px] items-end gap-1.5 pt-2">
+            <div className="flex h-[136px] items-end gap-1.5 pt-2">
               {data.hourly_buckets.map((b, idx) => {
                 const pct = (b.total_tokens / maxHourly) * 100;
                 const cachePct = b.total_tokens > 0 ? (b.cache_tokens / b.total_tokens) * 100 : 0;
@@ -663,7 +662,7 @@ export function TelemetryView({
                 <span className="text-[11px] text-[var(--text-muted)]">
                   {activeDonut ? activeDonut.label : "总计"}
                 </span>
-                <span className="font-mono text-[14px] font-semibold tabular-nums">
+                <span className="apple-numeric text-[14.5px] font-semibold">
                   {activeDonut
                     ? formatCompactNumber(activeDonut.value)
                     : formatCompactNumber(totalTokens)}
@@ -682,7 +681,7 @@ export function TelemetryView({
                     <span className="h-2 w-2 rounded-full" style={{ background: seg.color }} />
                     <span>{seg.label}</span>
                   </span>
-                  <span className="font-mono font-semibold tabular-nums">
+                  <span className="apple-numeric font-semibold">
                     {(seg.frac * 100).toFixed(1)}%
                   </span>
                 </div>
@@ -700,18 +699,18 @@ export function TelemetryView({
           </div>
 
           {recentMeasured.length < 2 ? (
-            <div className="flex h-[126px] items-center justify-center text-[12.5px] text-[var(--text-muted)]">
+            <div className="flex h-[118px] items-center justify-center text-[12.5px] text-[var(--text-muted)]">
               当前区间尚无足够带耗时样本的回合
             </div>
           ) : (
-            <svg viewBox="0 0 560 156" className="mt-2 h-[126px] w-full">
+            <svg viewBox="0 0 560 156" className="mt-1.5 h-[118px] w-full">
               {(() => {
                 const maxTps = Math.ceil(Math.max(...recentMeasured.map((t) => t.tps), 10) / 20) * 20;
                 const left = 36;
-                const right = 524;
+                const right = 520;
                 const plotW = right - left;
                 const top = 16;
-                const bottom = 132;
+                const bottom = 124;
                 const plotH = bottom - top;
                 const tpsPts = recentMeasured.map((t, i) => ({
                   x: left + (i / (recentMeasured.length - 1)) * plotW,
@@ -742,23 +741,23 @@ export function TelemetryView({
                       />
                     ))}
                     {/* Left axis: tok/s */}
-                    <text x={left - 6} y={top + 3} textAnchor="end" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={left - 6} y={top + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
                       {maxTps}
                     </text>
-                    <text x={left - 6} y={midY + 3} textAnchor="end" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={left - 6} y={midY + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
                       {Math.round(maxTps / 2)}
                     </text>
-                    <text x={left - 6} y={bottom + 3} textAnchor="end" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={left - 6} y={bottom + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
                       0
                     </text>
                     {/* Right axis: cache % */}
-                    <text x={right + 6} y={top + 3} textAnchor="start" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={right + 6} y={top + 4} textAnchor="start" fontSize="11" fill="var(--text-muted)">
                       100%
                     </text>
-                    <text x={right + 6} y={midY + 3} textAnchor="start" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={right + 6} y={midY + 4} textAnchor="start" fontSize="11" fill="var(--text-muted)">
                       50%
                     </text>
-                    <text x={right + 6} y={bottom + 3} textAnchor="start" fontSize="10.5" fill="currentColor" opacity={0.55}>
+                    <text x={right + 6} y={bottom + 4} textAnchor="start" fontSize="11" fill="var(--text-muted)">
                       0%
                     </text>
                     {/* Mean reference line */}
@@ -785,10 +784,10 @@ export function TelemetryView({
                       strokeWidth="2.2"
                     />
                     {/* X-axis span labels */}
-                    <text x={left} y={149} textAnchor="start" fontSize="10.5" fill="currentColor" opacity={0.5}>
+                    <text x={left} y={150} textAnchor="start" fontSize="11" fill="var(--text-muted)">
                       较早回合
                     </text>
-                    <text x={right} y={149} textAnchor="end" fontSize="10.5" fill="currentColor" opacity={0.5}>
+                    <text x={right} y={150} textAnchor="end" fontSize="11" fill="var(--text-muted)">
                       最近回合
                     </text>
                   </>
@@ -799,43 +798,45 @@ export function TelemetryView({
           <div className="mt-1 flex items-center gap-4 text-[11.5px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#007aff]" />
-              生成速率 (tok/s)
+              生成速率（tok/s）
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#ff9500]" />
-              缓存命中 (%)
+              缓存命中（%）
             </span>
           </div>
         </div>
       </section>
 
       {/* Hairline Tabbed Detail Table */}
-      <section className="surface-card overflow-hidden rounded-[12px]">
-        <div className="flex items-center gap-1 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] px-3 py-2 text-[12px] font-medium">
-          {(
-            [
-              ["models", `模型排行 (${data.models.length})`],
-              ["tools", `工具调用 (${data.tools.length})`],
-              ["workspaces", `工作区 (${data.workspaces.length})`],
-              ["turns", `近期流水 (${data.recent_turns.length})`],
-            ] as const
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setDetailTab(k)}
-              className={`rounded-[7px] px-3 py-1 transition ${
-                detailTab === k
-                  ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
+      <section className="surface-card overflow-hidden rounded-[14px]">
+        <div className="flex items-center border-b border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] px-3 py-2">
+          <div className="apple-segmented inline-flex items-center text-[12px] font-medium">
+            {(
+              [
+                ["models", `模型排行（${data.models.length}）`],
+                ["tools", `工具调用（${data.tools.length}）`],
+                ["workspaces", `工作区（${data.workspaces.length}）`],
+                ["turns", `近期流水（${data.recent_turns.length}）`],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setDetailTab(k)}
+                className={`cursor-pointer rounded-[7px] px-3 py-1 transition ${
+                  detailTab === k
+                    ? "apple-segmented-active font-semibold"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="overflow-x-auto p-4">
+        <div className="overflow-x-auto px-4 py-3">
           {detailTab === "models" && (
             <table className="w-full text-left text-[12.5px]">
               <thead className="border-b border-[var(--border-hairline)] text-[11.5px] text-[var(--text-muted)]">
@@ -847,19 +848,19 @@ export function TelemetryView({
                   <th className="pb-2 text-right font-medium">平均速率</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
+              <tbody className="apple-numeric divide-y divide-[var(--border-hairline)]">
                 {data.models.slice(0, 12).map((m) => (
-                  <tr key={m.model}>
-                    <td className="py-2.5 font-medium">{m.model}</td>
-                    <td className="py-2.5 text-right text-[var(--text-secondary)]">{m.turns}</td>
-                    <td className="py-2.5 text-right font-mono font-semibold">
+                  <tr key={m.model} className="hover:bg-[var(--bg-hover)]/60">
+                    <td className="py-2 font-medium">{m.model}</td>
+                    <td className="py-2 text-right text-[var(--text-secondary)]">{m.turns}</td>
+                    <td className="py-2 text-right font-semibold">
                       {formatCompactNumber(m.input_tokens + m.output_tokens + m.cache_tokens)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-[var(--text-secondary)]">
+                    <td className="py-2 text-right text-[var(--text-secondary)]">
                       {formatCompactNumber(m.cache_tokens)}
                     </td>
                     <td
-                      className="py-2.5 text-right font-mono font-medium"
+                      className="py-2 text-right font-semibold"
                       style={{ color: "var(--accent-gemini)" }}
                     >
                       {m.avg_tps.toFixed(1)} tok/s
@@ -875,17 +876,17 @@ export function TelemetryView({
               {data.tools.slice(0, 15).map((t) => (
                 <div
                   key={t.name}
-                  className="flex items-center justify-between rounded-[8px] bg-[var(--bg-surface-subtle)] px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between rounded-[9px] border border-[var(--border-hairline)] bg-[var(--bg-surface-tinted)] px-3 py-2 text-[12px]"
                 >
                   <span className="truncate font-mono">{t.name}</span>
-                  <div className="flex items-center gap-2 font-mono tabular-nums">
+                  <div className="apple-numeric flex items-center gap-2">
                     <span className="font-semibold">{t.calls}</span>
                     {t.errors > 0 && (
                       <span
-                        className="rounded bg-red-500/12 px-1.5 py-0.5 text-[11px]"
+                        className="rounded-full bg-red-500/12 px-1.5 py-[1px] text-[11px] font-medium"
                         style={{ color: "var(--accent-danger)" }}
                       >
-                        err {t.errors}
+                        失败 {t.errors}
                       </span>
                     )}
                   </div>
@@ -905,16 +906,16 @@ export function TelemetryView({
                   <th className="pb-2 text-right font-medium">主力模型</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
+              <tbody className="apple-numeric divide-y divide-[var(--border-hairline)]">
                 {data.workspaces.slice(0, 12).map((w) => (
-                  <tr key={w.workspace}>
-                    <td className="py-2.5 font-mono font-medium">{w.workspace}</td>
-                    <td className="py-2.5 text-right">{w.sessions}</td>
-                    <td className="py-2.5 text-right">{w.turns}</td>
-                    <td className="py-2.5 text-right font-mono font-semibold">
+                  <tr key={w.workspace} className="hover:bg-[var(--bg-hover)]/60">
+                    <td className="py-2 font-mono font-medium">{w.workspace}</td>
+                    <td className="py-2 text-right">{w.sessions}</td>
+                    <td className="py-2 text-right">{w.turns}</td>
+                    <td className="py-2 text-right font-semibold">
                       {formatCompactNumber(w.total_tokens)}
                     </td>
-                    <td className="py-2.5 text-right text-[var(--text-secondary)]">{w.top_model}</td>
+                    <td className="py-2 text-right text-[var(--text-secondary)]">{w.top_model}</td>
                   </tr>
                 ))}
               </tbody>
@@ -932,16 +933,16 @@ export function TelemetryView({
                   <th className="pb-2 text-right font-medium">速率</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] font-mono tabular-nums">
+              <tbody className="apple-numeric divide-y divide-[var(--border-hairline)]">
                 {data.recent_turns.slice(0, 20).map((t) => (
-                  <tr key={t.id}>
+                  <tr key={t.id} className="hover:bg-[var(--bg-hover)]/60">
                     <td className="py-2 text-[var(--text-secondary)]">{t.time_label}</td>
-                    <td className="py-2 font-sans font-medium">{t.model}</td>
+                    <td className="py-2 font-medium">{t.model}</td>
                     <td className="py-2 text-right">
                       {formatCompactNumber(t.input_tokens + t.cache_tokens)}
                     </td>
                     <td className="py-2 text-right">{formatCompactNumber(t.output_tokens)}</td>
-                    <td className="py-2 text-right" style={{ color: "var(--accent-gemini)" }}>
+                    <td className="py-2 text-right font-semibold" style={{ color: "var(--accent-gemini)" }}>
                       {t.tps > 0 ? `${t.tps.toFixed(1)} tok/s` : "—"}
                     </td>
                   </tr>

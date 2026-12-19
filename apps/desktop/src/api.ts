@@ -301,9 +301,9 @@ function makePreviewSnapshot(): AppSnapshot {
     lastRefreshTimestamp: now - 19,
     storageFootprintBytes: 284_920,
     diagnostics: [
-      { id: "d1", title: "独立数据目录", detail: "~/.antigravity_manager_swift（独立原子落盘存储）", severity: "ok" },
-      { id: "d2", title: "出站 Hub 指纹", detail: "v2.41.1 · CL 1044616450（来源: local）", severity: "ok" },
-      { id: "d3", title: "Antigravity App", detail: "运行中 · 当前: lin.chen@gmail.com", severity: "ok" },
+      { id: "d1", title: "独立数据目录", detail: "~/.antigravity_manager_swift（原子落盘存储）", severity: "ok" },
+      { id: "d2", title: "出站 Hub 指纹", detail: "v2.41.1 · CL 1044616450（来源：local）", severity: "ok" },
+      { id: "d3", title: "Antigravity App", detail: "运行中 · 当前：lin.chen@gmail.com", severity: "ok" },
       { id: "d4", title: "VS Code / Cursor ACP", detail: "未检测到安装或配置目录（~/.gemini/antigravity-acp）", severity: "warning" },
     ],
     isRunningDiagnostics: false,

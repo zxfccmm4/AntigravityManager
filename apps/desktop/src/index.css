@@ -12,14 +12,15 @@
   --bg-surface: #ffffff;
   --bg-surface-subtle: rgba(118, 118, 128, 0.09);
   --bg-surface-tinted: rgba(118, 118, 128, 0.055);
-  --bg-glass: rgba(250, 250, 252, 0.88);
+  --bg-glass: rgba(250, 250, 252, 0.94);
+  --bg-tray: #f4f4f6;
   --bg-hover: rgba(0, 0, 0, 0.045);
   --bg-selected: rgba(0, 122, 255, 0.12);
   --border-hairline: rgba(0, 0, 0, 0.075);
   --border-strong: rgba(0, 0, 0, 0.16);
   --text-primary: #1d1d1f;
   --text-secondary: #515154;
-  --text-muted: #6e6e73;
+  --text-muted: #5e5e63;
 
   /* Apple System Semantic Colors */
   --apple-accent: #007aff;
@@ -39,7 +40,7 @@
   --accent-claude-bar: #af52de;
   --accent-healthy: #248a3d;
   --accent-dot-green: #34c759;
-  --accent-warning: #c25e00;
+  --accent-warning: #9e4a00;
   --accent-warning-bar: #ff9500;
   --accent-danger: #d70015;
   color-scheme: light;
@@ -52,14 +53,15 @@
   --bg-surface: #2c2c2e;
   --bg-surface-subtle: rgba(118, 118, 128, 0.24);
   --bg-surface-tinted: rgba(255, 255, 255, 0.045);
-  --bg-glass: rgba(38, 38, 42, 0.88);
+  --bg-glass: rgba(38, 38, 42, 0.94);
+  --bg-tray: #1e1e21;
   --bg-hover: rgba(255, 255, 255, 0.065);
   --bg-selected: rgba(10, 132, 255, 0.22);
   --border-hairline: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
   --text-primary: #f5f5f7;
   --text-secondary: #aeaeb2;
-  --text-muted: #98989d;
+  --text-muted: #a8a8ae;
 
   --apple-accent: #0a84ff;
   --apple-accent-hover: #409cff;
@@ -154,6 +156,18 @@ html.transparent-window #root {
   box-shadow:
     0 16px 36px rgba(0, 0, 0, 0.45),
     inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Apple Popover Shell (edge-to-edge opaque surface matching macOS 10pt window mask) */
+.tray-shell {
+  background: var(--bg-tray);
+  border: 0.5px solid rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .tray-shell {
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
 }
 
 /* Apple macOS Prominent Blue Button (.borderedProminent) */
@@ -252,14 +266,21 @@ html.transparent-window #root {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23aeaeb2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
 }
 
-/* Apple macOS Range Slider (white tactile knob) */
+/* Apple macOS Range Slider (white tactile knob + optional filled track via --slider-pct) */
 input[type="range"].apple-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
   border-radius: 9999px;
-  background: var(--bg-surface-subtle);
+  background: linear-gradient(
+    to right,
+    var(--apple-accent) 0%,
+    var(--apple-accent) var(--slider-pct, 0%),
+    var(--bg-surface-subtle) var(--slider-pct, 0%),
+    var(--bg-surface-subtle) 100%
+  );
   cursor: pointer;
+  outline: none;
 }
 
 input[type="range"].apple-slider::-webkit-slider-thumb {
@@ -273,6 +294,22 @@ input[type="range"].apple-slider::-webkit-slider-thumb {
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.22),
     0 0.5px 1px rgba(0, 0, 0, 0.12);
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease;
+}
+
+input[type="range"].apple-slider:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.06);
+}
+
+input[type="range"].apple-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px rgba(0, 122, 255, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+input[type="range"].apple-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .dark input[type="range"].apple-slider::-webkit-slider-thumb {

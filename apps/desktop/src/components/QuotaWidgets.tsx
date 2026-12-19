@@ -74,7 +74,7 @@ export function PoolIcon({
 export function TierBadge({ tier }: { tier: SubscriptionTier }) {
   const styles: Record<SubscriptionTier, string> = {
     ULTRA:
-      "bg-[#ff2d55]/12 text-[#c81038] dark:bg-[#ff375f]/20 dark:text-[#ff6482]",
+      "bg-[#ff2d55]/12 text-[#a80c2f] dark:bg-[#ff375f]/20 dark:text-[#ff809a]",
     PRO: "bg-[#007aff]/12 text-[#0066cc] dark:bg-[#0a84ff]/20 dark:text-[#66b2ff]",
     ENTERPRISE:
       "bg-[#30b0c7]/14 text-[#116f82] dark:bg-[#40cbe0]/20 dark:text-[#66d9eb]",

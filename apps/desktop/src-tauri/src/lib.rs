@@ -87,6 +87,7 @@ pub fn run() {
             if let Some(main_win) = handle.get_webview_window("main") {
                 let st_close = state_for_setup.clone();
                 let win_clone = main_win.clone();
+                let app_for_close = handle.clone();
                 main_win.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         let tray_enabled = tauri::async_runtime::block_on(async {
@@ -95,6 +96,10 @@ pub fn run() {
                         if tray_enabled {
                             api.prevent_close();
                             let _ = win_clone.hide();
+                            // Hide from macOS Dock while living in the menu bar.
+                            #[cfg(target_os = "macos")]
+                            let _ = app_for_close
+                                .set_activation_policy(tauri::ActivationPolicy::Accessory);
                         }
                     }
                 });
@@ -145,6 +150,18 @@ pub fn run() {
             commands::open_external_url,
             commands::open_main_window,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Antigravity Manager");
+        .build(tauri::generate_context!())
+        .expect("error while building Antigravity Manager")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                tray::show_main_window(app_handle);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }

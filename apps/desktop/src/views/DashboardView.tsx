@@ -185,8 +185,8 @@ export function DashboardView({
                   .join(" · ")}
               </span>
               {snap.lowQuotaCountdownRemaining != null && (
-                <span className="ml-2 font-mono font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
-                  {snap.lowQuotaCountdownRemaining}s 后自动切号
+                <span className="apple-numeric ml-2 font-semibold text-amber-700 dark:text-amber-300">
+                  {snap.lowQuotaCountdownRemaining} 秒后自动切号
                 </span>
               )}
             </div>
@@ -378,7 +378,7 @@ export function DashboardView({
                 aria-label="切号策略"
                 value={snap.config.default_strategy}
                 onChange={(e) => updateStrategy(e.target.value as SwitchStrategy)}
-                className="btn-secondary select-precision rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] outline-none"
+                className="btn-secondary select-precision cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--apple-accent)]/40"
               >
                 {(Object.keys(STRATEGY_LABELS) as SwitchStrategy[]).map((k) => (
                   <option key={k} value={k}>
@@ -390,7 +390,7 @@ export function DashboardView({
                 aria-label="模型偏好"
                 value={snap.config.default_pool_preference}
                 onChange={(e) => updatePoolPref(e.target.value as ModelPoolPreference)}
-                className="btn-secondary select-precision rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] outline-none"
+                className="btn-secondary select-precision cursor-pointer rounded-[9px] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--apple-accent)]/40"
               >
                 {(Object.keys(POOL_LABELS) as ModelPoolPreference[]).map((k) => (
                   <option key={k} value={k}>
@@ -494,15 +494,15 @@ export function DashboardView({
       </section>
 
       {/* Row 3: 4-Host Live Slots */}
-      <section className="space-y-2">
-        <div className="flex items-center justify-between px-0.5">
-          <h3 className="text-[12.5px] font-semibold text-[var(--text-secondary)]">
+      <section className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-[12px] font-semibold tracking-[-0.01em] text-[var(--text-secondary)]">
             本地四宿主 · 实况槽位
           </h3>
           <button
             type="button"
             onClick={onNavigateAccounts}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--apple-accent-text)] hover:underline"
+            className="inline-flex cursor-pointer items-center gap-1 text-[12px] font-medium text-[var(--apple-accent-text)] hover:underline"
           >
             <span>管理全部 {snap.accounts.length} 个账号</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -519,8 +519,16 @@ export function DashboardView({
             return (
               <div
                 key={host}
+                role="button"
+                tabIndex={0}
                 onClick={() => onSelectFocusedHost(host)}
-                className={`surface-card cursor-pointer rounded-[14px] p-3.5 transition ${
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectFocusedHost(host);
+                  }
+                }}
+                className={`surface-card cursor-pointer rounded-[14px] p-3.5 outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--apple-accent)]/45 ${
                   !installed
                     ? "border-dashed bg-[var(--bg-surface-tinted)] shadow-none"
                     : isSelected
@@ -537,15 +545,15 @@ export function DashboardView({
                   </div>
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                     <span
-                      className={`h-[6px] w-[6px] rounded-full ${
+                      className={`h-[6px] w-[6px] shrink-0 rounded-full ${
                         running
                           ? "bg-[#34c759]"
                           : installed
-                            ? "bg-black/25 dark:bg-white/25"
-                            : "bg-black/12 dark:bg-white/15"
+                            ? "bg-black/45 dark:bg-white/50"
+                            : "border border-black/25 bg-transparent dark:border-white/30"
                       }`}
                     />
-                    <span>{running ? "运行中" : installed ? "已就绪" : "未检测"}</span>
+                    <span>{running ? "运行中" : installed ? "已安装" : "未检测"}</span>
                   </span>
                 </div>
 
@@ -581,7 +589,7 @@ export function DashboardView({
 
       {/* Subtle restricted warning line if any banned/restricted accounts exist */}
       {restricted.length > 0 && (
-        <div className="flex items-center justify-between rounded-[10px] border border-red-500/25 bg-red-500/[0.06] px-3.5 py-2 text-[12px]">
+        <div className="flex items-center justify-between rounded-[12px] border border-red-500/25 bg-red-500/[0.06] px-4 py-2.5 text-[12px]">
           <div
             className="flex items-center gap-2"
             style={{ color: "var(--accent-danger)" }}
@@ -599,7 +607,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={onNavigateAccounts}
-            className="font-medium hover:underline"
+            className="cursor-pointer font-medium hover:underline"
             style={{ color: "var(--accent-danger)" }}
           >
             查看详情
